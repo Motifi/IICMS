@@ -9,7 +9,7 @@ MAPPO is the core algorithm.
 Public repository:
 
 ```text
-https://github.com/xxlpylsd/project1
+https://github.com/Motifi/IICMS
 ```
 
 ## Execution Flow
@@ -66,6 +66,11 @@ https://github.com/xxlpylsd/project1
 
 ## Modeling Invariants
 
+The settings below describe the earlier physical protocol. For the paper
+comparison, use `PAPER_ALIGNMENT.md` and `run_paper_mobile.py`. The paper
+environment and policy devices are independently configurable. See
+`EXECUTION.md` for placement, batching, and engineering checks.
+
 - 30 APs, 30 UEs, 4 antennas per AP, 20 MHz bandwidth, 1.9 GHz carrier.
 - APs are placed in 1 km x 1 km with at least 50 m spacing.
 - RWP mobility uses 15 m/s and a 0.5 s decision interval.
@@ -87,6 +92,10 @@ https://github.com/xxlpylsd/project1
 - QoS weight is zero in pure-rate training; P05 and QoS are diagnostics.
 
 ## Evaluation Invariants
+
+The seed ranges immediately below document the historical comparison.
+93000–93019 has already been used. Follow the specific study driver's
+registered development and blind panels for new comparisons.
 
 - Validation seeds: `91000-91019`.
 - Hyperparameter-validation seeds: `92000-92019`.

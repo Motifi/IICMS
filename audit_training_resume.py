@@ -48,8 +48,7 @@ def train(root, workers, updates, name, resume=None, gpu=False):
            '--num_env_steps', str(stride * updates), '--validation_interval_steps', str(stride),
            '--validation_episodes', '1', '--validation_horizon', '3', '--validation_seed_start', '87504',
            '--log_interval', '1', '--save_training_state', '--save_checkpoint_snapshots']
-    if not gpu:
-        cmd += ['--cuda']  # Historical CLI uses this flag to force CPU.
+    cmd += ['--device', 'cuda' if gpu else 'cpu']
     if resume:
         cmd += ['--resume_training_state', str(resume / 'models/training_state.pt')]
     result = subprocess.run(cmd, capture_output=True, text=True, cwd=root,

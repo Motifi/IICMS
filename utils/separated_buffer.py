@@ -1,5 +1,6 @@
 import torch
 import numpy as np
+from utils.shared_buffer import FeedForwardRollout
 from collections import defaultdict
 from utils.util import check, get_shape_from_obs_space, get_shape_from_act_space
 
@@ -11,7 +12,7 @@ def _cast(x):
 
 class SeparatedReplayBuffer(object):
 
-    def __init__(self, args, obs_space, share_obs_space, act_space):
+    def __init__(self, args, obs_space, share_obs_space, act_space, central_storage=None):
         self.episode_length = args.episode_length
         self.n_rollout_threads = args.n_rollout_threads
         self.rnn_hidden_size = args.hidden_size
@@ -28,7 +29,11 @@ class SeparatedReplayBuffer(object):
             obs_shape = obs_shape[:1]
         if type(share_obs_shape[-1]) == list:
             share_obs_shape = share_obs_shape[:1]
-        self.share_obs = np.zeros((self.episode_length + 1, self.n_rollout_threads, *share_obs_shape), dtype=np.float32)
+        shape = (self.episode_length + 1, self.n_rollout_threads, *share_obs_shape)
+        self.owns_central_storage = central_storage is None
+        self.share_obs = np.zeros(shape, dtype=np.float32) if central_storage is None else central_storage
+        if self.share_obs.shape != shape:
+            raise ValueError('Centralized rollout observation shape differs between agents')
         self.obs = np.zeros((self.episode_length + 1, self.n_rollout_threads, *obs_shape), dtype=np.float32)
         self.rnn_states = np.zeros((self.episode_length + 1, self.n_rollout_threads, self.recurrent_N, self.rnn_hidden_size), dtype=np.float32)
         self.rnn_states_critic = np.zeros_like(self.rnn_states)
@@ -50,7 +55,8 @@ class SeparatedReplayBuffer(object):
         self.step = 0
 
     def insert(self, share_obs, obs, rnn_states, rnn_states_critic, actions, action_log_probs, value_preds, rewards, masks, bad_masks=None, active_masks=None, available_actions=None):
-        self.share_obs[self.step + 1] = share_obs.copy()
+        if self.owns_central_storage:
+            self.share_obs[self.step + 1] = share_obs
         self.obs[self.step + 1] = obs.copy()
         self.rnn_states[self.step + 1] = rnn_states.copy()
         self.rnn_states_critic[self.step + 1] = rnn_states_critic.copy()
@@ -68,7 +74,8 @@ class SeparatedReplayBuffer(object):
         self.step = (self.step + 1) % self.episode_length
 
     def chooseinsert(self, share_obs, obs, rnn_states, rnn_states_critic, actions, action_log_probs, value_preds, rewards, masks, bad_masks=None, active_masks=None, available_actions=None):
-        self.share_obs[self.step] = share_obs.copy()
+        if self.owns_central_storage:
+            self.share_obs[self.step] = share_obs
         self.obs[self.step] = obs.copy()
         self.rnn_states[self.step + 1] = rnn_states.copy()
         self.rnn_states_critic[self.step + 1] = rnn_states_critic.copy()
@@ -86,7 +93,8 @@ class SeparatedReplayBuffer(object):
         self.step = (self.step + 1) % self.episode_length
 
     def after_update(self):
-        self.share_obs[0] = self.share_obs[-1].copy()
+        if self.owns_central_storage:
+            self.share_obs[0] = self.share_obs[-1]
         self.obs[0] = self.obs[-1].copy()
         self.rnn_states[0] = self.rnn_states[-1].copy()
         self.rnn_states_critic[0] = self.rnn_states_critic[-1].copy()
@@ -124,47 +132,11 @@ class SeparatedReplayBuffer(object):
                     result = good * result + (1 - good) * values[step]
                 self.returns[step] = result
 
+    def prepare_feed_forward(self, advantages, device=None):
+        return FeedForwardRollout(self, advantages, batch_dims=2, device=device)
+
     def feed_forward_generator(self, advantages, num_mini_batch=None, mini_batch_size=None):
-        (episode_length, n_rollout_threads) = self.rewards.shape[0:2]
-        batch_size = n_rollout_threads * episode_length
-        if mini_batch_size is None:
-            assert batch_size >= num_mini_batch, 'PPO requires the number of processes ({}) * number of steps ({}) = {} to be greater than or equal to the number of PPO mini batches ({}).'.format(n_rollout_threads, episode_length, n_rollout_threads * episode_length, num_mini_batch)
-            mini_batch_size = batch_size // num_mini_batch
-        rand = torch.randperm(batch_size).numpy()
-        sampler = [rand[i * mini_batch_size:(i + 1) * mini_batch_size] for i in range(num_mini_batch)]
-        share_obs = self.share_obs[:-1].reshape(-1, *self.share_obs.shape[2:])
-        obs = self.obs[:-1].reshape(-1, *self.obs.shape[2:])
-        rnn_states = self.rnn_states[:-1].reshape(-1, *self.rnn_states.shape[2:])
-        rnn_states_critic = self.rnn_states_critic[:-1].reshape(-1, *self.rnn_states_critic.shape[2:])
-        actions = self.actions.reshape(-1, self.actions.shape[-1])
-        if self.available_actions is not None:
-            available_actions = self.available_actions[:-1].reshape(-1, self.available_actions.shape[-1])
-        value_preds = self.value_preds[:-1].reshape(-1, 1)
-        returns = self.returns[:-1].reshape(-1, 1)
-        masks = self.masks[:-1].reshape(-1, 1)
-        active_masks = self.active_masks[:-1].reshape(-1, 1)
-        action_log_probs = self.action_log_probs.reshape(-1, self.action_log_probs.shape[-1])
-        advantages = advantages.reshape(-1, 1)
-        for indices in sampler:
-            share_obs_batch = share_obs[indices]
-            obs_batch = obs[indices]
-            rnn_states_batch = rnn_states[indices]
-            rnn_states_critic_batch = rnn_states_critic[indices]
-            actions_batch = actions[indices]
-            if self.available_actions is not None:
-                available_actions_batch = available_actions[indices]
-            else:
-                available_actions_batch = None
-            value_preds_batch = value_preds[indices]
-            return_batch = returns[indices]
-            masks_batch = masks[indices]
-            active_masks_batch = active_masks[indices]
-            old_action_log_probs_batch = action_log_probs[indices]
-            if advantages is None:
-                adv_targ = None
-            else:
-                adv_targ = advantages[indices]
-            yield (share_obs_batch, obs_batch, rnn_states_batch, rnn_states_critic_batch, actions_batch, value_preds_batch, return_batch, masks_batch, active_masks_batch, old_action_log_probs_batch, adv_targ, available_actions_batch)
+        yield from self.prepare_feed_forward(advantages).batches(num_mini_batch, mini_batch_size)
 
     def naive_recurrent_generator(self, advantages, num_mini_batch):
         n_rollout_threads = self.rewards.shape[1]

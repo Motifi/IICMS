@@ -85,6 +85,7 @@ def select_candidate(candidates: list[dict], metric: str, max_qos_violation_rate
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('--run_dir', required=True)
+    parser.add_argument('--device', choices=('auto', 'cpu', 'cuda'), help='override the saved policy device')
     parser.add_argument('--seed_start', type=int, default=91000)
     parser.add_argument('--episodes', type=int, default=20)
     parser.add_argument('--horizon', type=int, default=100)
@@ -98,7 +99,10 @@ def main() -> None:
     args.metric = resolve_selection_metric(args.metric, getattr(all_args, 'qos_penalty_weight', 0.0))
     env = IICMSMobileDiscreteActionEnv()
     env.configure(all_args)
-    device = torch.device('cuda:0' if torch.cuda.is_available() else 'cpu')
+    from utils.execution import resolve_device
+    if args.device is not None:
+        all_args.device = args.device
+    device = resolve_device(all_args)
     policy = make_policy(all_args, env, device)
     seeds = [args.seed_start + index for index in range(args.episodes)]
     steps = snapshot_steps(models_dir)

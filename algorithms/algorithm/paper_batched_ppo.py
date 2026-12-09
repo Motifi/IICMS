@@ -1,0 +1,189 @@
+"""Vectorized feed-forward PPO for independently parameterized paper UE policies."""
+import numpy as np
+import torch
+from torch import nn
+
+from utils.util import huber_loss, mse_loss
+from utils.paper_observation import FRAME, FEATURES
+
+
+class IncompatibleAdamState(ValueError):
+    pass
+
+
+class IndependentAdam:
+    """Batch parameter and Adam-state storage during an update, then restore UE-local state."""
+    def __init__(self, modules, optimizers):
+        self.modules = modules
+        self.optimizers = optimizers
+        named = [dict(model.named_parameters()) for model in modules]
+        self.sources = {name: [d[name] for d in named] for name in named[0]}
+        self.params = {name: nn.Parameter(torch.stack(params).detach()) for name, params in self.sources.items()}
+        opts = optimizers[0]
+        settings = {k:v for k,v in opts.param_groups[0].items() if k != 'params'}
+        if settings.get('amsgrad') or any(len(o.param_groups) != 1 or
+                {k:v for k,v in o.param_groups[0].items() if k != 'params'} != settings
+                for o in optimizers):
+            raise IncompatibleAdamState('Paper batching requires matching single-group Adam hyperparameters')
+        self.adam = torch.optim.Adam(self.params.values(), **{k:settings[k] for k in opts.defaults})
+        for name, p in self.params.items():
+            originals = self.sources[name]
+            states = [o.state.get(q,{}) for o,q in zip(optimizers, originals)]
+            first = states[0]
+            if any(bool(state) != bool(first) for state in states):
+                raise IncompatibleAdamState('UE Adam states have inconsistent update counts')
+            if first:
+                steps = torch.stack([state['step'] for state in states])
+                if not torch.equal(steps, steps[0].expand_as(steps)):
+                    raise IncompatibleAdamState('UE Adam states have inconsistent update counts')
+                self.adam.state[p] = {
+                    'step': first['step'].clone(),
+                    'exp_avg': torch.stack([s['exp_avg'] for s in states]),
+                    'exp_avg_sq': torch.stack([s['exp_avg_sq'] for s in states]),
+                }
+
+    def forward(self, inputs):
+        def evaluate(params, x):
+            return torch.func.functional_call(self.modules[0], params, (x,))
+        return torch.vmap(evaluate)(self.params, inputs)
+
+    @torch.no_grad()
+    def step(self, max_norm):
+        grads = [p.grad for p in self.params.values() if p.grad is not None]
+        norms = torch.stack([g.flatten(1).norm(dim=1) for g in grads]).norm(dim=0)
+        if max_norm is not None:
+            scales = (max_norm / (norms + 1e-6)).clamp(max=1)
+            for g in grads:
+                g.mul_(scales.view(-1,*([1]*(g.ndim-1))))
+        self.adam.step()
+        self.adam.zero_grad(set_to_none=True)
+        return norms
+
+    @torch.no_grad()
+    def restore(self):
+        for name, packed in self.params.items():
+            originals = self.sources[name]
+            torch._foreach_copy_(originals, list(packed.unbind()))
+            state = self.adam.state.get(packed)
+            if state:
+                for i,(opt,p) in enumerate(zip(self.optimizers, originals)):
+                    # Non-overlapping UE views own their part of the state after the batch ends.
+                    opt.state[p] = {'step':state['step'].clone(), 'exp_avg':state['exp_avg'][i],
+                                    'exp_avg_sq':state['exp_avg_sq'][i]}
+                    p.grad = None
+
+
+def train_paper_batch(trainers, buffers, shared_central=False):
+    """Return the usual list of per-UE metrics. Each UE retains its own permutations and moments."""
+    first = trainers[0]
+    device = first.device
+    policies = [tr.policy for tr in trainers]
+    actors = IndependentAdam([nn.Sequential(p.actor.base,p.actor.act.action_out.linear) for p in policies],
+                             [p.actor_optimizer for p in policies])
+    critics = IndependentAdam([nn.Sequential(p.critic.base.instant,p.critic.v_out) for p in policies],
+                              [p.critic_optimizer for p in policies])
+    def tensor(arrays):
+        return torch.as_tensor(np.stack(arrays),device=device)
+    def field(name, last=False):
+        a = [getattr(b,name) for b in buffers]
+        return tensor([(v[:-1] if last else v).reshape(-1,*v.shape[2:]) for v in a])
+
+    obs = field('obs',True)
+    # The separated runner appends the same joint observation to every UE's buffer.
+    # Its critic reads only current equation (19) features. Preserve that projection exactly.
+    def current_central(b):
+        base = policies[0].critic.base
+        return b.share_obs[:-1].reshape(-1,base.agents,base.frames,FRAME)[:,:, -1,:FEATURES].reshape(
+            -1,base.agents * FEATURES)
+    central = (torch.as_tensor(current_central(buffers[0]),device=device) if shared_central else
+               tensor([current_central(b) for b in buffers]))
+    pred = field('value_preds',True)
+    ret = field('returns',True)
+    actions = field('actions').long()
+    old_log = field('action_log_probs')
+    active = field('active_masks',True)
+    agents, steps = ret.shape[:2]
+    norm = [tr.value_normalizer for tr in trainers]
+    if first._use_valuenorm:
+        mean = torch.stack([n.running_mean for n in norm])[:,None,:]
+        sq = torch.stack([n.running_mean_sq for n in norm])[:,None,:]
+        mass = torch.stack([n.debiasing_term for n in norm]).view(-1,1,1)
+
+        def moments():
+            count = mass.clamp_min(norm[0].epsilon)
+            mu = mean / count
+            return mu,(sq / count - mu.square()).clamp_min(.01).sqrt()
+
+        mu,std = moments()
+        raw_pred = pred * std + mu
+    else:
+        raw_pred = pred
+    adv = ret - raw_pred
+    keep = active.bool()
+    count = keep.sum(1,keepdim=True)
+    avg = adv.masked_fill(~keep,0).sum(1,keepdim=True) / count
+    var = (adv-avg).square().masked_fill(~keep,0).sum(1,keepdim=True) / count
+    adv = (adv-avg)/(var.sqrt()+1e-5)
+    epochs, batches = first.ppo_epoch, first.num_mini_batch
+    size = steps // batches
+    if not size:
+        raise ValueError('PPO requires at least one sample per UE per minibatch')
+    # Preserve the original agent-major order of CPU RNG draws even though execution is lockstep.
+    order = torch.stack([torch.stack([torch.randperm(steps,device='cpu')[:size*batches]
+                                     for _ in range(epochs)]) for _ in buffers]).to(device)
+    agent = torch.arange(agents,device=device)[:,None]
+    max_norm = first.max_grad_norm if first._use_max_grad_norm else None
+    totals = torch.zeros((agents,6),device=device,dtype=torch.float64)
+    for epoch in range(epochs):
+        for start in range(0,size*batches,size):
+            row = (agent, order[:,epoch,start:start+size])
+            logits = actors.forward(obs[row])
+            logits = logits - logits.logsumexp(-1,keepdim=True)
+            logp = logits.gather(-1,actions[row])
+            entropy = -(logits.softmax(-1) * logits).sum(-1,keepdim=True)
+            ratio = (logp - old_log[row]).exp()
+            advantage = adv[row]
+            policy = -torch.minimum(ratio*advantage, ratio.clamp(1-first.clip_param,1+first.clip_param)*advantage)
+            weight = active[row]
+            if first._use_policy_active_masks:
+                policy = (policy*weight).sum((1,2))/weight.sum((1,2))
+                entropy = (entropy*weight).sum((1,2))/weight.sum((1,2))
+            else:
+                policy = policy.mean((1,2))
+                entropy = entropy.mean((1,2))
+            (policy - first.entropy_coef*entropy).sum().backward()
+            actor_norm = actors.step(max_norm)
+            value = critics.forward(central[row[1]] if shared_central else central[row])
+            target = ret[row]
+            if first._use_valuenorm:
+                beta = norm[0].beta ** size if norm[0].per_element_update else norm[0].beta
+                mean.mul_(beta).add_(target.mean(1,keepdim=True)*(1-beta))
+                sq.mul_(beta).add_(target.square().mean(1,keepdim=True)*(1-beta))
+                mass.mul_(beta).add_(1-beta)
+                mu,std = moments()
+                target = (target-mu)/std
+            def loss(residual):
+                return huber_loss(residual,first.huber_delta) if first._use_huber_loss else mse_loss(residual)
+            value_loss = loss(target-value)
+            if first._use_clipped_value_loss:
+                previous = pred[row]
+                clipped = previous + (value-previous).clamp(-first.clip_param,first.clip_param)
+                value_loss = torch.maximum(value_loss,loss(target-clipped))
+            value_loss = ((value_loss*weight).sum((1,2))/weight.sum((1,2)) if first._use_value_active_masks
+                          else value_loss.mean((1,2)))
+            (value_loss.sum()*first.value_loss_coef).backward()
+            critic_norm = critics.step(max_norm)
+            with torch.no_grad():
+                totals += torch.stack((value_loss,policy,entropy,actor_norm,critic_norm,ratio.mean((1,2))),dim=1)
+    keys = ('value_loss','policy_loss','dist_entropy','actor_grad_norm','critic_grad_norm','ratio')
+    report = [dict(zip(keys,row)) for row in (totals/(epochs*batches)).tolist()]
+    try:
+        actors.restore()
+        critics.restore()
+        if first._use_valuenorm:
+            torch._foreach_copy_([n.running_mean for n in norm],list(mean[:,0].unbind()))
+            torch._foreach_copy_([n.running_mean_sq for n in norm],list(sq[:,0].unbind()))
+            torch._foreach_copy_([n.debiasing_term for n in norm],list(mass.flatten().unbind()))
+    except torch.cuda.OutOfMemoryError as error:
+        raise RuntimeError('PPO state writeback failed; resume the preceding checkpoint') from error
+    return report

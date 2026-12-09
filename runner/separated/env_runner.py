@@ -3,12 +3,13 @@ import os
 import csv
 import json
 import numpy as np
-from itertools import chain
 import torch
 try:
     import scipy.io as sio
 except Exception:
     sio = None
+from utils.paper_training_state import restore_paper_state, save_paper_state
+from utils.paper_inference import PaperInference
 from utils.util import update_linear_schedule
 from runner.separated.base_runner import Runner
 from envs.env_wrappers import summarize_env_infos
@@ -21,17 +22,24 @@ class EnvRunner(Runner):
 
     def __init__(self, config):
         super(EnvRunner, self).__init__(config)
+        self.paper_inference = None
 
     def run(self):
-        self.warmup()
+        self.raw_rewards = []
+        self.metrics_history = []
+        first_episode = restore_paper_state(self) if self.all_args.resume_training_state else 0
+        if not first_episode:
+            self.warmup()
         start = time.time()
         episodes = int(self.num_env_steps) // self.episode_length // self.n_rollout_threads
-        reward_list = []
         curve_path = os.path.join(str(self.run_dir), 'logs', 'curve.csv')
-        metrics_history = []
         last_progress = 0.0
         print('[train-original-mappo] updates=%d rollout_envs=%d steps/update=%d target_env_steps=%d' % (episodes, self.n_rollout_threads, self.episode_length * self.n_rollout_threads, self.num_env_steps), flush=True)
-        for episode in range(episodes):
+        if first_episode == episodes:
+            self.save()
+            if self.all_args.save_training_state:
+                save_paper_state(self, episodes * self.episode_length * self.n_rollout_threads)
+        for episode in range(first_episode, episodes):
             rollout_start = time.perf_counter()
             episode_metrics = []
             if self.use_linear_lr_decay:
@@ -46,7 +54,7 @@ class EnvRunner(Runner):
                     (obs, rewards, dones, infos) = self.envs.step(actions_env)
                     step_metrics = summarize_env_infos(infos)
                 episode_metrics.append(step_metrics)
-                reward_list.append(rewards)
+                self.raw_rewards.append(rewards)
                 data = (obs, rewards, dones, infos, values, actions, action_log_probs, rnn_states, rnn_states_critic)
                 self.insert(data)
             rollout_seconds = time.perf_counter() - rollout_start
@@ -68,9 +76,9 @@ class EnvRunner(Runner):
                 if write_header:
                     writer.writeheader()
                 writer.writerow(curve_row)
-            metrics_history.append(curve_row)
+            self.metrics_history.append(curve_row)
             with open(os.path.join(str(self.run_dir), 'logs', 'metrics_history.json'), 'w', encoding='utf-8') as stream:
-                json.dump(metrics_history, stream, ensure_ascii=False, indent=2)
+                json.dump(self.metrics_history, stream, ensure_ascii=False, indent=2)
             now = time.time()
             if now - last_progress >= 5.0 or episode == episodes - 1:
                 elapsed = max(now - start, 1e-09)
@@ -87,26 +95,39 @@ class EnvRunner(Runner):
                 self.log_train(train_infos, total_num_steps)
             if self.should_validate(total_num_steps, final=episode == episodes - 1):
                 self.eval(total_num_steps)
+            if self.all_args.save_training_state and (episode % self.save_interval == 0 or episode == episodes - 1):
+                save_paper_state(self, total_num_steps)
         if sio is not None:
             mat_path = os.path.join(str(self.run_dir), 'reward_proposed.mat')
-            sio.savemat(mat_path, {'reward_proposed': reward_list})
+            sio.savemat(mat_path, {'reward_proposed': self.raw_rewards})
         else:
-            np.save(os.path.join(str(self.run_dir), 'reward_proposed.npy'), np.asarray(reward_list))
+            np.save(os.path.join(str(self.run_dir), 'reward_proposed.npy'), np.asarray(self.raw_rewards))
 
     def warmup(self):
         obs = self.envs.reset()
-        share_obs = []
-        for o in obs:
-            share_obs.append(list(chain(*o)))
-        share_obs = np.array(share_obs)
-        for agent_id in range(self.num_agents):
-            if not self.use_centralized_V:
-                share_obs = np.array(list(obs[:, agent_id]))
-            self.buffer[agent_id].share_obs[0] = share_obs.copy()
-            self.buffer[agent_id].obs[0] = np.array(list(obs[:, agent_id])).copy()
+        central = obs.reshape(self.n_rollout_threads, -1)
+        for agent_id, buffer in enumerate(self.buffer):
+            if buffer.owns_central_storage:
+                buffer.share_obs[0] = central if self.use_centralized_V else obs[:, agent_id]
+            buffer.obs[0] = obs[:, agent_id]
 
     @torch.no_grad()
     def collect(self, step):
+        if step == 0:
+            # Optimizers and checkpoints own the live modules. Refresh snapshots
+            # at the start of each rollout, after the preceding PPO update.
+            for trainer in self.trainer:
+                trainer.prep_rollout()
+            self.paper_inference = PaperInference.from_policies(self.policy, include_critics=True)
+        if self.paper_inference is not None:
+            obs = np.stack([b.obs[step] for b in self.buffer])
+            central = self.buffer[0].share_obs[step] if self.use_centralized_V else obs
+            values, actions, logp = self.paper_inference.collect(obs, central, self.use_centralized_V)
+            count = int(self.envs.action_space[0].nvec[0])
+            encoded = np.eye(count, dtype=np.float32)[actions[..., 0]]
+            states = np.stack([b.rnn_states[step] for b in self.buffer], axis=1)
+            critic_states = np.stack([b.rnn_states_critic[step] for b in self.buffer], axis=1)
+            return values, actions, logp, states, critic_states, encoded
         values = []
         actions = []
         temp_actions_env = []
@@ -147,20 +168,29 @@ class EnvRunner(Runner):
         rnn_states_critic = np.array(rnn_states_critic).transpose(1, 0, 2, 3)
         return (values, actions, action_log_probs, rnn_states, rnn_states_critic, actions_env)
 
+    @torch.no_grad()
+    def compute(self):
+        if self.paper_inference is None:
+            return super().compute()
+        central = self.buffer[0].share_obs[-1] if self.use_centralized_V else np.stack(
+            [b.share_obs[-1] for b in self.buffer])
+        next_values = self.paper_inference.values(central, self.use_centralized_V).cpu().numpy()
+        for b, trainer, value in zip(self.buffer, self.trainer, next_values):
+            b.compute_returns(value, trainer.value_normalizer)
+
     def insert(self, data):
         (obs, rewards, dones, infos, values, actions, action_log_probs, rnn_states, rnn_states_critic) = data
         rnn_states[dones == True] = np.zeros(((dones == True).sum(), self.recurrent_N, self.hidden_size), dtype=np.float32)
         rnn_states_critic[dones == True] = np.zeros(((dones == True).sum(), self.recurrent_N, self.hidden_size), dtype=np.float32)
         masks = np.ones((self.n_rollout_threads, self.num_agents, 1), dtype=np.float32)
         masks[dones == True] = np.zeros(((dones == True).sum(), 1), dtype=np.float32)
-        share_obs = []
-        for o in obs:
-            share_obs.append(list(chain(*o)))
-        share_obs = np.array(share_obs)
+        central = obs.reshape(self.n_rollout_threads, -1)
         for agent_id in range(self.num_agents):
-            if not self.use_centralized_V:
-                share_obs = np.array(list(obs[:, agent_id]))
-            self.buffer[agent_id].insert(share_obs, np.array(list(obs[:, agent_id])), rnn_states[:, agent_id], rnn_states_critic[:, agent_id], actions[:, agent_id], action_log_probs[:, agent_id], values[:, agent_id], rewards[:, agent_id], masks[:, agent_id])
+            local = obs[:, agent_id]
+            self.buffer[agent_id].insert(central if self.use_centralized_V else local, local,
+                                         rnn_states[:, agent_id], rnn_states_critic[:, agent_id],
+                                         actions[:, agent_id], action_log_probs[:, agent_id],
+                                         values[:, agent_id], rewards[:, agent_id], masks[:, agent_id])
 
     def eval(self, total_num_steps):
         if self.eval_envs is None or not self.eval_envs.envs:

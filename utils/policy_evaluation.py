@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Callable, Sequence
 import numpy as np
 import torch
+from utils.paper_inference import PaperInference
 
 def encode_action(env, action: np.ndarray) -> np.ndarray:
     action_index = int(np.asarray(action).reshape(-1)[0])
@@ -35,6 +36,7 @@ class SeparatePolicyActor:
 
     def __init__(self, policies: Sequence, device: torch.device, num_agents: int):
         self.policies = list(policies)
+        self.batch = PaperInference.from_policies(self.policies)
         self.device = device
         self.num_agents = int(num_agents)
         self.rnn = None
@@ -44,10 +46,13 @@ class SeparatePolicyActor:
         self.rnn = [np.zeros((1, 1, 1), dtype=np.float32) for _ in range(self.num_agents)]
 
     @torch.no_grad()
-    def act(self, obs: np.ndarray) -> np.ndarray:
+    def act(self, obs: np.ndarray, deterministic: bool=True) -> np.ndarray:
+        if self.batch is not None:
+            actions, _ = self.batch.act(np.asarray(obs)[:, None], deterministic)
+            return actions[:, 0].cpu().numpy()
         rows = []
         for (agent_id, policy) in enumerate(self.policies):
-            (action, rnn) = policy.act(torch.as_tensor(obs[agent_id:agent_id + 1], device=self.device), torch.as_tensor(self.rnn[agent_id], device=self.device), torch.ones((1, 1), dtype=torch.float32, device=self.device), deterministic=True)
+            (action, rnn) = policy.act(torch.as_tensor(obs[agent_id:agent_id + 1], device=self.device), torch.as_tensor(self.rnn[agent_id], device=self.device), torch.ones((1, 1), dtype=torch.float32, device=self.device), deterministic=deterministic)
             self.rnn[agent_id] = rnn.detach().cpu().numpy()
             rows.append(action.detach().cpu().numpy())
         return np.concatenate(rows, axis=0).astype(int)

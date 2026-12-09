@@ -41,8 +41,9 @@ def make_train_worker(all_args, rank):
 
 
 def make_train_env(all_args):
+    from utils.execution import rollout_backend
     workers = [partial(make_train_worker, all_args, rank) for rank in range(all_args.n_rollout_threads)]
-    return make_vec_env(workers, all_args.vec_env)
+    return make_vec_env(workers, rollout_backend(all_args))
 
 def make_eval_env(all_args):
 
@@ -107,8 +108,9 @@ def main(args):
         all_args.pathloss_model = 'classic'
     if not 0.0 <= all_args.backhaul_lo <= all_args.backhaul_hi:
         raise ValueError(f'Require 0 <= backhaul_lo <= backhaul_hi, got {all_args.backhaul_lo} and {all_args.backhaul_hi}')
-    if (all_args.save_training_state or all_args.resume_training_state) and (not all_args.share_policy or all_args.model_dir):
-        raise ValueError('Training state requires shared policy without a separate weights override')
+    if all_args.save_training_state or all_args.resume_training_state:
+        if (not all_args.share_policy and not all_args.paper_actor) or all_args.model_dir:
+            raise ValueError('Training state requires shared MAPPO or independent paper policies without model_dir')
     rollout_size = all_args.episode_length * all_args.n_rollout_threads
     if all_args.episode_length <= 0 or all_args.n_rollout_threads <= 0 or all_args.num_env_steps < rollout_size:
         raise ValueError('Training must permit at least one complete rollout across all workers')
@@ -130,17 +132,15 @@ def main(args):
         assert all_args.use_recurrent_policy == False and all_args.use_naive_recurrent_policy == False, 'check recurrent policy!'
     else:
         raise NotImplementedError
-    if all_args.cuda and torch.cuda.is_available():
-        print('choose to use gpu...')
-        device = torch.device('cuda:0')
-        torch.set_num_threads(all_args.n_training_threads)
-        if all_args.cuda_deterministic:
-            torch.backends.cudnn.benchmark = False
-            torch.backends.cudnn.deterministic = True
-    else:
-        print('choose to use cpu...')
-        device = torch.device('cpu')
-        torch.set_num_threads(all_args.n_training_threads)
+    from utils.execution import resolve_device, rollout_backend
+    device = resolve_device(all_args)
+    all_args.policy_device_resolved = str(device)
+    backend = rollout_backend(all_args)
+    torch.set_num_threads(all_args.n_training_threads)
+    if device.type == 'cuda' and all_args.cuda_deterministic:
+        torch.backends.cudnn.benchmark = False
+        torch.backends.cudnn.deterministic = True
+    print(f'[execution] policy={device} radio={all_args.paper_radio_device} env={backend}', flush=True)
     project_root = Path(__file__).resolve().parent
     results_root = project_root / 'results'
     run_dir = results_root / all_args.env_name / all_args.scenario_name / all_args.algorithm_name / all_args.experiment_name
@@ -155,14 +155,11 @@ def main(args):
         run_dir = candidate
         break
     print(f'[run_dir] {run_dir.as_posix()}', flush=True)
-    project_root_path = Path(__file__).resolve().parent
-    tracked_sources = ['config.py', 'evaluate_iicms.py', 'envs/env_core.py', 'envs/env_iicms_mobile.py', 'envs/env_wrappers.py', 'algorithms/algorithm/r_actor_critic.py', 'algorithms/algorithm/r_mappo.py', 'algorithms/algorithm/rMAPPOPolicy.py', 'algorithms/utils/transformer.py', 'algorithms/utils/act.py', 'algorithms/utils/popart.py', 'utils/numpy_torch.py', 'utils/runtime_env.py', 'utils/valuenorm.py', 'utils/shared_buffer.py', 'utils/separated_buffer.py', 'utils/policy_evaluation.py', 'utils/util.py', 'algorithms/utils/mlp.py', 'runner/shared/env_runner.py', 'runner/shared/base_runner.py', 'runner/separated/env_runner.py', 'runner/separated/base_runner.py']
-    source_hashes = {}
-    tracked_sources.extend(('train_main.py', 'algorithms/utils/paper_actor.py', 'utils/paper_observation.py', 'envs/paper_downlink.py', 'envs/paper_reward.py', 'utils/training_state.py', 'utils/causal_greedy.py', 'envs/physical_downlink.py', 'envs/fronthaul.py', 'utils/channel_api.py'))
-    for rel in tracked_sources:
-        path = project_root_path / rel
-        if path.exists():
-            source_hashes[rel] = hashlib.sha256(path.read_bytes()).hexdigest()
+    source_paths = [project_root / name for name in ('train_main.py', 'config.py', 'evaluate_iicms.py')]
+    for package in ('algorithms', 'envs', 'runner', 'utils'):
+        source_paths.extend((project_root / package).rglob('*.py'))
+    source_hashes = {path.relative_to(project_root).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+                     for path in sorted(source_paths)}
     with open(run_dir / 'config.json', 'w', encoding='utf-8') as f:
         json.dump(vars(all_args), f, ensure_ascii=False, indent=2)
     with open(run_dir / 'source_sha256.json', 'w', encoding='utf-8') as f:

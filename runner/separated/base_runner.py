@@ -76,7 +76,9 @@ class Runner(object):
         for agent_id in range(self.num_agents):
             tr = TrainAlgo(self.all_args, self.policy[agent_id], device=self.device)
             share_observation_space = self.envs.share_observation_space[agent_id] if self.use_centralized_V else self.envs.observation_space[agent_id]
-            bu = SeparatedReplayBuffer(self.all_args, self.envs.observation_space[agent_id], share_observation_space, self.envs.action_space[agent_id])
+            central = self.buffer[0].share_obs if self.buffer and self.use_centralized_V else None
+            bu = SeparatedReplayBuffer(self.all_args, self.envs.observation_space[agent_id], share_observation_space,
+                                       self.envs.action_space[agent_id], central_storage=central)
             self.buffer.append(bu)
             self.trainer.append(tr)
 
@@ -101,12 +103,38 @@ class Runner(object):
             self.buffer[agent_id].compute_returns(next_value, self.trainer[agent_id].value_normalizer)
 
     def train(self):
+        backend = getattr(self.all_args, 'paper_update_backend', 'auto')
+        batched = (getattr(self.all_args, 'paper_actor', None) and not self.all_args.use_popart
+                   and hasattr(torch, 'func') and hasattr(torch, '_foreach_copy_')
+                   and all(b.available_actions is None for b in self.buffer))
+        if backend == 'batched' and not batched:
+            raise ValueError('Batched PPO requires torch.func and paper policies with flat unmasked actions and a linear critic')
+        if batched and backend != 'serial':
+            from algorithms.algorithm.paper_batched_ppo import IncompatibleAdamState, train_paper_batch
+            for trainer in self.trainer:
+                trainer.prep_training()
+            # All optimization happens on separate stacked parameters before writeback.
+            # On allocation failure restore the CPU permutation RNG and retry serially.
+            rng = torch.get_rng_state()
+            try:
+                infos = train_paper_batch(self.trainer, self.buffer, shared_central=self.use_centralized_V)
+            except (torch.cuda.OutOfMemoryError, IncompatibleAdamState) as error:
+                if backend != 'auto':
+                    raise
+                torch.set_rng_state(rng)
+                print(f'[PPO] retrying serial UE updates: {error}', flush=True)
+            else:
+                for buffer in self.buffer:
+                    buffer.after_update()
+                return infos
         train_infos = []
         for agent_id in range(self.num_agents):
             self.trainer[agent_id].prep_training()
             train_info = self.trainer[agent_id].train(self.buffer[agent_id])
             train_infos.append(train_info)
-            self.buffer[agent_id].after_update()
+        # All critics must finish reading the shared first row before it rolls over.
+        for buffer in self.buffer:
+            buffer.after_update()
         return train_infos
 
     def save(self):
@@ -118,30 +146,6 @@ class Runner(object):
 
     def restore(self):
         for agent_id in range(self.num_agents):
-            policy_actor_state_dict = torch.load(str(self.model_dir) + '/actor_agent' + str(agent_id) + '.pt')
-            self.policy[agent_id].actor.load_state_dict(policy_actor_state_dict)
-            policy_critic_state_dict = torch.load(str(self.model_dir) + '/critic_agent' + str(agent_id) + '.pt')
-            self.policy[agent_id].critic.load_state_dict(policy_critic_state_dict)
-
-    def log_train(self, train_infos, total_num_steps):
-        now_ts = time.time()
-        for agent_id in range(self.num_agents):
-            for (k, v) in train_infos[agent_id].items():
-                agent_k = 'agent%i/' % agent_id + k
-                self.writter.add_scalars(agent_k, {agent_k: v}, total_num_steps)
-                try:
-                    with open(self._csv_path, 'a', newline='', encoding='utf-8') as f:
-                        csv.writer(f).writerow([now_ts, total_num_steps, '', agent_id, k, float(v)])
-                except Exception:
-                    pass
-
-    def log_env(self, env_infos, total_num_steps):
-        for (k, v) in env_infos.items():
-            if len(v) > 0:
-                self.writter.add_scalars(k, {k: np.mean(v)}, total_num_steps)
-
-    def restore(self):
-        for agent_id in range(self.num_agents):
             actor = torch.load(os.path.join(self.model_dir, f'actor_agent{agent_id}.pt'), map_location=self.device)
             critic = torch.load(os.path.join(self.model_dir, f'critic_agent{agent_id}.pt'), map_location=self.device)
             self.policy[agent_id].actor.load_state_dict(actor)
@@ -149,12 +153,12 @@ class Runner(object):
 
     def log_train(self, train_infos, total_num_steps):
         now = time.time()
-        for agent_id in range(self.num_agents):
-            for (k, v) in train_infos[agent_id].items():
-                tag = f'agent{agent_id}/{k}'
-                self.writter.add_scalar(tag, v, total_num_steps)
-                with open(self._csv_path, 'a', newline='', encoding='utf-8') as f:
-                    csv.writer(f).writerow([f'{now:.3f}', total_num_steps, '', agent_id, k, v])
+        with open(self._csv_path, 'a', newline='', encoding='utf-8') as stream:
+            writer = csv.writer(stream)
+            for agent_id, info in enumerate(train_infos):
+                for key, value in info.items():
+                    self.writter.add_scalar(f'agent{agent_id}/{key}', value, total_num_steps)
+                    writer.writerow([f'{now:.3f}', total_num_steps, '', agent_id, key, value])
 
     def log_env(self, env_infos, total_num_steps):
         now = time.time()

@@ -3,6 +3,7 @@ import json
 import os
 import random
 import shutil
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -11,6 +12,35 @@ import torch
 
 BUFFER_FIELDS = ('obs', 'share_obs', 'rnn_states', 'rnn_states_critic', 'masks',
                  'bad_masks', 'active_masks', 'available_actions')
+
+
+def capture_rng_state(use_cuda):
+    return {'python': random.getstate(), 'numpy': np.random.get_state(),
+            'torch': torch.get_rng_state(),
+            'cuda': torch.cuda.get_rng_state_all() if use_cuda else []}
+
+
+def restore_rng_state(state):
+    random.setstate(state['python'])
+    np.random.set_state(state['numpy'])
+    torch.set_rng_state(state['torch'])
+    if state['cuda']:
+        torch.cuda.set_rng_state_all(state['cuda'])
+
+
+def atomic_torch_save(checkpoint, path):
+    # Keep the last complete checkpoint when serialization or replacement fails.
+    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=path.name+'.',
+                                     suffix='.tmp', delete=False) as stream:
+        temporary = Path(stream.name)
+    try:
+        with temporary.open('wb') as stream:
+            torch.save(checkpoint, stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def save_state(runner, steps):
@@ -25,15 +55,11 @@ def save_state(runner, steps):
         'normalizer': norm.state_dict() if norm is not None else None,
         'buffer': {name: getattr(runner.buffer, name)[0] for name in BUFFER_FIELDS
                    if getattr(runner.buffer, name) is not None},
-        'python': random.getstate(), 'numpy': np.random.get_state(),
-        'torch': torch.get_rng_state(),
-        'cuda': torch.cuda.get_rng_state_all() if runner.device.type == 'cuda' else [],
+        **capture_rng_state(runner.device.type == 'cuda'),
         'next_validation_step': runner.next_validation_step,
     }
     path = Path(runner.save_dir) / 'training_state.pt'
-    temporary = path.with_suffix('.tmp')
-    torch.save(checkpoint, temporary)
-    os.replace(temporary, path)
+    atomic_torch_save(checkpoint, path)
 
 
 def inherit_history(runner, previous, steps):
@@ -66,7 +92,13 @@ def restore_state(runner):
     stride = runner.episode_length * runner.n_rollout_threads
     if steps % stride or steps > runner.num_env_steps:
         raise ValueError('Checkpoint must precede the target at a complete update boundary')
-    ignored = {'experiment_name', 'save_training_state', 'resume_training_state', 'model_dir'}
+    # Older configs only stored a preference. The RNG payload records whether
+    # CUDA actually participated in that training run.
+    saved_backend = 'cuda' if state['cuda'] else 'cpu'
+    if saved_backend != runner.device.type:
+        raise ValueError(f'Exact resume requires the original policy device ({saved_backend})')
+    ignored = {'experiment_name', 'save_training_state', 'resume_training_state', 'model_dir',
+               'device', 'cuda', 'policy_device_resolved'}
     if not runner.use_linear_lr_decay:
         ignored.add('num_env_steps')
     for key, value in state['config'].items():
@@ -86,11 +118,7 @@ def restore_state(runner):
         getattr(runner.buffer, name)[0] = first
     runner.next_validation_step = state['next_validation_step']
     inherit_history(runner, path.parent.parent, steps)
-    random.setstate(state['python'])
-    np.random.set_state(state['numpy'])
-    torch.set_rng_state(state['torch'])
-    if state['cuda']:
-        torch.cuda.set_rng_state_all(state['cuda'])
+    restore_rng_state(state)
     if steps == runner.num_env_steps:
         runner.save(steps)
         if runner.all_args.save_training_state:

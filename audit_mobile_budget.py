@@ -33,7 +33,8 @@ def validate(run, seeds=PANEL, horizon=200, width=8):
     if config['use_recurrent_policy'] or config['use_naive_recurrent_policy']:
         raise ValueError('Expected feed-forward policy')
     torch.set_num_threads(config['n_training_threads'])
-    device = torch.device('cuda' if config['cuda'] and torch.cuda.is_available() else 'cpu')
+    from utils.execution import resolve_device
+    device = resolve_device(argparse.Namespace(**config))
     sample = scenario(config, seeds[0])
     policy = make_policy(argparse.Namespace(**config), sample, device)
     sample.close()

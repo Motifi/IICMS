@@ -55,7 +55,12 @@ def get_config():
     parser.add_argument('--algorithm_name', type=str, default='mappo', choices=['rmappo', 'mappo'])
     parser.add_argument('--experiment_name', type=str, default='check', help='an identifier to distinguish different experiment.')
     parser.add_argument('--seed', type=int, default=1, help='Random seed for numpy/torch')
-    parser.add_argument('--cuda', action='store_false', default=True, help='by default True, will use GPU to train; or else will use CPU;')
+    placement = parser.add_mutually_exclusive_group()
+    placement.add_argument('--device', choices=('auto', 'cpu', 'cuda'), help='policy and PPO device; auto selects available CUDA, otherwise CPU')
+    placement.add_argument('--cuda', action='store_false', default=True, help='legacy CPU-only flag; use --device cpu in new commands')
+    parser.add_argument('--paper_radio_device', choices=('numpy', 'cpu', 'cuda'), default='numpy', help='paper radio numerical backend: NumPy reference or batched PyTorch on CPU/CUDA')
+    parser.add_argument('--paper_update_backend', choices=('auto', 'serial', 'batched'), default='auto',
+                        help='PPO implementation for independent paper policies; serial is the reference')
     parser.add_argument('--cuda_deterministic', action='store_false', default=True, help='by default, make sure random seed effective. if set, bypass such function.')
     parser.add_argument('--n_training_threads', type=int, default=2, help='Number of torch threads for training')
     parser.add_argument('--n_rollout_threads', type=int, default=5, help='Number of parallel envs for training rollouts')
