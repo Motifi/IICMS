@@ -1,0 +1,354 @@
+{
+  "curve_v0_track_mlp_s137": [
+    {
+      "env_steps": 400,
+      "team_mbps": 1580.7475015934854,
+      "actor_loss": -0.04494604840874672
+    },
+    {
+      "env_steps": 800,
+      "team_mbps": 1607.9892780953423,
+      "actor_loss": -0.04426463693380356
+    },
+    {
+      "env_steps": 1200,
+      "team_mbps": 1560.973229664663,
+      "actor_loss": -0.037884581834077835
+    },
+    {
+      "env_steps": 1600,
+      "team_mbps": 1591.891313926957,
+      "actor_loss": -0.016283081844449043
+    }
+  ],
+  "curve_v0_track_mlp_s251": [
+    {
+      "env_steps": 400,
+      "team_mbps": 1394.2341945320786,
+      "actor_loss": -0.031068816781044006
+    },
+    {
+      "env_steps": 800,
+      "team_mbps": 1583.681978083088,
+      "actor_loss": -0.04450955241918564
+    },
+    {
+      "env_steps": 1200,
+      "team_mbps": 1588.400853649898,
+      "actor_loss": -0.027445396408438683
+    },
+    {
+      "env_steps": 1600,
+      "team_mbps": 1570.605729798454,
+      "actor_loss": -0.02927905134856701
+    }
+  ],
+  "curve_v0_transformer_s137": [
+    {
+      "env_steps": 400,
+      "team_mbps": 1584.1407708560605,
+      "actor_loss": -0.045925941318273544
+    },
+    {
+      "env_steps": 800,
+      "team_mbps": 1611.5294588368497,
+      "actor_loss": -0.0375298373401165
+    },
+    {
+      "env_steps": 1200,
+      "team_mbps": 1565.536242548602,
+      "actor_loss": -0.031963054090738297
+    },
+    {
+      "env_steps": 1600,
+      "team_mbps": 1595.1722150529542,
+      "actor_loss": -0.015901004895567894
+    }
+  ],
+  "curve_v0_transformer_s251": [
+    {
+      "env_steps": 400,
+      "team_mbps": 1401.3072210250189,
+      "actor_loss": -0.03527483716607094
+    },
+    {
+      "env_steps": 800,
+      "team_mbps": 1586.6336718919151,
+      "actor_loss": -0.040213312953710556
+    },
+    {
+      "env_steps": 1200,
+      "team_mbps": 1591.5078958725137,
+      "actor_loss": -0.03126371651887894
+    },
+    {
+      "env_steps": 1600,
+      "team_mbps": 1571.3414386952604,
+      "actor_loss": -0.02687228098511696
+    }
+  ],
+  "curve_v15_track_mlp_s137": [
+    {
+      "env_steps": 400,
+      "team_mbps": 1124.5418153051794,
+      "actor_loss": -0.0225239098072052
+    },
+    {
+      "env_steps": 800,
+      "team_mbps": 1145.1200864110006,
+      "actor_loss": -0.02314336597919464
+    },
+    {
+      "env_steps": 1200,
+      "team_mbps": 1087.764271913802,
+      "actor_loss": -0.015252946875989437
+    },
+    {
+      "env_steps": 1600,
+      "team_mbps": 1124.9141005926385,
+      "actor_loss": -0.02765824645757675
+    }
+  ],
+  "curve_v15_track_mlp_s251": [
+    {
+      "env_steps": 400,
+      "team_mbps": 1139.8219427401825,
+      "actor_loss": -0.019185829907655716
+    },
+    {
+      "env_steps": 800,
+      "team_mbps": 1117.1371477178532,
+      "actor_loss": -0.03654530644416809
+    },
+    {
+      "env_steps": 1200,
+      "team_mbps": 1046.4425826123154,
+      "actor_loss": -0.02552478015422821
+    },
+    {
+      "env_steps": 1600,
+      "team_mbps": 1285.722973661865,
+      "actor_loss": -0.01611824333667755
+    }
+  ],
+  "curve_v15_transformer_s137": [
+    {
+      "env_steps": 400,
+      "team_mbps": 1125.7816958711423,
+      "actor_loss": -0.027096861973404884
+    },
+    {
+      "env_steps": 800,
+      "team_mbps": 1147.449414587469,
+      "actor_loss": -0.025157397612929344
+    },
+    {
+      "env_steps": 1200,
+      "team_mbps": 1091.8304792331558,
+      "actor_loss": -0.019277673214673996
+    },
+    {
+      "env_steps": 1600,
+      "team_mbps": 1126.1981583045474,
+      "actor_loss": -0.029869776219129562
+    }
+  ],
+  "curve_v15_transformer_s251": [
+    {
+      "env_steps": 400,
+      "team_mbps": 1139.8583355569642,
+      "actor_loss": -0.018693242222070694
+    },
+    {
+      "env_steps": 800,
+      "team_mbps": 1118.3081622078266,
+      "actor_loss": -0.03166328743100166
+    },
+    {
+      "env_steps": 1200,
+      "team_mbps": 1047.014793985338,
+      "actor_loss": -0.02337741106748581
+    },
+    {
+      "env_steps": 1600,
+      "team_mbps": 1287.0193794390602,
+      "actor_loss": -0.01644972153007984
+    }
+  ],
+  "curve_v30_track_mlp_s137": [
+    {
+      "env_steps": 400,
+      "team_mbps": 887.4715633997016,
+      "actor_loss": -0.03998895734548569
+    },
+    {
+      "env_steps": 800,
+      "team_mbps": 838.4838066358858,
+      "actor_loss": -0.04238235205411911
+    },
+    {
+      "env_steps": 1200,
+      "team_mbps": 801.0809105037886,
+      "actor_loss": -0.03488718718290329
+    },
+    {
+      "env_steps": 1600,
+      "team_mbps": 842.7419252064154,
+      "actor_loss": -0.04971016198396683
+    }
+  ],
+  "curve_v30_track_mlp_s251": [
+    {
+      "env_steps": 400,
+      "team_mbps": 778.077656459647,
+      "actor_loss": -0.04138637334108353
+    },
+    {
+      "env_steps": 800,
+      "team_mbps": 832.5145526755867,
+      "actor_loss": -0.037911221385002136
+    },
+    {
+      "env_steps": 1200,
+      "team_mbps": 789.1446230669999,
+      "actor_loss": -0.033507656306028366
+    },
+    {
+      "env_steps": 1600,
+      "team_mbps": 895.4756628649441,
+      "actor_loss": -0.027410559356212616
+    }
+  ],
+  "curve_v30_transformer_s137": [
+    {
+      "env_steps": 400,
+      "team_mbps": 892.8525380770167,
+      "actor_loss": -0.039568766951560974
+    },
+    {
+      "env_steps": 800,
+      "team_mbps": 838.9441370425583,
+      "actor_loss": -0.03322329372167587
+    },
+    {
+      "env_steps": 1200,
+      "team_mbps": 802.8380322506101,
+      "actor_loss": -0.03342653438448906
+    },
+    {
+      "env_steps": 1600,
+      "team_mbps": 847.3860245451261,
+      "actor_loss": -0.040987126529216766
+    }
+  ],
+  "curve_v30_transformer_s251": [
+    {
+      "env_steps": 400,
+      "team_mbps": 779.5123234574453,
+      "actor_loss": -0.03589873015880585
+    },
+    {
+      "env_steps": 800,
+      "team_mbps": 831.4187415268814,
+      "actor_loss": -0.043101124465465546
+    },
+    {
+      "env_steps": 1200,
+      "team_mbps": 789.8680298937354,
+      "actor_loss": -0.04089035093784332
+    },
+    {
+      "env_steps": 1600,
+      "team_mbps": 902.4547849146265,
+      "actor_loss": -0.03358188271522522
+    }
+  ],
+  "curve_v5_track_mlp_s137": [
+    {
+      "env_steps": 400,
+      "team_mbps": 1385.319812311487,
+      "actor_loss": -0.01939062401652336
+    },
+    {
+      "env_steps": 800,
+      "team_mbps": 1350.3222648217657,
+      "actor_loss": -0.027913816273212433
+    },
+    {
+      "env_steps": 1200,
+      "team_mbps": 1265.4457639880075,
+      "actor_loss": -0.03755461424589157
+    },
+    {
+      "env_steps": 1600,
+      "team_mbps": 1319.4816172506671,
+      "actor_loss": -0.01909833773970604
+    }
+  ],
+  "curve_v5_track_mlp_s251": [
+    {
+      "env_steps": 400,
+      "team_mbps": 1387.4209288915768,
+      "actor_loss": -0.03371896594762802
+    },
+    {
+      "env_steps": 800,
+      "team_mbps": 1301.884475474065,
+      "actor_loss": -0.022902408614754677
+    },
+    {
+      "env_steps": 1200,
+      "team_mbps": 1343.639918699868,
+      "actor_loss": -0.029177336022257805
+    },
+    {
+      "env_steps": 1600,
+      "team_mbps": 1432.7188287538727,
+      "actor_loss": -0.02669653482735157
+    }
+  ],
+  "curve_v5_transformer_s137": [
+    {
+      "env_steps": 400,
+      "team_mbps": 1387.6279471584483,
+      "actor_loss": -0.013780268840491772
+    },
+    {
+      "env_steps": 800,
+      "team_mbps": 1353.0951120569166,
+      "actor_loss": -0.028759397566318512
+    },
+    {
+      "env_steps": 1200,
+      "team_mbps": 1269.1242426796964,
+      "actor_loss": -0.032267529517412186
+    },
+    {
+      "env_steps": 1600,
+      "team_mbps": 1322.7322857807753,
+      "actor_loss": -0.023744383826851845
+    }
+  ],
+  "curve_v5_transformer_s251": [
+    {
+      "env_steps": 400,
+      "team_mbps": 1388.5867818834947,
+      "actor_loss": -0.04148675128817558
+    },
+    {
+      "env_steps": 800,
+      "team_mbps": 1303.559691370305,
+      "actor_loss": -0.017702680081129074
+    },
+    {
+      "env_steps": 1200,
+      "team_mbps": 1345.808649846348,
+      "actor_loss": -0.023551687598228455
+    },
+    {
+      "env_steps": 1600,
+      "team_mbps": 1433.0679562562186,
+      "actor_loss": -0.024707674980163574
+    }
+  ]
+}
