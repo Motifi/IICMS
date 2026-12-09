@@ -26,6 +26,31 @@ def fit(x,y,penalty):
     return weights,center-mean@weights
 
 
+def fold_costs(x,y,grid):
+    # Caching per-trajectory sufficient statistics avoids rebuilding nearly the
+    # same design matrix for every held-out scenario and ridge penalty.
+    xx=x.transpose(0,2,1)@x
+    xy=x.transpose(0,2,1)@y
+    sums=x.sum(1)
+    targets=y.sum(1)
+    result={a:[] for a in grid}
+    n=(len(x)-1)*x.shape[1]
+    for j in range(len(x)):
+        mean=(sums.sum(0)-sums[j])/n
+        center=(targets.sum(0)-targets[j])/n
+        covariance=(xx.sum(0)-xx[j])/n-np.outer(mean,mean)
+        scale=np.sqrt(covariance.diagonal().clip(0)).clip(.02)
+        cross=((xy.sum(0)-xy[j])/n-np.outer(mean,center))/scale[:,None]
+        eigen,vectors=np.linalg.eigh(covariance/np.outer(scale,scale))
+        projected=vectors.T@cross
+        design=((x[j]-mean)/scale)@vectors
+        for alpha in grid:
+            scores=(design/(eigen+alpha))@projected+center
+            pred=scores.argmax(-1)
+            result[alpha].append(-y[j,np.arange(len(pred)),pred].mean())
+    return {a:np.mean(errors) for a,errors in result.items()}
+
+
 def inputs(history,extra,enriched):
     # Keep UE histories and candidate ranks aligned with the teacher-information probe.
     return np.concatenate([history,extra],axis=-1) if enriched else history
@@ -89,14 +114,8 @@ def main():
             x=np.stack([inputs(h.numpy(),z.numpy(),enriched) for h,z,_ in groups]).astype(float)
             y=np.stack([s.numpy() for _,_,s in groups]).astype(float)
             data[v,enriched]=(x,y,ref,anchor)
-            for alpha in grid:
-                errors=[]
-                for j in range(16):
-                    keep=np.arange(16)!=j
-                    w,b=fit(x[:16][keep].reshape(-1,x.shape[-1]),y[:16][keep].reshape(-1,9),alpha)
-                    pred=(x[j]@w+b).argmax(-1)
-                    errors.append(-y[j,np.arange(len(pred)),pred].mean())
-                costs[v,enriched,alpha]=np.mean(errors)
+            for alpha,value in fold_costs(x[:16],y[:16],grid).items():
+                costs[v,enriched,alpha]=value
         print("fitted",v,flush=True)
     rows,choices=[],[]
     for enriched in (False,True):
