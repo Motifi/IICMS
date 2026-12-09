@@ -1,0 +1,5 @@
+comparison,speed,reference_mbps,treatment_mbps,absolute_gain_mbps,gain_ci95_low_mbps,gain_ci95_high_mbps,relative_gain_percent,relative_ci95_low_percent,relative_ci95_high_percent
+teacher_transformer_vs_track_mlp,0,1618.541689,1606.848302,-11.693387,-25.699547,-0.574996,-0.722464,-1.552478,-0.034236
+teacher_transformer_vs_track_mlp,5,1340.277631,1337.815857,-2.461775,-5.704212,-0.344932,-0.183676,-0.443202,-0.025830
+teacher_transformer_vs_track_mlp,15,1127.629499,1127.233155,-0.396344,-0.941235,0.161846,-0.035148,-0.083911,0.014536
+teacher_transformer_vs_track_mlp,30,896.950129,896.919473,-0.030656,-0.180798,0.046260,-0.003418,-0.019781,0.005180

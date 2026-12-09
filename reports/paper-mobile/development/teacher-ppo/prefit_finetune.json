@@ -1,0 +1,90 @@
+{
+  "transformer:0": {
+    "actor": "transformer",
+    "speed": 0,
+    "prefit_mean_mbps": 1601.614149989237,
+    "ppo_mean_mbps": 1606.8483019058679,
+    "finetune_delta_mean_mbps": 5.234151916631291,
+    "finetune_delta_by_seed_mbps": {
+      "137": 1.935176178263589,
+      "251": 8.533127654998992
+    }
+  },
+  "transformer:5": {
+    "actor": "transformer",
+    "speed": 5,
+    "prefit_mean_mbps": 1339.6489719349565,
+    "ppo_mean_mbps": 1337.81585672959,
+    "finetune_delta_mean_mbps": -1.833115205366667,
+    "finetune_delta_by_seed_mbps": {
+      "137": -4.441154587669786,
+      "251": 0.7749241769364517
+    }
+  },
+  "transformer:15": {
+    "actor": "transformer",
+    "speed": 15,
+    "prefit_mean_mbps": 1126.85623665075,
+    "ppo_mean_mbps": 1127.233154906671,
+    "finetune_delta_mean_mbps": 0.37691825592077777,
+    "finetune_delta_by_seed_mbps": {
+      "137": -0.9415966782978984,
+      "251": 1.695433190139454
+    }
+  },
+  "transformer:30": {
+    "actor": "transformer",
+    "speed": 30,
+    "prefit_mean_mbps": 896.0518204725169,
+    "ppo_mean_mbps": 896.9194729649869,
+    "finetune_delta_mean_mbps": 0.8676524924700075,
+    "finetune_delta_by_seed_mbps": {
+      "137": 0.8091340100641702,
+      "251": 0.9261709748758449
+    }
+  },
+  "track_mlp:0": {
+    "actor": "track_mlp",
+    "speed": 0,
+    "prefit_mean_mbps": 1618.9625622349824,
+    "ppo_mean_mbps": 1618.5416891873203,
+    "finetune_delta_mean_mbps": -0.4208730476619138,
+    "finetune_delta_by_seed_mbps": {
+      "137": -3.960901486612471,
+      "251": 3.1191553912886434
+    }
+  },
+  "track_mlp:5": {
+    "actor": "track_mlp",
+    "speed": 5,
+    "prefit_mean_mbps": 1340.2997568336145,
+    "ppo_mean_mbps": 1340.2776312630833,
+    "finetune_delta_mean_mbps": -0.022125570530960204,
+    "finetune_delta_by_seed_mbps": {
+      "137": -1.3234410345250183,
+      "251": 1.2791898934630979
+    }
+  },
+  "track_mlp:15": {
+    "actor": "track_mlp",
+    "speed": 15,
+    "prefit_mean_mbps": 1127.9421730497609,
+    "ppo_mean_mbps": 1127.629498581236,
+    "finetune_delta_mean_mbps": -0.31267446852503156,
+    "finetune_delta_by_seed_mbps": {
+      "137": -0.5114859049573255,
+      "251": -0.11386303209273763
+    }
+  },
+  "track_mlp:30": {
+    "actor": "track_mlp",
+    "speed": 30,
+    "prefit_mean_mbps": 897.2066831021248,
+    "ppo_mean_mbps": 896.9501285612737,
+    "finetune_delta_mean_mbps": -0.25655454085114826,
+    "finetune_delta_by_seed_mbps": {
+      "137": 0.26133430346213515,
+      "251": -0.7744433851644317
+    }
+  }
+}

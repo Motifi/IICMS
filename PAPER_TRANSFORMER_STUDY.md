@@ -77,3 +77,14 @@ Conditional on the pre-action state and all nonfocal actions, the reference cont
 .\.venv\Scripts\python.exe scripts/compare_paper_paired_credit.py control $pairedPanel --jobs 3
 .\.venv\Scripts\python.exe scripts/compare_paper_paired_credit.py report $pairedPanel --ordinary-9600 $fourFrameNoPeerPanel
 ```
+
+## Training-only causal search teacher
+
+The transfer experiment fits both four-frame actors to the nine action scores of a centralized search policy. It uses 16 training-only scenarios per speed (410000–410015); four additional scenarios (410016–410019) measure imitation error. The search uses independently generated channel draws conditional on arrived reports. It receives no realized future propagation samples. Each architecture sees the same local observation at deployment. Training fixes the softmax temperature at 5 Mbps, uses 40 supervised epochs, then starts PPO from the distilled actor with a fresh optimizer and ordinary team-rate returns. PPO gets 9,600 environment steps, with the same two development training seeds and eight development trajectories as its ordinary control. Teacher generation and supervised learning are additional work, shared across the two architectures. Evaluate each distilled policy both before and after PPO.
+
+The independent test panel 103000–103019 is closed. A later candidate needs positive development gains over paper-reference MAPPO at every speed, three positive adjacent absolute gain changes and a positive fitted speed slope on separate calibration data to justify a fresh confirmation of the user's two hypotheses. All tested development variants and any departures from these criteria remain part of the study record.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/collect_paper_teacher.py $fourFrameNoPeerPanel --out analysis_outputs/paper_mobile/causal_teacher_training_v1
+.\.venv\Scripts\python.exe scripts/run_teacher_initialized_ppo.py analysis_outputs/paper_mobile/causal_teacher_training_v1 $fourFrameNoPeerPanel --out analysis_outputs/paper_mobile/causal_teacher_ppo_v1 --jobs 4
+```

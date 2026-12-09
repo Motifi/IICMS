@@ -1,0 +1,12 @@
+{
+  "teacher_ppo_steps": 9600,
+  "teacher_training_scenarios": 16,
+  "teacher_diagnostic_scenarios": 4,
+  "behavior_simulation_steps_per_speed": 3200,
+  "label_timepoints_per_speed": 160,
+  "profiles_per_label_timepoint": 271,
+  "self_sampled_channels_per_profile": 8,
+  "shared_across_actors_and_training_seeds": true,
+  "extra_channel_profile_evaluations_per_speed": 346880,
+  "note": "监督教师采集与蒸馏是在普通训练之外的额外成本；即使 PPO 步数同为 9600，也不能宣称两者总计算预算相等"
+}
