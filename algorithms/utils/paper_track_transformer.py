@@ -4,6 +4,7 @@ import math
 import torch
 from torch import nn
 
+from algorithms.utils.paper_track_features import track_token_features
 from utils.paper_observation import FEATURES, MAX_AP
 
 
@@ -38,20 +39,8 @@ class TrackTransformer(nn.Module):
 
     def forward(self, frames):
         # Rank can change. Align every past distance and load to the current AP identity.
-        ids = frames[..., FEATURES:]
-        current_ids = ids[:, -1]
-        matches = ((current_ids[:, :, None, None] == ids[:, None, :, :])
-                   & (current_ids[:, :, None, None] > 0))
-        valid = matches.any(-1)
-        dist = (matches * frames[:, None, :, 1:1 + MAX_AP]).sum(-1)
-        load = (matches * frames[:, None, :, 1 + MAX_AP:FEATURES]).sum(-1)
-        lag = torch.arange(frames.shape[1] - 1, -1, -1, device=frames.device, dtype=frames.dtype)
-        elapsed = lag.clamp_min(1)
-        distance_change = 100 * (dist[..., -1:] - dist) / elapsed
-        load_change = (load[..., -1:] - load) / elapsed
-        own = frames[:, None, :, 0].expand_as(dist)
-        inputs = torch.stack((dist, load, own, distance_change, load_change,
-                              (lag / max(frames.shape[1] - 1, 1)).expand_as(dist)), -1)
-        tokens = self.time_attention(self.embed(inputs), valid)[..., -1, :]
+        tokens, valid = track_token_features(frames)
+        current_ids = frames[..., FEATURES:][:, -1]
+        tokens = self.time_attention(self.embed(tokens), valid)[..., -1, :]
         tokens = self.space_attention(tokens, current_ids > 0)
         return self.readout(tokens.flatten(1))

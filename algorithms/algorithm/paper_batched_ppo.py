@@ -73,7 +73,7 @@ class IndependentAdam:
                     p.grad = None
 
 
-def train_paper_batch(trainers, buffers, shared_central=False, share_actor=False):
+def train_paper_batch(trainers, buffers, shared_central=False, share_actor=False, peer_baseline=False):
     """Return the usual list of per-UE metrics. Each UE retains its own permutations and moments."""
     first = trainers[0]
     device = first.device
@@ -120,6 +120,11 @@ def train_paper_batch(trainers, buffers, shared_central=False, share_actor=False
     else:
         raw_pred = pred
     adv = ret - raw_pred
+    if peer_baseline:
+        from algorithms.algorithm.paper_credit import crossfit_baseline, peer_counts
+        width = policies[0].actor.act.action_out.linear.out_features
+        features = peer_counts(obs, actions, width)
+        adv = adv - crossfit_baseline(features, adv, active, buffers[0].n_rollout_threads)
     keep = active.bool()
     count = keep.sum(1,keepdim=True)
     avg = adv.masked_fill(~keep,0).sum(1,keepdim=True) / count

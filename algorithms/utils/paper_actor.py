@@ -5,6 +5,8 @@ import torch
 from torch import nn
 from utils.paper_observation import FEATURES, FRAME, MAX_AP
 
+from algorithms.utils.paper_track_features import track_token_features
+
 
 class PaperBase(nn.Module):
     def __init__(self, args, obs_dim, role):
@@ -15,13 +17,19 @@ class PaperBase(nn.Module):
             raise ValueError('Paper model requires complete equation (19) observation frames')
         self.instant = nn.Sequential(nn.Linear(self.agents * FEATURES, 32), nn.ReLU(),
                                      nn.Linear(32, 32), nn.ReLU())
-        self.use_history = role == 'actor' and args.paper_actor == 'mobility'
+        self.use_history = role == 'actor' and args.paper_actor in ('mobility', 'track_mlp')
         self.track_transformer = None
+        self.track_mlp = None
         if role == 'actor' and args.paper_actor == 'transformer':
             from algorithms.utils.paper_track_transformer import TrackTransformer
             self.use_history = True
             with torch.random.fork_rng(devices=[]):
                 self.track_transformer = TrackTransformer()
+        elif role == 'actor' and args.paper_actor == 'track_mlp':
+            from algorithms.utils.paper_track_mlp import TrackMLP
+            self.use_history = True
+            with torch.random.fork_rng(devices=[]):
+                self.track_mlp = TrackMLP(self.frames)
         elif self.use_history:
             # Preserve initial instantaneous policy, head and critic weights across matched seeds.
             with torch.random.fork_rng(devices=[]):
@@ -40,6 +48,9 @@ class PaperBase(nn.Module):
         output = self.instant(current)
         if self.use_history and self.track_transformer is not None:
             return output + self.track_transformer(window[:, 0])
+        if self.use_history and self.track_mlp is not None:
+            tokens, mask = track_token_features(window[:, 0])
+            return output + self.track_mlp(tokens, mask)
         if not self.use_history or self.frames == 1:
             return output
         history = window[:, 0, :-1]
