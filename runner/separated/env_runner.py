@@ -32,6 +32,7 @@ class EnvRunner(Runner):
         last_progress = 0.0
         print('[train-original-mappo] updates=%d rollout_envs=%d steps/update=%d target_env_steps=%d' % (episodes, self.n_rollout_threads, self.episode_length * self.n_rollout_threads, self.num_env_steps), flush=True)
         for episode in range(episodes):
+            rollout_start = time.perf_counter()
             episode_metrics = []
             if self.use_linear_lr_decay:
                 for agent_id in range(self.num_agents):
@@ -48,8 +49,11 @@ class EnvRunner(Runner):
                 reward_list.append(rewards)
                 data = (obs, rewards, dones, infos, values, actions, action_log_probs, rnn_states, rnn_states_critic)
                 self.insert(data)
+            rollout_seconds = time.perf_counter() - rollout_start
+            update_start = time.perf_counter()
             self.compute()
             train_infos = self.train()
+            update_seconds = time.perf_counter() - update_start
             total_num_steps = (episode + 1) * self.episode_length * self.n_rollout_threads
             if episode % self.save_interval == 0 or episode == episodes - 1:
                 self.save()
@@ -57,7 +61,7 @@ class EnvRunner(Runner):
                 averaged_metrics = {key: float(np.mean([metric[key] for metric in episode_metrics])) for key in episode_metrics[0]}
             else:
                 averaged_metrics = {}
-            curve_row = {'episode': int(episode + 1), 'environment_steps': int(total_num_steps), **averaged_metrics}
+            curve_row = {'episode': int(episode + 1), 'environment_steps': int(total_num_steps), 'rollout_seconds': rollout_seconds, 'update_seconds': update_seconds, **averaged_metrics}
             write_header = not os.path.exists(curve_path)
             with open(curve_path, 'a', newline='', encoding='utf-8-sig') as stream:
                 writer = csv.DictWriter(stream, fieldnames=list(curve_row.keys()))

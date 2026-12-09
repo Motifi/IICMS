@@ -24,7 +24,7 @@ def make_train_worker(all_args, rank):
     else:
         from envs.env_iicms_mobile import IICMSMobileDiscreteActionEnv as EnvCls
     env = EnvCls()
-    physical = all_args.action_space != 'continuous' and getattr(all_args, 'radio_model', 'legacy') == 'physical'
+    physical = all_args.action_space != 'continuous' and getattr(all_args, 'radio_model', 'legacy') in ('physical', 'paper')
     if hasattr(env, 'configure'):
         worker_args = Namespace(**(vars(all_args) | {'seed': all_args.seed + rank * 1000})) if physical else all_args
         env.configure(worker_args)
@@ -71,6 +71,21 @@ def parse_args(args, parser):
     parser.add_argument('--num_landmarks', type=int, default=3)
     parser.add_argument('--num_agents', type=int, default=30, help='number of players')
     all_args = parser.parse_known_args(args)[0]
+    if all_args.paper_actor:
+        if all_args.original_mappo or all_args.radio_model != 'paper':
+            raise ValueError('paper_actor requires the paper radio model and its flat joint policy')
+        all_args.share_policy = False
+        all_args.use_centralized_V = True
+        all_args.critic_dedup = False
+        all_args.actor_backbone = all_args.critic_backbone = 'mlp'
+        all_args.hidden_size = all_args.critic_hidden_size = 32
+        all_args.use_ReLU = True
+        all_args.actor_token_norm = all_args.use_feature_normalization = False
+        all_args.use_recurrent_policy = all_args.use_naive_recurrent_policy = False
+        all_args.actor_current_frame = False
+        all_args.joint_action_head = 'flat'
+        all_args.cluster_action_mode = 'topk'
+        all_args.cluster_sizes = '2,3,4,5'
     return all_args
 
 def main(args):
@@ -88,7 +103,7 @@ def main(args):
         all_args.use_recurrent_policy = False
         all_args.use_naive_recurrent_policy = False
         print('[algorithm] original_mappo: independent UE actors, concatenated-state critics, factorized mode x cluster-size', flush=True)
-    if all_args.action_space == 'discrete' and all_args.radio_model == 'physical':
+    if all_args.action_space == 'discrete' and all_args.radio_model in ('physical', 'paper'):
         all_args.pathloss_model = 'classic'
     if not 0.0 <= all_args.backhaul_lo <= all_args.backhaul_hi:
         raise ValueError(f'Require 0 <= backhaul_lo <= backhaul_hi, got {all_args.backhaul_lo} and {all_args.backhaul_hi}')
@@ -143,7 +158,7 @@ def main(args):
     project_root_path = Path(__file__).resolve().parent
     tracked_sources = ['config.py', 'evaluate_iicms.py', 'envs/env_core.py', 'envs/env_iicms_mobile.py', 'envs/env_wrappers.py', 'algorithms/algorithm/r_actor_critic.py', 'algorithms/algorithm/r_mappo.py', 'algorithms/algorithm/rMAPPOPolicy.py', 'algorithms/utils/transformer.py', 'algorithms/utils/act.py', 'algorithms/utils/popart.py', 'utils/numpy_torch.py', 'utils/runtime_env.py', 'utils/valuenorm.py', 'utils/shared_buffer.py', 'utils/separated_buffer.py', 'utils/policy_evaluation.py', 'utils/util.py', 'algorithms/utils/mlp.py', 'runner/shared/env_runner.py', 'runner/shared/base_runner.py', 'runner/separated/env_runner.py', 'runner/separated/base_runner.py']
     source_hashes = {}
-    tracked_sources.extend(('train_main.py', 'utils/training_state.py', 'utils/causal_greedy.py', 'envs/physical_downlink.py', 'envs/fronthaul.py', 'utils/channel_api.py'))
+    tracked_sources.extend(('train_main.py', 'algorithms/utils/paper_actor.py', 'utils/paper_observation.py', 'envs/paper_downlink.py', 'envs/paper_reward.py', 'utils/training_state.py', 'utils/causal_greedy.py', 'envs/physical_downlink.py', 'envs/fronthaul.py', 'utils/channel_api.py'))
     for rel in tracked_sources:
         path = project_root_path / rel
         if path.exists():

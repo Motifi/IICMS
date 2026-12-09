@@ -17,7 +17,7 @@ from utils.causal_greedy import greedy_actions
 from utils.policy_evaluation import PhysicalEvaluation
 ENV_PROTOCOL_KEYS = ('env_name', 'scenario_name', 'num_agents', 'num_aps', 'antennas_per_ap', 'map_size', 'ap_min_distance', 'backhaul_lo', 'backhaul_hi', 'backhaul_jt_model', 'fronthaul_queue', 'fronthaul_buffer_s', 'cluster_sizes', 'cluster_action_mode', 'cluster_policy', 'mobility', 'ue_speed', 'slot_dt', 'csi_aging', 'carrier_ghz', 'csi_block_slots', 'csi_pilot_slots', 'csi_slot_ms', 'pathloss_model', 'obs_include_xy', 'obs_frames', 'obs_neighbor_ues', 'obs_ap_competition', 'objective_horizon', 'rate_req_lo_mbps', 'rate_req_hi_mbps', 'min_ue_se_bps_hz', 'qos_penalty_weight', 'reward_mode', 'reward_phi1', 'reward_phi2', 'joint_action_head')
 
-ENV_PROTOCOL_KEYS += ('radio_model', 'reset_ues') + tuple(field.name for field in fields(PhysicalParameters))
+ENV_PROTOCOL_KEYS += ('radio_model', 'reset_ues', 'paper_states', 'paper_markov_keep', 'paper_csi_age_ms', 'paper_xi') + tuple(field.name for field in fields(PhysicalParameters))
 
 def encode_action(env, action: np.ndarray) -> np.ndarray:
     action_index = int(np.asarray(action).reshape(-1)[0])
@@ -120,8 +120,11 @@ def initial_state_digest(env) -> str:
         digest.update(name.encode('ascii'))
         digest.update(np.asarray(value, dtype=np.float64).tobytes(order='C'))
     radio = getattr(core, '_radio', None)
-    if radio is not None:
+    if radio is not None and hasattr(radio, 'fading'):
         digest.update(radio.fading.coefficients.tobytes(order='C'))
+    if radio is not None and hasattr(radio, 'codebook'):
+        digest.update(radio.codebook.tobytes())
+        digest.update(radio.state.tobytes())
     return digest.hexdigest()
 
 def protocol_id(config: dict, seeds: list[int], horizon: int, phase: str, state_digests: list[str]) -> str:
@@ -213,7 +216,7 @@ def main() -> None:
     all_args.joint_cluster_choice_sizes = list(env.env.cluster_choice_sizes)
     all_args.joint_action_cluster_choice = list(env.env.joint_action_cluster_choice)
     all_args.joint_num_ap_tokens = int(env.joint_num_ap_tokens)
-    device = torch.device('cuda:0' if torch.cuda.is_available() else 'cpu')
+    device = torch.device('cuda:0' if getattr(all_args, 'cuda', True) and torch.cuda.is_available() else 'cpu')
     separate_policy = bool(config.get('original_mappo', False)) or not bool(config.get('share_policy', True))
     policy = None
     policies = None
@@ -307,7 +310,8 @@ def main() -> None:
                 action_rows = []
                 for (agent_id, agent_policy) in enumerate(policies):
                     with torch.no_grad():
-                        (action, rnn[agent_id]) = agent_policy.act(torch.as_tensor(obs[agent_id:agent_id + 1], device=device), torch.as_tensor(rnn[agent_id:agent_id + 1], device=device), torch.as_tensor(masks[agent_id:agent_id + 1], device=device), deterministic=not args.stochastic)
+                        (action, next_state) = agent_policy.act(torch.as_tensor(obs[agent_id:agent_id + 1], device=device), torch.as_tensor(rnn[agent_id:agent_id + 1], device=device), torch.as_tensor(masks[agent_id:agent_id + 1], device=device), deterministic=not args.stochastic)
+                    rnn[agent_id] = next_state[0].detach().cpu().numpy()
                     action_rows.append(action.detach().cpu().numpy())
                 action = np.concatenate(action_rows, axis=0)
                 env_actions = [encode_action(env, row) for row in action]
@@ -389,6 +393,8 @@ def main() -> None:
         'envs/fronthaul.py', 'utils/channel_api.py', 'evaluate_iicms.py',
         'algorithms/algorithm/r_actor_critic.py', 'algorithms/utils/act.py',
     )
+    if config.get('radio_model') == 'paper':
+        source_files += ('envs/paper_reward.py', 'envs/paper_downlink.py', 'algorithms/utils/paper_actor.py', 'utils/paper_observation.py')
     source_root = Path(__file__).resolve().parent
     result['source_sha256'] = {name: hashlib.sha256((source_root / name).read_bytes()).hexdigest() for name in source_files}
     result.update(radio.summary())

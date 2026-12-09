@@ -103,44 +103,26 @@ class SeparatedReplayBuffer(object):
         self.bad_masks[0] = self.bad_masks[-1].copy()
 
     def compute_returns(self, next_value, value_normalizer=None):
-        if self._use_proper_time_limits:
+        self.value_preds[-1] = next_value
+        normalized = self._use_popart or self._use_valuenorm
+        # Normalize only network outputs; rewards, advantages and returns use reward units.
+        values = value_normalizer.denormalize(self.value_preds) if normalized else self.value_preds
+        self.returns[-1] = values[-1]
+        gae = 0
+        for step in reversed(range(len(self.rewards))):
+            mask = self.masks[step + 1]
             if self._use_gae:
-                self.value_preds[-1] = next_value
-                gae = 0
-                for step in reversed(range(self.rewards.shape[0])):
-                    if self._use_popart or self._use_valuenorm:
-                        delta = self.rewards[step] + self.gamma * value_normalizer.denormalize(self.value_preds[step + 1]) * self.masks[step + 1] - value_normalizer.denormalize(self.value_preds[step])
-                        gae = delta + self.gamma * self.gae_lambda * self.masks[step + 1] * gae
-                        gae = gae * self.bad_masks[step + 1]
-                        self.returns[step] = gae + value_normalizer.denormalize(self.value_preds[step])
-                    else:
-                        delta = self.rewards[step] + self.gamma * self.value_preds[step + 1] * self.masks[step + 1] - self.value_preds[step]
-                        gae = delta + self.gamma * self.gae_lambda * self.masks[step + 1] * gae
-                        gae = gae * self.bad_masks[step + 1]
-                        self.returns[step] = gae + self.value_preds[step]
+                delta = self.rewards[step] + self.gamma * values[step + 1] * mask - values[step]
+                gae = delta + self.gamma * self.gae_lambda * mask * gae
+                if self._use_proper_time_limits:
+                    gae = gae * self.bad_masks[step + 1]
+                self.returns[step] = gae + values[step]
             else:
-                self.returns[-1] = next_value
-                for step in reversed(range(self.rewards.shape[0])):
-                    if self._use_popart:
-                        self.returns[step] = (self.returns[step + 1] * self.gamma * self.masks[step + 1] + self.rewards[step]) * self.bad_masks[step + 1] + (1 - self.bad_masks[step + 1]) * value_normalizer.denormalize(self.value_preds[step])
-                    else:
-                        self.returns[step] = (self.returns[step + 1] * self.gamma * self.masks[step + 1] + self.rewards[step]) * self.bad_masks[step + 1] + (1 - self.bad_masks[step + 1]) * self.value_preds[step]
-        elif self._use_gae:
-            self.value_preds[-1] = next_value
-            gae = 0
-            for step in reversed(range(self.rewards.shape[0])):
-                if self._use_popart or self._use_valuenorm:
-                    delta = self.rewards[step] + self.gamma * value_normalizer.denormalize(self.value_preds[step + 1]) * self.masks[step + 1] - value_normalizer.denormalize(self.value_preds[step])
-                    gae = delta + self.gamma * self.gae_lambda * self.masks[step + 1] * gae
-                    self.returns[step] = gae + value_normalizer.denormalize(self.value_preds[step])
-                else:
-                    delta = self.rewards[step] + self.gamma * self.value_preds[step + 1] * self.masks[step + 1] - self.value_preds[step]
-                    gae = delta + self.gamma * self.gae_lambda * self.masks[step + 1] * gae
-                    self.returns[step] = gae + self.value_preds[step]
-        else:
-            self.returns[-1] = next_value
-            for step in reversed(range(self.rewards.shape[0])):
-                self.returns[step] = self.returns[step + 1] * self.gamma * self.masks[step + 1] + self.rewards[step]
+                result = self.rewards[step] + self.gamma * mask * self.returns[step + 1]
+                if self._use_proper_time_limits:
+                    good = self.bad_masks[step + 1]
+                    result = good * result + (1 - good) * values[step]
+                self.returns[step] = result
 
     def feed_forward_generator(self, advantages, num_mini_batch=None, mini_batch_size=None):
         (episode_length, n_rollout_threads) = self.rewards.shape[0:2]

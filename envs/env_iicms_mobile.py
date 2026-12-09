@@ -8,6 +8,9 @@ import numpy as np
 from gym import spaces
 from envs.env_core import EnvCore
 from envs.physical_downlink import PhysicalDownlink, PhysicalParameters, Schedule
+from envs.paper_downlink import PaperDownlink, PaperParameters
+from envs.paper_reward import paper_reward
+from utils.paper_observation import FRAME, MAX_AP, paper_frame
 from utils.channel_api import SpatialShadow, three_slope_gain
 
 
@@ -88,7 +91,8 @@ class IICMSMobileEnvCore(EnvCore):
         self._fronthaul_queue_bits = np.zeros(self.ap_num, dtype=float)
         self.radio_model = 'legacy'
         self.physical_parameters = PhysicalParameters()
-        self._radio: PhysicalDownlink | None = None
+        self.paper_parameters = PaperParameters()
+        self._radio: PhysicalDownlink | PaperDownlink | None = None
         self._radio_report: RadioReport | None = None
         self._pending_reports: list[RadioReport] = []
         self.episode_limit = 0
@@ -112,7 +116,7 @@ class IICMSMobileEnvCore(EnvCore):
 
     def _rebuild_action_space(self) -> None:
         self.cluster_max = int(max(self.size_options))
-        if self.radio_model == 'physical' and self.cluster_max > self.ap_num:
+        if self.radio_model in ('physical', 'paper') and self.cluster_max > self.ap_num:
             raise ValueError('Physical candidate clusters cannot exceed the number of APs')
         cluster_choices = []
         for size in self.size_options:
@@ -154,6 +158,10 @@ class IICMSMobileEnvCore(EnvCore):
             + (3 if self.radio_model == 'physical' else 0)
         )
         self.obs_tokens_per_frame = 1 + self.obs_neighbor_ues + self.cluster_max
+        if self.radio_model == 'paper':
+            if self.cluster_max > MAX_AP or self.cluster_action_mode != 'topk':
+                raise ValueError('The paper profile uses Top-L from up to five APs')
+            self.obs_token_dim, self.obs_tokens_per_frame = 1, FRAME
         self.obs_frame_dim = self.obs_token_dim * self.obs_tokens_per_frame
         self.obs_dim = self.obs_frame_dim * self.obs_frames
         self.action_dim = [len(self.joint_actions)]
@@ -162,11 +170,13 @@ class IICMSMobileEnvCore(EnvCore):
         self.size_options = self._validate_size_options(sizes)
         self._rebuild_action_space()
 
-    def configure(self, num_aps: Optional[int]=None, num_agents: Optional[int]=None, map_size: Optional[float]=None, ap_min_distance: Optional[float]=None, antennas_per_ap: Optional[int]=None, channel_file: Optional[str]=None, seed: Optional[int]=None, backhaul_cap_range: Optional[Tuple[float, float]]=None, size_options: Optional[Sequence[int]]=None, mobility: Optional[str]=None, ue_speed: Optional[float]=None, slot_dt: Optional[float]=None, pathloss_model: Optional[str]=None, csi_aging: Optional[int]=None, carrier_ghz: Optional[float]=None, csi_block_slots: Optional[int]=None, csi_pilot_slots: Optional[int]=None, csi_slot_ms: Optional[float]=None, reward_mode: Optional[str]=None, objective_horizon: Optional[int]=None, reward_phi1: Optional[float]=None, reward_phi2: Optional[float]=None, rate_req_lo_mbps: Optional[float]=None, rate_req_hi_mbps: Optional[float]=None, min_ue_se_bps_hz: Optional[float]=None, qos_penalty_weight: Optional[float]=None, backhaul_jt_model: Optional[str]=None, fronthaul_queue: Optional[int]=None, fronthaul_buffer_s: Optional[float]=None, reset_ues: Optional[int]=None, cluster_action_mode: Optional[str]=None, cluster_policy: Optional[str]=None, obs_include_xy: Optional[int]=None, obs_frames: Optional[int]=None, obs_neighbor_ues: Optional[int]=None, obs_ap_competition: Optional[int]=None, radio_model: Optional[str]=None, physical_parameters: Optional[PhysicalParameters]=None) -> None:
+    def configure(self, num_aps: Optional[int]=None, num_agents: Optional[int]=None, map_size: Optional[float]=None, ap_min_distance: Optional[float]=None, antennas_per_ap: Optional[int]=None, channel_file: Optional[str]=None, seed: Optional[int]=None, backhaul_cap_range: Optional[Tuple[float, float]]=None, size_options: Optional[Sequence[int]]=None, mobility: Optional[str]=None, ue_speed: Optional[float]=None, slot_dt: Optional[float]=None, pathloss_model: Optional[str]=None, csi_aging: Optional[int]=None, carrier_ghz: Optional[float]=None, csi_block_slots: Optional[int]=None, csi_pilot_slots: Optional[int]=None, csi_slot_ms: Optional[float]=None, reward_mode: Optional[str]=None, objective_horizon: Optional[int]=None, reward_phi1: Optional[float]=None, reward_phi2: Optional[float]=None, rate_req_lo_mbps: Optional[float]=None, rate_req_hi_mbps: Optional[float]=None, min_ue_se_bps_hz: Optional[float]=None, qos_penalty_weight: Optional[float]=None, backhaul_jt_model: Optional[str]=None, fronthaul_queue: Optional[int]=None, fronthaul_buffer_s: Optional[float]=None, reset_ues: Optional[int]=None, cluster_action_mode: Optional[str]=None, cluster_policy: Optional[str]=None, obs_include_xy: Optional[int]=None, obs_frames: Optional[int]=None, obs_neighbor_ues: Optional[int]=None, obs_ap_competition: Optional[int]=None, radio_model: Optional[str]=None, physical_parameters: Optional[PhysicalParameters]=None, paper_parameters: Optional[PaperParameters]=None) -> None:
         if radio_model is not None:
-            if radio_model not in ('legacy', 'physical'):
+            if radio_model not in ('legacy', 'physical', 'paper'):
                 raise ValueError(f'Unknown radio model: {radio_model}')
             self.radio_model = radio_model
+        if paper_parameters is not None:
+            self.paper_parameters = paper_parameters
         if physical_parameters is not None:
             self.physical_parameters = physical_parameters
         self.fixed_layout = bool(channel_file)
@@ -296,7 +306,7 @@ class IICMSMobileEnvCore(EnvCore):
 
     def _capture_scenario(self) -> None:
         self.distance = self._pairwise_dist(self.users_xy, self.aps_xy)
-        if self.radio_model == 'physical':
+        if self.radio_model in ('physical', 'paper'):
             self._shadow_field = SpatialShadow(
                 self._rng, self.ap_num, self.physical_parameters.shadow_sigma_db,
                 self.physical_parameters.shadow_decorrelation_m,
@@ -384,16 +394,25 @@ class IICMSMobileEnvCore(EnvCore):
         self.cluster_changes = np.zeros(self.agent_num, dtype=np.int64)
         self.overload_events = np.zeros(self.agent_num, dtype=np.int64)
         self._t = 0
-        if self.radio_model == 'physical':
+        if self.radio_model in ('physical', 'paper'):
             mode = np.full(self.agent_num, 2, dtype=int)
             primary = [row[:1] for row in self._current_candidate_order()]
             schedule = Schedule.from_clusters(mode, primary, self.ap_num)
             rng = np.random.default_rng(self._rng.integers(0, 2**63 - 1))
-            self._radio = PhysicalDownlink(
-                self.physical_parameters, self.backhaul_caps, self.antennas_per_ap, self._speed,
-                self.carrier_ghz, self.bandwidth_hz, self.power_w, self.slot_dt,
-                self.fronthaul_queue, self.fronthaul_buffer_s, self.csi_aging, schedule, rng,
-            )
+            if self.radio_model == 'paper':
+                doppler_hz = self.carrier_ghz * 1e9 * self._speed / 299792458.0
+                age_s = self.paper_parameters.paper_csi_age_ms * 1e-3
+                rho = self._bessel_j0(2 * np.pi * doppler_hz * age_s)
+                noise = 1.380649e-23 * 290.0 * self.bandwidth_hz * 10 ** (self.physical_parameters.noise_figure_db / 10)
+                self._radio = PaperDownlink(self.paper_parameters, self.backhaul_caps, self.antennas_per_ap,
+                                            self._speed, rho, self.bandwidth_hz, self.power_w, noise, self.slot_dt,
+                                            self.csi_aging, schedule, rng)
+            else:
+                self._radio = PhysicalDownlink(
+                    self.physical_parameters, self.backhaul_caps, self.antennas_per_ap, self._speed,
+                    self.carrier_ghz, self.bandwidth_hz, self.power_w, self.slot_dt,
+                    self.fronthaul_queue, self.fronthaul_buffer_s, self.csi_aging, schedule, rng,
+                )
             self._radio_report = RadioReport(0.0, 0.0, self.users_xy.copy(), self.mu.copy(), mode, primary, {})
             self._previous_clusters = primary
             self._previous_mode = mode.copy()
@@ -413,7 +432,7 @@ class IICMSMobileEnvCore(EnvCore):
             self.users_xy[high] = 2.0 * self.map_size - self.users_xy[high]
             self._velocity[low | high] *= -1.0
             return
-        if self.radio_model == 'physical':
+        if self.radio_model in ('physical', 'paper'):
             self._advance_waypoints()
             return
         delta = self._waypoints - self.users_xy
@@ -448,7 +467,7 @@ class IICMSMobileEnvCore(EnvCore):
 
     def _update_channels(self) -> None:
         self.distance = self._pairwise_dist(self.users_xy, self.aps_xy)
-        if self.radio_model == 'physical':
+        if self.radio_model in ('physical', 'paper'):
             self._shadow_gain = self._shadow_field.gain(self.users_xy)
             self.mu = three_slope_gain(self.distance, self.carrier_ghz) * self._shadow_gain
         else:
@@ -669,6 +688,13 @@ class IICMSMobileEnvCore(EnvCore):
 
     def _observe_radio_report(self) -> List[np.ndarray]:
         report = self._radio_report
+        if self.radio_model == 'paper':
+            order = self._candidate_ap_order()
+            candidates = np.full((self.agent_num, MAX_AP), -1, dtype=int)
+            candidates[:, :order.shape[1]] = order
+            return paper_frame(candidates, self._pairwise_dist(report.xy, self.aps_xy),
+                               report.metrics.get('effective_load', np.zeros(self.ap_num)),
+                               report.metrics.get('rate', np.zeros(self.agent_num)))
         return self._observe_from_state(
             report.metrics.get('sinr', np.zeros(self.agent_num)),
             report.metrics.get('offered_load', np.zeros(self.ap_num)),
@@ -917,6 +943,10 @@ class IICMSMobileEnvCore(EnvCore):
             reward_values = np.full(self.agent_num, float(np.mean(rates)) / 1000000.0 - self.qos_penalty_weight * qos_penalty, dtype=float)
         elif self.reward_mode == 'team_rate':
             reward_values = np.full(self.agent_num, float(np.sum(rates)) / 1000000.0 - self.qos_penalty_weight * qos_penalty, dtype=float)
+        elif self.reward_mode == 'paper' and self.radio_model == 'paper':
+            reward_values = paper_reward(rates / 1e6, applied.serving, self.backhaul_caps / 1e6,
+                                         self._rate_req_mbps, self.paper_parameters.paper_xi,
+                                         self.reward_phi1, self.reward_phi2, attempted_rates_mbps=metrics['rate_pre'] / 1e6)
         elif self.reward_mode == 'paper':
             reward_modes = metrics['applied_mode'] if physical else mode_idx
             reward_clusters = [np.flatnonzero(row) for row in applied.serving] if physical else clusters
@@ -1030,6 +1060,13 @@ class IICMSMobileDiscreteActionEnv:
         kwargs['radio_model'] = getattr(all_args, 'radio_model', 'legacy')
         if kwargs['radio_model'] == 'physical':
             kwargs['physical_parameters'] = PhysicalParameters.from_args(all_args)
+        if kwargs['radio_model'] == 'paper':
+            kwargs['physical_parameters'] = PhysicalParameters(**{
+                key: getattr(all_args, key, getattr(PhysicalParameters, key))
+                for key in ('noise_figure_db', 'shadow_sigma_db', 'shadow_decorrelation_m')
+            })
+            kwargs['paper_parameters'] = PaperParameters.from_args(all_args)
+            kwargs['fronthaul_queue'] = 0
         self.env.configure(**{key: value for (key, value) in kwargs.items() if value is not None})
         self._refresh_and_build_spaces()
 

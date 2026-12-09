@@ -5,7 +5,11 @@ from envs.physical_downlink import PhysicalParameters
 
 def get_config():
     parser = argparse.ArgumentParser(description='onpolicy', formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--radio_model', choices=('physical', 'legacy'), default='physical',
+    parser.add_argument('--paper_states', type=int, default=16)
+    parser.add_argument('--paper_markov_keep', type=float, default=0.9)
+    parser.add_argument('--paper_csi_age_ms', type=float, default=1.0)
+    parser.add_argument('--paper_xi', type=float, default=1.0)
+    parser.add_argument('--radio_model', choices=('physical', 'legacy', 'paper'), default='physical',
                         help='Complex-channel downlink for discrete actions, or historical scalar reference')
     physical = parser.add_argument_group('physical downlink and fronthaul')
     for option in fields(PhysicalParameters):
@@ -65,6 +69,7 @@ def get_config():
     parser.add_argument('--episode_length', type=int, default=100, help='Max length for any episode')
     parser.add_argument('--share_policy', action='store_false', default=True, help='Whether agent share the same policy')
     parser.add_argument('--separate_policy', dest='share_policy', action='store_false', help='Create one independent Actor/Critic pair per UE; this is the original-paper MAPPO setting')
+    parser.add_argument('--paper_actor', choices=('original', 'mobility'), help='Use independent per-UE paper MLPs or their causal mobility residual extension')
     parser.add_argument('--original_mappo', action='store_true', default=False, help='Use the original-paper-style comparison baseline: independent per-UE MLP actors, concatenated-state MLP critics, and factorized mode/cluster-size actions')
     parser.add_argument('--use_centralized_V', action='store_false', default=True, help='Whether to use centralized V function')
     parser.add_argument('--no_critic_dedup', dest='critic_dedup', action='store_false', default=True, help='Disable sharing the identical centralized observation across agents during critic evaluation')
