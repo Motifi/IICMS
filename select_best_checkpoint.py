@@ -46,6 +46,7 @@ def evaluate_candidate(policy, env, all_args: Namespace, actor_path: Path, criti
     policy.actor.load_state_dict(torch.load(actor_path, map_location=policy.device))
     if critic_path.exists():
         policy.critic.load_state_dict(torch.load(critic_path, map_location=policy.device))
+    policy.actor.eval()
     metrics = evaluate_episodes(env, all_args, seeds, horizon, SharedPolicyActor(policy, policy.device, env.num_agent))
     mean_ue_se = float(metrics['mean_ue_se_bps_hz'])
     violation_rate = float(metrics['qos_violation_rate'])

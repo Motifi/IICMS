@@ -12,10 +12,9 @@ class ValueNorm(nn.Module):
         self.epsilon = epsilon
         self.beta = beta
         self.per_element_update = per_element_update
-        self.tpdv = dict(dtype=torch.float32, device=device)
-        self.running_mean = nn.Parameter(torch.zeros(input_shape), requires_grad=False).to(**self.tpdv)
-        self.running_mean_sq = nn.Parameter(torch.zeros(input_shape), requires_grad=False).to(**self.tpdv)
-        self.debiasing_term = nn.Parameter(torch.tensor(0.0), requires_grad=False).to(**self.tpdv)
+        self.register_buffer('running_mean', torch.zeros(input_shape, dtype=torch.float32, device=device))
+        self.register_buffer('running_mean_sq', torch.zeros_like(self.running_mean))
+        self.register_buffer('debiasing_term', torch.zeros((), dtype=torch.float32, device=device))
         self.reset_parameters()
 
     def reset_parameters(self):
@@ -32,7 +31,9 @@ class ValueNorm(nn.Module):
     @torch.no_grad()
     def update(self, input_vector):
         input_vector = as_tensor(input_vector)
-        input_vector = input_vector.to(**self.tpdv)
+        input_vector = input_vector.to(self.running_mean)
+        if input_vector.ndim != self.norm_axes + self.running_mean.ndim or input_vector.shape[self.norm_axes:] != self.running_mean.shape:
+            raise ValueError('ValueNorm update requires batch axes followed by the configured feature shape')
         batch_mean = input_vector.mean(dim=tuple(range(self.norm_axes)))
         batch_sq_mean = (input_vector ** 2).mean(dim=tuple(range(self.norm_axes)))
         if self.per_element_update:
@@ -46,15 +47,15 @@ class ValueNorm(nn.Module):
 
     def normalize(self, input_vector):
         input_vector = as_tensor(input_vector)
-        input_vector = input_vector.to(**self.tpdv)
+        input_vector = input_vector.to(self.running_mean)
         (mean, var) = self.running_mean_var()
-        out = (input_vector - mean[(None,) * self.norm_axes]) / torch.sqrt(var)[(None,) * self.norm_axes]
+        out = (input_vector - mean) / torch.sqrt(var)
         return out
 
     def denormalize(self, input_vector):
         input_vector = as_tensor(input_vector)
-        input_vector = input_vector.to(**self.tpdv)
+        input_vector = input_vector.to(self.running_mean)
         (mean, var) = self.running_mean_var()
-        out = input_vector * torch.sqrt(var)[(None,) * self.norm_axes] + mean[(None,) * self.norm_axes]
-        out = out.cpu().numpy()
+        out = input_vector * torch.sqrt(var) + mean
+        out = out.detach().cpu().numpy()
         return out

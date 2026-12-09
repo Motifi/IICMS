@@ -79,7 +79,7 @@ class DummyVecEnv:
         self.actions = None
         return (obs, rews, dones, infos)
 
-    def step_compact(self, actions):
+    def step_compact(self, actions, *, per_env=False):
         results = []
         for (action, env) in zip(actions, self.envs):
             if hasattr(env, 'step_compact'):
@@ -97,7 +97,7 @@ class DummyVecEnv:
             finished = bool(done) if 'bool' in done.__class__.__name__ else bool(np.all(done))
             if finished:
                 obs[i] = self.envs[i].reset()
-        return (obs, rews, dones, aggregate_step_summaries(summaries))
+        return (obs, rews, dones, summaries if per_env else aggregate_step_summaries(summaries))
 
     def reset(self):
         obs = [env.reset() for env in self.envs]
@@ -171,7 +171,7 @@ class SubprocVecEnv:
         self.actions = None
         return (obs, rews, dones, infos)
 
-    def step_compact(self, actions):
+    def step_compact(self, actions, *, per_env=False):
         for (remote, action) in zip(self.parent_remotes, actions):
             remote.send(('step_compact', action))
         results = [self._receive(remote) for remote in self.parent_remotes]
@@ -187,7 +187,7 @@ class SubprocVecEnv:
             if finished:
                 self.parent_remotes[i].send(('reset', None))
                 obs[i] = self._receive(self.parent_remotes[i])
-        return (obs, rews, dones, aggregate_step_summaries(summaries))
+        return (obs, rews, dones, summaries if per_env else aggregate_step_summaries(summaries))
 
     def reset(self):
         for remote in self.parent_remotes:

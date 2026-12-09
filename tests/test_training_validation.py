@@ -56,6 +56,13 @@ class TrainingValidationTest(unittest.TestCase):
         np.testing.assert_allclose(metrics['episode_sum_rate_mbps'], [30.0, 60.0])
         self.assertGreater(metrics['p05_rate_mbps'], 0.0)
 
+    def test_persistent_decline_is_not_a_plateau(self):
+        history = [dict(environment_steps=i*10000, episode_sum_rate_mbps=[200-i*4, 220-i*4])
+                   for i in range(5)]
+        report = validation_plateau_report(history)
+        self.assertFalse(report['plateau_detected'])
+        self.assertEqual(report['status'], 'declining')
+
     def test_plateau_requires_a_confident_flat_recent_slope(self):
         flat = validation_plateau_report(_history([3000.0, 3001.0, 3000.0]), relative_gain_tolerance=0.005, window_points=3)
         rising = validation_plateau_report(_history([2800.0, 2950.0, 3100.0]), relative_gain_tolerance=0.005, window_points=3)

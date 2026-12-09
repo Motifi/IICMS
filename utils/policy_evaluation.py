@@ -204,8 +204,15 @@ def validation_plateau_report(history: Sequence[dict], relative_gain_tolerance: 
     relative_slope = slope / scale
     confidence_low = slope - 1.96 * slope_se
     confidence_high = slope + 1.96 * slope_se
-    plateau = len(points) >= max(3, int(window_points)) and confidence_high / scale <= relative_gain_tolerance
-    return {'status': 'plateau_candidate' if plateau else 'still_improving_or_uncertain', 'plateau_detected': bool(plateau), 'recommendation': 'plateau_candidate' if plateau else 'continue_training', 'validation_points': len(points), 'first_step': int(steps[0]), 'last_step': int(steps[-1]), 'current_mean_sum_rate_mbps': current_mean, 'slope_mbps_per_100k': slope, 'slope_relative_per_100k': relative_slope, 'slope_ci95_mbps_per_100k': [confidence_low, confidence_high], 'relative_gain_tolerance_per_100k': float(relative_gain_tolerance)}
+    enough_points = len(points) >= max(3, int(window_points))
+    plateau = enough_points and (confidence_low / scale >= -relative_gain_tolerance
+                                 and confidence_high / scale <= relative_gain_tolerance)
+    status = 'still_improving_or_uncertain'
+    if plateau:
+        status = 'plateau_candidate'
+    elif enough_points and confidence_high / scale < -relative_gain_tolerance:
+        status = 'declining'
+    return {'status': status, 'plateau_detected': bool(plateau), 'recommendation': 'plateau_candidate' if plateau else 'continue_training', 'validation_points': len(points), 'first_step': int(steps[0]), 'last_step': int(steps[-1]), 'current_mean_sum_rate_mbps': current_mean, 'slope_mbps_per_100k': slope, 'slope_relative_per_100k': relative_slope, 'slope_ci95_mbps_per_100k': [confidence_low, confidence_high], 'relative_gain_tolerance_per_100k': float(relative_gain_tolerance)}
 
 class ValidationRecorder:
 

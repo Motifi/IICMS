@@ -20,9 +20,9 @@ def update_linear_schedule(optimizer, epoch, total_num_epochs, initial_lr):
         param_group['lr'] = lr
 
 def huber_loss(e, d):
-    a = (abs(e) <= d).float()
-    b = (e > d).float()
-    return a * e ** 2 / 2 + b * d * (abs(e) - d / 2)
+    magnitude = e.abs()
+    quadratic = magnitude.clamp(max=d)
+    return 0.5 * quadratic.square() + d * (magnitude - quadratic)
 
 def mse_loss(e):
     return e ** 2 / 2

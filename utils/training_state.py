@@ -72,6 +72,8 @@ def restore_state(runner):
     for key, value in state['config'].items():
         if key not in ignored and getattr(runner.all_args, key) != value:
             raise ValueError(f'Incompatible resume configuration: {key}')
+    if runner.all_args.use_valuenorm and not state.get('normalizer'):
+        raise ValueError('Exact resume requires saved ValueNorm moments. This checkpoint has none.')
     for name in ('actor', 'critic', 'actor_optimizer', 'critic_optimizer'):
         getattr(runner.policy, name).load_state_dict(state[name])
     if state['normalizer'] is not None:
