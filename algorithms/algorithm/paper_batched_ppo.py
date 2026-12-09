@@ -93,7 +93,7 @@ def motion_targets(obs, successor, continuation):
 
 
 def train_paper_batch(trainers, buffers, shared_central=False, share_actor=False, peer_baseline=False,
-                      motion_aux=0.0):
+                      motion_aux=0.0, paired_credit=None):
     """Return the usual list of per-UE metrics. Each UE retains its own permutations and moments."""
     first = trainers[0]
     device = first.device
@@ -154,7 +154,11 @@ def train_paper_batch(trainers, buffers, shared_central=False, share_actor=False
         features = peer_counts(obs, actions, width)
         adv = adv - crossfit_baseline(features, adv, active, buffers[0].n_rollout_threads)
     keep = active.bool()
-    count = keep.sum(1,keepdim=True)
+    if paired_credit is not None:
+        sampled = torch.as_tensor(paired_credit,device=device).reshape_as(adv)
+        keep = keep & sampled.isfinite()
+        adv = sampled.nan_to_num()
+    count = keep.sum(1,keepdim=True).clamp_min(1)
     avg = adv.masked_fill(~keep,0).sum(1,keepdim=True) / count
     var = (adv-avg).square().masked_fill(~keep,0).sum(1,keepdim=True) / count
     adv = (adv-avg)/(var.sqrt()+1e-5)
@@ -187,9 +191,11 @@ def train_paper_batch(trainers, buffers, shared_central=False, share_actor=False
             advantage = adv[row]
             policy = -torch.minimum(ratio*advantage, ratio.clamp(1-first.clip_param,1+first.clip_param)*advantage)
             weight = active[row]
-            if first._use_policy_active_masks:
-                policy = (policy*weight).sum((1,2))/weight.sum((1,2))
-                entropy = (entropy*weight).sum((1,2))/weight.sum((1,2))
+            if first._use_policy_active_masks or paired_credit is not None:
+                actor_weight = keep[row] if paired_credit is not None else weight
+                denom = actor_weight.sum((1,2)).clamp_min(1)
+                policy = (policy*actor_weight).sum((1,2))/denom
+                entropy = (entropy*actor_weight).sum((1,2))/denom
             else:
                 policy = policy.mean((1,2))
                 entropy = entropy.mean((1,2))

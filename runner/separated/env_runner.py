@@ -43,11 +43,18 @@ class EnvRunner(Runner):
         for episode in range(first_episode, episodes):
             rollout_start = time.perf_counter()
             episode_metrics = []
+            paired = None
+            if getattr(self.all_args, 'paper_paired_group', 0):
+                from algorithms.algorithm.paper_paired_credit import PairedRollout
+                paired = PairedRollout(self.envs, self.all_args.paper_paired_group,
+                                       self.episode_length, self.all_args.seed, episode)
             if self.use_linear_lr_decay:
                 for agent_id in range(self.num_agents):
                     self.trainer[agent_id].policy.lr_decay(episode, episodes)
             for step in range(self.episode_length):
                 (values, actions, action_log_probs, rnn_states, rnn_states_critic, actions_env) = self.collect(step)
+                if paired is not None:
+                    reference = paired.reference_step(actions_env)
                 if hasattr(self.envs, 'step_compact'):
                     (obs, rewards, dones, infos) = self.envs.step_compact(actions_env)
                     step_metrics = infos if isinstance(infos, dict) else summarize_env_infos(infos)
@@ -55,11 +62,14 @@ class EnvRunner(Runner):
                     (obs, rewards, dones, infos) = self.envs.step(actions_env)
                     step_metrics = summarize_env_infos(infos)
                 episode_metrics.append(step_metrics)
+                if paired is not None:
+                    paired.record(step, reference, rewards, dones)
                 self.raw_rewards.append(rewards)
                 data = (obs, rewards, dones, infos, values, actions, action_log_probs, rnn_states, rnn_states_critic)
                 self.insert(data)
             rollout_seconds = time.perf_counter() - rollout_start
             update_start = time.perf_counter()
+            self.paired_credit = paired.credit if paired is not None else None
             self.compute()
             train_infos = self.train()
             update_seconds = time.perf_counter() - update_start

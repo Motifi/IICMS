@@ -13,3 +13,5 @@ The frozen run used native Windows, Python 3.11.16, NumPy 1.26.4 and PyTorch 2.9
 ```
 
 The per-cell training budget is 9,600 environment steps. This experiment uses the paper's power-sum link convention and payload backhaul budgets. The separate four-stream joint-admission sensitivity and comparisons with ideal CSI are available in the development measurements.
+
+An independent native-Windows replay of the 30 m/s Transformer cell with training seed 101 reproduced all 20 stored scene rates exactly, with a mean of 912.882000 Mbps and maximum absolute difference of 0 Mbps.

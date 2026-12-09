@@ -24,7 +24,9 @@ def panel(directory, actor):
     return cells
 
 
-def compute(treatment, reference):
+def compute(treatment, reference, *, training_cost=None):
+    if training_cost is None:
+        training_cost = lambda config: config["num_env_steps"]
     if not treatment or treatment.keys() != reference.keys():
         raise ValueError("Incomplete paired data")
     seeds = sorted({s for v,s in treatment})
@@ -52,7 +54,7 @@ def compute(treatment, reference):
                 configs.append(env)
                 values.append([r["sum_rate_mbps"] for r in e["scenarios"]])
                 np.testing.assert_allclose(np.mean(values[-1]),e["sum_rate_mbps"],rtol=1e-10)
-            if configs[0] != configs[1] or ts["config"]["num_env_steps"] != rs["config"]["num_env_steps"]:
+            if configs[0] != configs[1] or training_cost(ts["config"]) != training_cost(rs["config"]):
                 raise ValueError("Unequal physical protocol or training budget")
             for t,r in zip(ts["scenarios"],rs["scenarios"],strict=True):
                 if t["initial_state_digest"] != r["initial_state_digest"]:

@@ -65,3 +65,15 @@ At 30 m/s the Transformer forecasts distance changes with 4.92 m RMSE, compared 
 .\.venv\Scripts\python.exe scripts/run_motion_auxiliary.py dev --jobs 2
 .\.venv\Scripts\python.exe scripts/probe_paper_actor_history.py analysis_outputs/paper_mobile/motion_forecast_dev --output analysis_outputs/paper_mobile/motion_intervention
 ```
+
+## Paired simulator credit for instantaneous team PPO
+
+At each training decision the actor samples the factual joint action. A separate RNG uniformly selects five focal UEs. A second copy of the paper simulator replaces their actions by NC, preserves the other 25 sampled actions and uses the same mobility, channel and backhaul realization. The alternative profile is fixed before either rate is measured. Only the focal UEs contribute to the PPO actor update, with the factual minus reference delivered team rate as their advantage before normalization. The centralized MLP critics train on the factual team returns. Test-time decisions use one decentralized actor per UE and the ordinary simulator.
+
+Conditional on the pre-action state and all nonfocal actions, the reference contains none of the five focal actions. This supplies an action-independent control variate for each selected UE. Credit is shared within the selected group. Each training step consumes two radio evaluations, so the 4,800-policy-step candidate is compared with ordinary PPO at both 4,800 policy steps and 9,600 radio evaluations. Both actors use identical group size, training seeds, development scenes and budgets. This construction uses the paper radio's action-independent channel/mobility processes and instantaneous transport model.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/run_paper_paired_credit.py dev --jobs 4
+.\.venv\Scripts\python.exe scripts/compare_paper_paired_credit.py control $pairedPanel --jobs 3
+.\.venv\Scripts\python.exe scripts/compare_paper_paired_credit.py report $pairedPanel --ordinary-9600 $fourFrameNoPeerPanel
+```
