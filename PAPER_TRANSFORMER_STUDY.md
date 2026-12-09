@@ -43,3 +43,13 @@ To time a particular allocation, run the following with the desired actor and pa
 ```powershell
 .\.venv\Scripts\python.exe scripts/benchmark_paper_execution.py --matched-actor transformer --device cuda --radio cuda --workers 2 --horizon 200
 ```
+
+## Does history change a deployed action?
+
+The fixed-checkpoint intervention repeats the latest observation four times. On each original trajectory it compares the two nine-action distributions and counts greedy action changes. If any action changes, a second rollout measures the resulting closed-loop throughput. Otherwise identical actions, initial states and random draws give identical trajectories by induction. The unmodified branch must reproduce the stored action counts and delivered Mbps for every scene. This measures the deployed decision rule's sensitivity to past observations. Training a separate one-frame model answers a different question.
+
+For the shared four-frame actors trained for 9,600 steps without the peer baseline, all four speeds had zero changed decisions and zero change in delivered throughput. Each actor and speed covers two training seeds, eight scenes per seed, and 96,000 UE decisions. The Transformer mean total variation distance between the nine-action distributions was 0.00091, 0.00138, 0.00412 and 0.00669 at 0, 5, 15 and 30 m/s. The matched MLP values were 0.00446, 0.01108, 0.01792 and 0.02663. The observed deployment failure is at the deterministic decision stage despite nonzero probability sensitivity. The result applies to these development checkpoints.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/probe_paper_actor_history.py $fourFrameNoPeerPanel --output analysis_outputs/paper_mobile/history_intervention_p0
+```
