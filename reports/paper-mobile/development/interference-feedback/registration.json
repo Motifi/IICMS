@@ -1,0 +1,71 @@
+{
+  "training": [
+    430000,
+    430001,
+    430002,
+    430003,
+    430004,
+    430005,
+    430006,
+    430007,
+    430008,
+    430009,
+    430010,
+    430011,
+    430012,
+    430013,
+    430014,
+    430015
+  ],
+  "diagnostic": [
+    430016,
+    430017,
+    430018,
+    430019
+  ],
+  "evaluation": [
+    90500,
+    90501,
+    90502,
+    90503,
+    90504,
+    90505,
+    90506,
+    90507
+  ],
+  "seeds": [
+    137,
+    251
+  ],
+  "speeds": [
+    0,
+    5,
+    15,
+    30
+  ],
+  "anchors": {
+    "0": "CB_L5",
+    "5": "CB_L5",
+    "15": "CB_L5",
+    "30": "NC"
+  },
+  "steps": 200,
+  "query_steps": [
+    19,
+    39,
+    59,
+    79,
+    99,
+    119,
+    139,
+    159,
+    179,
+    199
+  ],
+  "features": "four AP-aligned history frames + causal AP summaries; feedback arm adds log1p(last reported AP interference / noise), ranked by current candidate AP identity",
+  "targets": "after each anchor training transition, replay each unilateral action with shared realized channel and fixed peer actions",
+  "ridge_penalty": 3,
+  "ppo_logit_coefficient": 5,
+  "training_cost_per_speed": "3200 environment steps plus 160 x 270 counterfactual profiles; 800 separate diagnostic steps",
+  "source": "323e8f2a4372665a819bc7f11e78fa6c14a5166a227a1d81fc785411504dd0c1"
+}
