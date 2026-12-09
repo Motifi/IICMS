@@ -72,6 +72,12 @@ def parse_args(args, parser):
     parser.add_argument('--num_landmarks', type=int, default=3)
     parser.add_argument('--num_agents', type=int, default=30, help='number of players')
     all_args = parser.parse_known_args(args)[0]
+    if all_args.paper_share_actor:
+        if not all_args.paper_actor or all_args.paper_update_backend == 'serial' or all_args.use_popart:
+            raise ValueError('Shared paper actors require batched paper PPO and linear critics')
+        if all_args.model_dir:
+            raise ValueError('Use a matching full training checkpoint to continue a shared paper actor')
+        all_args.paper_update_backend = 'batched'
     if all_args.paper_actor:
         if all_args.original_mappo or all_args.radio_model != 'paper':
             raise ValueError('paper_actor requires the paper radio model and its flat joint policy')

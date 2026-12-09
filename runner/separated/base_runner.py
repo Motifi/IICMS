@@ -68,6 +68,10 @@ class Runner(object):
             share_observation_space = self.envs.share_observation_space[agent_id] if self.use_centralized_V else self.envs.observation_space[agent_id]
             po = Policy(self.all_args, self.envs.observation_space[agent_id], share_observation_space, self.envs.action_space[agent_id], device=self.device)
             self.policy.append(po)
+        if getattr(self.all_args, 'paper_share_actor', False):
+            initial_actor = self.policy[0].actor.state_dict()
+            for policy in self.policy[1:]:
+                policy.actor.load_state_dict(initial_actor)
         print('[model-original-mappo] independent_agents=%d actor=%s(%d params/agent) critic=%s(%d params/agent)' % (self.num_agents, self.policy[0].actor.backbone_name, self.policy[0].actor.num_params(), self.policy[0].critic.backbone_name, self.policy[0].critic.num_params()), flush=True)
         if self.model_dir is not None:
             self.restore()
@@ -117,7 +121,8 @@ class Runner(object):
             # On allocation failure restore the CPU permutation RNG and retry serially.
             rng = torch.get_rng_state()
             try:
-                infos = train_paper_batch(self.trainer, self.buffer, shared_central=self.use_centralized_V)
+                infos = train_paper_batch(self.trainer, self.buffer, shared_central=self.use_centralized_V,
+                                          share_actor=getattr(self.all_args, 'paper_share_actor', False))
             except (torch.cuda.OutOfMemoryError, IncompatibleAdamState) as error:
                 if backend != 'auto':
                     raise

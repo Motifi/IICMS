@@ -16,7 +16,13 @@ class PaperBase(nn.Module):
         self.instant = nn.Sequential(nn.Linear(self.agents * FEATURES, 32), nn.ReLU(),
                                      nn.Linear(32, 32), nn.ReLU())
         self.use_history = role == 'actor' and args.paper_actor == 'mobility'
-        if self.use_history:
+        self.track_transformer = None
+        if role == 'actor' and args.paper_actor == 'transformer':
+            from algorithms.utils.paper_track_transformer import TrackTransformer
+            self.use_history = True
+            with torch.random.fork_rng(devices=[]):
+                self.track_transformer = TrackTransformer()
+        elif self.use_history:
             # Preserve initial instantaneous policy, head and critic weights across matched seeds.
             with torch.random.fork_rng(devices=[]):
                 self.query = nn.Linear(2, 8)
@@ -32,6 +38,8 @@ class PaperBase(nn.Module):
         window = obs.reshape(-1, self.agents, self.frames, FRAME)
         current = window[:, :, -1, :FEATURES].flatten(1)
         output = self.instant(current)
+        if self.use_history and self.track_transformer is not None:
+            return output + self.track_transformer(window[:, 0])
         if not self.use_history or self.frames == 1:
             return output
         history = window[:, 0, :-1]

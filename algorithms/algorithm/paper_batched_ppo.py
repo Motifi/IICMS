@@ -73,13 +73,14 @@ class IndependentAdam:
                     p.grad = None
 
 
-def train_paper_batch(trainers, buffers, shared_central=False):
+def train_paper_batch(trainers, buffers, shared_central=False, share_actor=False):
     """Return the usual list of per-UE metrics. Each UE retains its own permutations and moments."""
     first = trainers[0]
     device = first.device
     policies = [tr.policy for tr in trainers]
-    actors = IndependentAdam([nn.Sequential(p.actor.base,p.actor.act.action_out.linear) for p in policies],
-                             [p.actor_optimizer for p in policies])
+    acting_policies = policies[:1] if share_actor else policies
+    actors = IndependentAdam([nn.Sequential(p.actor.base,p.actor.act.action_out.linear) for p in acting_policies],
+                             [p.actor_optimizer for p in acting_policies])
     critics = IndependentAdam([nn.Sequential(p.critic.base.instant,p.critic.v_out) for p in policies],
                               [p.critic_optimizer for p in policies])
     def tensor(arrays):
@@ -137,7 +138,11 @@ def train_paper_batch(trainers, buffers, shared_central=False):
     for epoch in range(epochs):
         for start in range(0,size*batches,size):
             row = (agent, order[:,epoch,start:start+size])
-            logits = actors.forward(obs[row])
+            local_obs = obs[row]
+            if share_actor:
+                logits = actors.forward(local_obs.flatten(0, 1).unsqueeze(0)).reshape(agents, size, -1)
+            else:
+                logits = actors.forward(local_obs)
             logits = logits - logits.logsumexp(-1,keepdim=True)
             logp = logits.gather(-1,actions[row])
             entropy = -(logits.softmax(-1) * logits).sum(-1,keepdim=True)
@@ -151,8 +156,9 @@ def train_paper_batch(trainers, buffers, shared_central=False):
             else:
                 policy = policy.mean((1,2))
                 entropy = entropy.mean((1,2))
-            (policy - first.entropy_coef*entropy).sum().backward()
-            actor_norm = actors.step(max_norm)
+            objective = policy - first.entropy_coef * entropy
+            (objective.mean() if share_actor else objective.sum()).backward()
+            actor_norm = actors.step(max_norm).expand(agents)
             value = critics.forward(central[row[1]] if shared_central else central[row])
             target = ret[row]
             if first._use_valuenorm:
@@ -179,6 +185,12 @@ def train_paper_batch(trainers, buffers, shared_central=False):
     report = [dict(zip(keys,row)) for row in (totals/(epochs*batches)).tolist()]
     try:
         actors.restore()
+        if share_actor:
+            # A single Adam update trains the common actor. Publish an identical
+            # snapshot to the existing per-UE collectors and checkpoint writers.
+            for policy in policies[1:]:
+                policy.actor.load_state_dict(policies[0].actor.state_dict())
+                policy.actor_optimizer.load_state_dict(policies[0].actor_optimizer.state_dict())
         critics.restore()
         if first._use_valuenorm:
             torch._foreach_copy_([n.running_mean for n in norm],list(mean[:,0].unbind()))
