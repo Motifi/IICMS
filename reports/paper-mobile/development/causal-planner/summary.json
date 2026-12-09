@@ -1,0 +1,69 @@
+{
+  "rows": [
+    {
+      "speed": 0,
+      "anchor": "CB_L5",
+      "fixed_mbps": 1625.1804355456425,
+      "planner_mbps": 1667.4097869480743,
+      "gain_mbps": 42.22935140243203,
+      "lower": 25.330878781491037,
+      "upper": 58.46860725774966,
+      "gain_percent": 2.598440793329747,
+      "mean_decision_ms": 312.5342216878198,
+      "on_time_fraction": 1.0,
+      "positive_scenes": 8
+    },
+    {
+      "speed": 5,
+      "anchor": "CB_L5",
+      "fixed_mbps": 1341.7691425762318,
+      "planner_mbps": 1384.734450672066,
+      "gain_mbps": 42.96530809583396,
+      "lower": 36.94397302138623,
+      "upper": 48.505925750636045,
+      "gain_percent": 3.202138634172153,
+      "mean_decision_ms": 316.00888181208575,
+      "on_time_fraction": 0.99875,
+      "positive_scenes": 8
+    },
+    {
+      "speed": 15,
+      "anchor": "CB_L5",
+      "fixed_mbps": 1127.6885699307393,
+      "planner_mbps": 1181.405826305121,
+      "gain_mbps": 53.717256374381805,
+      "lower": 49.259090260004285,
+      "upper": 58.28877134122155,
+      "gain_percent": 4.763483270711968,
+      "mean_decision_ms": 312.526907560823,
+      "on_time_fraction": 1.0,
+      "positive_scenes": 8
+    },
+    {
+      "speed": 30,
+      "anchor": "NC",
+      "fixed_mbps": 896.9501285612737,
+      "planner_mbps": 922.7601771325442,
+      "gain_mbps": 25.810048571270627,
+      "lower": 22.750781199219688,
+      "upper": 28.667747085609818,
+      "gain_percent": 2.8775344079241587,
+      "mean_decision_ms": 335.5153063111357,
+      "on_time_fraction": 0.97625,
+      "positive_scenes": 8
+    }
+  ],
+  "seeds": [
+    90500,
+    90501,
+    90502,
+    90503,
+    90504,
+    90505,
+    90506,
+    90507
+  ],
+  "scored_profiles_per_decision": 271,
+  "synthetic_channels_per_profile": 8,
+  "method": "prior to each action sample from arrived gain/rho; one centralized coordinate sweep; throughput excludes search latency"
+}
