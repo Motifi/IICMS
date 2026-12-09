@@ -1,0 +1,54 @@
+{
+  "train": [
+    451000,
+    451001,
+    451002,
+    451003,
+    451004,
+    451005,
+    451006,
+    451007,
+    451008,
+    451009,
+    451010,
+    451011,
+    451012,
+    451013,
+    451014,
+    451015
+  ],
+  "diagnostic": [
+    451016,
+    451017,
+    451018,
+    451019,
+    451020,
+    451021,
+    451022,
+    451023
+  ],
+  "actor": "initial sequential Transformer seed 137",
+  "query_steps": [
+    19,
+    39,
+    59,
+    79,
+    99,
+    119,
+    139,
+    159,
+    179,
+    199
+  ],
+  "users_per_query": 8,
+  "frames": [
+    0,
+    1,
+    4
+  ],
+  "ridge_penalty": 3,
+  "channel_prior_samples": 32,
+  "target": "nine realized focal deviations with greedy peer reactions, scored offline on the same channel",
+  "feedback": "arrived per-UE signal, interference, SINR, delivered and air rates, applied mode and availability",
+  "shared_features": "per AP SNR capacity utilization competition, sequential peer context and nine initial actor scores"
+}

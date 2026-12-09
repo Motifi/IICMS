@@ -25,7 +25,7 @@ def select_with_default(scores, default):
     return np.where(keep,default,best)
 
 
-def probe(e, v, scene, net, center, w, b, *, channel_samples=False):
+def probe(e, v, scene, net, center, w, b, *, channel_samples=False,feedback_power=False,mode_size=False):
     env, obs = configure(e,scene)
     core = env.env
     anchor = resolve_fixed_action(env,ANCHORS[v])[1]
@@ -43,6 +43,7 @@ def probe(e, v, scene, net, center, w, b, *, channel_samples=False):
         pair = original(start,end)
         return pair
     core._radio.channel_pair = capture
+    previous_gain=None
     for step in range(200):
         inspect = step % 20 == 19
         sequence = order_rng.permutation(n)
@@ -60,12 +61,24 @@ def probe(e, v, scene, net, center, w, b, *, channel_samples=False):
                 if report.ready_at>core._radio.time+1e-9:
                     raise ValueError("Future report")
                 chunks=[]
+                conditioned=[]
+                if feedback_power:
+                    from scripts.paper_feedback_channel import nc_projection_scale,apply_scale
+                    params=core._radio.params
+                    scale=nc_projection_scale(report,previous_gain,core.antennas_per_ap,core.slot_dt,
+                                              params.paper_markov_keep,params.paper_states)
                 for _ in range(8):
                     estimates,actual=draw_channels(report,core.antennas_per_ap,8,channel_rng)
+                    if feedback_power and len(chunks)<4:
+                        adjusted=apply_scale(estimates,actual,scale,report.metrics["rho2"])
+                        conditioned.append(score_profiles(core,menu,greedy[1:],*adjusted,"cuda").reshape(2,9))
                     chunks.append(score_profiles(core,menu,greedy[1:],estimates,actual,"cuda").reshape(2,9))
                 short=select_with_default(chunks[0],greedy[0,focal])
                 longer=select_with_default(np.mean(chunks[:4],axis=0),greedy[0,focal])
                 hold=np.mean(chunks[4:],axis=0)
+                if feedback_power:
+                    informed=select_with_default(np.mean(conditioned,axis=0),greedy[0,focal])
+        previous_gain=core._radio_report.gain
         obs,_,_,infos = env.step(enc[greedy[0]])
         if inspect:
             combined = np.concatenate([greedy[1:],sampled[1:],sampled[:1]])
@@ -75,6 +88,27 @@ def probe(e, v, scene, net, center, w, b, *, channel_samples=False):
             np.testing.assert_allclose(gq[np.arange(2),greedy[0,focal]],team,rtol=1e-9,atol=1e-7)
             np.testing.assert_allclose(sq[np.arange(2),sampled[0,focal]],rates[-1],rtol=1e-9,atol=1e-7)
             for j,u in enumerate(focal):
+                if mode_size:
+                    default=greedy[0,u]
+                    mode=np.array([m for m,_ in core.joint_actions])
+                    q=gq[j]
+                    old_mode=mode[default]
+                    within=q[mode==old_mode].max()
+                    best=q.max()
+                    yield dict(speed=v,scene=scene,step=step,ue=u,factual_mbps=team,
+                               default=core.action_names[default],default_mode=int(old_mode),
+                               within_mode_gain=within-team,additional_mode_gain=best-within,
+                               oracle_gain=best-team,optimal_modes=int(sum(np.any((q>=best-1e-7)&(mode==m)) for m in (0,1,2))),
+                               joint_ties=int(np.sum(q>=best-1e-7)),all_cb_equivalent=int(np.ptp(q[mode==1])<=1e-7),
+                               best_JT=q[mode==0].max()-team,best_CB=q[mode==1].max()-team,best_NC=q[mode==2].max()-team)
+                    continue
+                if feedback_power:
+                    yield dict(speed=v,scene=scene,step=step,ue=u,factual_mbps=team,
+                               changed_links=int(np.count_nonzero(scale!=1)),default=greedy[0,u],
+                               marginal_choice=longer[j],feedback_choice=informed[j],
+                               marginal_gain=gq[j,longer[j]]-team,feedback_gain=gq[j,informed[j]]-team,
+                               gain_difference=gq[j,informed[j]]-gq[j,longer[j]])
+                    continue
                 if channel_samples:
                     default=greedy[0,u]
                     yield dict(speed=v,scene=scene,step=step,ue=u,factual_mbps=team,
@@ -99,14 +133,25 @@ def main():
     torch.set_num_threads(1)
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--channel-samples",action="store_true")
+    parser.add_argument("--feedback-power",action="store_true",
+                        help="compare unconditional 32 draws with conditional per-link power from the previous NC projection")
+    parser.add_argument("--mode-size",action="store_true",help="decompose focal realized oracle gains by mode and size")
     args=parser.parse_args()
+    if args.mode_size and (args.channel_samples or args.feedback_power):
+        parser.error("Mode/size attribution uses the realized-channel diagnostic only")
+    if args.feedback_power:
+        args.channel_samples=True
     base = ROOT/"reports/paper-mobile/development"
     out = base/("prefix-channel-sampling" if args.channel_samples else "prefix-credit-diagnostic")
+    if args.mode_size:
+        out=base/"mode-size-headroom"
+    if args.feedback_power:
+        out=base/"nc-feedback-projection"
     out.mkdir(exist_ok=True)
     scenes = list(range(450008,450016))
     write(out/"registration.json",dict(scenes=scenes,model_seed=137,training_slots=list(range(19,200,20)),
           focal_users=2,actor="transformer",weights="initial sequential-credit archive",speeds=[0,5,15,30],
-          independent_draw_blocks=8 if args.channel_samples else 0,draws_per_block=8,selection_draws=[8,32],held_draws=32,
+          mode_size_decomposition=args.mode_size,condition_on_nc_projection=args.feedback_power,independent_draw_blocks=8 if args.channel_samples else 0,draws_per_block=8,selection_draws=[8,32],held_draws=32,
           method="paired one-step training diagnostic; fixed greedy trajectory; privileged realized CSI used for retrospective scoring only"))
     with zipfile.ZipFile(base/"sequential-credit/policies.zip") as z, (out/"slots.csv").open("w",newline="") as stream:
         writer = None
@@ -115,7 +160,7 @@ def main():
             with np.load(io.BytesIO(z.read(f"ridge/{v}.npz"))) as coeff:
                 w,b = coeff["weights"],coeff["bias"]
             for scene in scenes:
-                for row in probe(e,v,scene,net,center,w,b,channel_samples=args.channel_samples):
+                for row in probe(e,v,scene,net,center,w,b,channel_samples=args.channel_samples,feedback_power=args.feedback_power,mode_size=args.mode_size):
                     if writer is None:
                         writer = csv.DictWriter(stream,fieldnames=list(row))
                         writer.writeheader()
