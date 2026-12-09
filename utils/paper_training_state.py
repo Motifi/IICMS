@@ -57,6 +57,9 @@ def restore_paper_state(runner):
         state['config'].setdefault('paper_motion_aux', 0.0)
     if 'paper_paired_group' in current:
         state['config'].setdefault('paper_paired_group', 0)
+    for key in ('paper_actor_init', 'paper_actor_init_sha256'):
+        if key in current:
+            state['config'].setdefault(key, None)
     for key in (set(current) | set(state['config'])) - ignored:
         if key not in current or key not in state['config'] or current[key] != state['config'][key]:
             raise ValueError(f'Incompatible independent-policy checkpoint option: {key}')

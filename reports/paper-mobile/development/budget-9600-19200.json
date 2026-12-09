@@ -1,0 +1,106 @@
+[
+  {
+    "speed": 0,
+    "actor": "track_mlp",
+    "mean_change_mbps": 10.513577638906597,
+    "paired_ci95_mbps": [
+      0.0,
+      30.140615265507208
+    ],
+    "per_seed_change": [
+      21.027155277813193,
+      0.0
+    ]
+  },
+  {
+    "speed": 0,
+    "actor": "transformer",
+    "mean_change_mbps": -7.58530119687417,
+    "paired_ci95_mbps": [
+      -47.98447581271972,
+      30.140615265507208
+    ],
+    "per_seed_change": [
+      21.027155277813193,
+      -36.19775767156153
+    ]
+  },
+  {
+    "speed": 5,
+    "actor": "track_mlp",
+    "mean_change_mbps": 14.167723444481311,
+    "paired_ci95_mbps": [
+      10.839663533848222,
+      17.90469068880939
+    ],
+    "per_seed_change": [
+      14.167723444481311,
+      14.167723444481311
+    ]
+  },
+  {
+    "speed": 5,
+    "actor": "transformer",
+    "mean_change_mbps": 0.0,
+    "paired_ci95_mbps": [
+      0.0,
+      0.0
+    ],
+    "per_seed_change": [
+      0.0,
+      0.0
+    ]
+  },
+  {
+    "speed": 15,
+    "actor": "track_mlp",
+    "mean_change_mbps": 0.20044885414099411,
+    "paired_ci95_mbps": [
+      -5.467123682643271,
+      6.0658761029259525
+    ],
+    "per_seed_change": [
+      0.0,
+      0.40089770828198823
+    ]
+  },
+  {
+    "speed": 15,
+    "actor": "transformer",
+    "mean_change_mbps": 0.20044885414099411,
+    "paired_ci95_mbps": [
+      -5.467123682643271,
+      6.0658761029259525
+    ],
+    "per_seed_change": [
+      0.0,
+      0.40089770828198823
+    ]
+  },
+  {
+    "speed": 30,
+    "actor": "track_mlp",
+    "mean_change_mbps": 0.0,
+    "paired_ci95_mbps": [
+      0.0,
+      0.0
+    ],
+    "per_seed_change": [
+      0.0,
+      0.0
+    ]
+  },
+  {
+    "speed": 30,
+    "actor": "transformer",
+    "mean_change_mbps": 0.0,
+    "paired_ci95_mbps": [
+      0.0,
+      0.0
+    ],
+    "per_seed_change": [
+      0.0,
+      0.0
+    ]
+  }
+]

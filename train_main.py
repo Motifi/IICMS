@@ -72,6 +72,10 @@ def parse_args(args, parser):
     parser.add_argument('--num_landmarks', type=int, default=3)
     parser.add_argument('--num_agents', type=int, default=30, help='number of players')
     all_args = parser.parse_known_args(args)[0]
+    if bool(all_args.paper_actor_init) != bool(all_args.paper_actor_init_sha256):
+        raise ValueError('Shared actor initialization requires a file and its registered SHA-256')
+    if all_args.paper_actor_init and not all_args.paper_share_actor:
+        raise ValueError('Actor-only initialization requires a shared paper actor')
     if all_args.paper_paired_group and not (
             0 < all_args.paper_paired_group <= all_args.num_agents and all_args.paper_share_actor
             and all_args.gamma == 0 and all_args.reward_mode == 'team_rate'

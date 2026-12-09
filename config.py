@@ -80,6 +80,8 @@ def get_config():
                         help='Weight of the training-only AP displacement prediction loss')
     parser.add_argument('--paper_paired_group', type=int, default=0,
                         help='Training-only number of uniformly selected UEs for a matched NC counterfactual')
+    parser.add_argument('--paper_actor_init', default=None, help='Optional shared actor weights for PPO initialization')
+    parser.add_argument('--paper_actor_init_sha256', default=None, help='SHA-256 of registered initial actor weights')
     parser.add_argument('--paper_peer_baseline', type=int, choices=(0, 1), default=0,
                         help='Fit a cross-environment peer-action baseline for one-step team rewards')
     parser.add_argument('--original_mappo', action='store_true', default=False, help='Use the original-paper-style comparison baseline: independent per-UE MLP actors, concatenated-state MLP critics, and factorized mode/cluster-size actions')
