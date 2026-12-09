@@ -31,6 +31,7 @@ class EnvRunner(Runner):
         if not first_episode:
             self.warmup()
         start = time.time()
+        restored_steps = first_episode * self.episode_length * self.n_rollout_threads
         episodes = int(self.num_env_steps) // self.episode_length // self.n_rollout_threads
         curve_path = os.path.join(str(self.run_dir), 'logs', 'curve.csv')
         last_progress = 0.0
@@ -82,14 +83,14 @@ class EnvRunner(Runner):
             now = time.time()
             if now - last_progress >= 5.0 or episode == episodes - 1:
                 elapsed = max(now - start, 1e-09)
-                fps = total_num_steps / elapsed
+                fps = (total_num_steps - restored_steps) / elapsed
                 remaining = max(0, self.num_env_steps - total_num_steps)
                 eta_s = int(remaining / max(fps, 1e-09))
                 print('TRAIN-ORIG %d/%d | steps=%d/%d | FPS=%.1f | ETA=%02d:%02d:%02d | rate=%.2f Mbps | SE=%.2f | QoS=%.3f | JT/CB/NC=%.2f/%.2f/%.2f' % (episode + 1, episodes, total_num_steps, self.num_env_steps, fps, eta_s // 3600, eta_s % 3600 // 60, eta_s % 60, averaged_metrics.get('sum_rate_mbps', 0.0), averaged_metrics.get('system_sum_se_bps_hz', 0.0), averaged_metrics.get('qos_violation_rate', 0.0), averaged_metrics.get('mode_jt', 0.0), averaged_metrics.get('mode_cb', 0.0), averaged_metrics.get('mode_nc', 0.0)), flush=True)
                 last_progress = now
             if episode % self.log_interval == 0:
                 end = time.time()
-                print(f'\n Scenario {self.all_args.scenario_name} Algo {self.algorithm_name} Exp {self.experiment_name} updates {episode}/{episodes}, total timesteps {total_num_steps}/{self.num_env_steps}, FPS {int(total_num_steps / (end - start))}.\n')
+                print(f'\n Scenario {self.all_args.scenario_name} Algo {self.algorithm_name} Exp {self.experiment_name} updates {episode}/{episodes}, total timesteps {total_num_steps}/{self.num_env_steps}, FPS {int((total_num_steps - restored_steps) / (end - start))}.\n')
                 for agent_id in range(self.num_agents):
                     train_infos[agent_id].update({'average_episode_rewards': float(np.mean(self.buffer[agent_id].rewards) * self.episode_length)})
                 self.log_train(train_infos, total_num_steps)

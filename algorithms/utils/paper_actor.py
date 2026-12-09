@@ -20,6 +20,11 @@ class PaperBase(nn.Module):
         self.use_history = role == 'actor' and args.paper_actor in ('mobility', 'track_mlp')
         self.track_transformer = None
         self.track_mlp = None
+        if role == 'actor' and getattr(args, 'paper_motion_aux', 0.0):
+            with torch.random.fork_rng(devices=[]):
+                self.motion_forecast = nn.Linear(32, MAX_AP)
+                nn.init.zeros_(self.motion_forecast.weight)
+                nn.init.zeros_(self.motion_forecast.bias)
         if role == 'actor' and args.paper_actor == 'transformer':
             from algorithms.utils.paper_track_transformer import TrackTransformer
             self.use_history = True

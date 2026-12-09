@@ -76,6 +76,8 @@ def get_config():
     parser.add_argument('--separate_policy', dest='share_policy', action='store_false', help='Create one independent Actor/Critic pair per UE; this is the original-paper MAPPO setting')
     parser.add_argument('--paper_share_actor', type=int, choices=(0, 1), default=0, help='pool UE policy gradients; critics remain independent')
     parser.add_argument('--paper_actor', choices=('original', 'mobility', 'transformer', 'track_mlp'), help='Use independent per-UE paper MLPs or their causal mobility residual extension')
+    parser.add_argument('--paper_motion_aux', type=float, default=0.0,
+                        help='Weight of the training-only AP displacement prediction loss')
     parser.add_argument('--paper_peer_baseline', type=int, choices=(0, 1), default=0,
                         help='Fit a cross-environment peer-action baseline for one-step team rewards')
     parser.add_argument('--original_mappo', action='store_true', default=False, help='Use the original-paper-style comparison baseline: independent per-UE MLP actors, concatenated-state MLP critics, and factorized mode/cluster-size actions')

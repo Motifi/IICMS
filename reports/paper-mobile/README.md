@@ -1,0 +1,15 @@
+# Paper-aligned mobile cell-free study
+
+[Independent test report](confirmation-92f8eaafc694/report.md) · [Sum rate and paired gain](confirmation-92f8eaafc694/sum-rate-and-gain.pdf) · [Training curves](confirmation-92f8eaafc694/training-curves.png) · [Diagnostic scene table](confirmation-92f8eaafc694/diagnostics/scenarios.csv) · [Development measurements](development/README.md)
+
+The Transformer beats the paper-reference MAPPO in all 400 registered seed/scenario pairs. Its absolute advantage decreases with speed. Matching the training objective, observation and model capacity yields equal Transformer and MLP throughput at 15 and 30 m/s. The validation-selected heuristic has the highest sample mean at every speed.
+
+## Reproducing a registered cell
+
+The frozen run used native Windows, Python 3.11.16, NumPy 1.26.4 and PyTorch 2.9.1+cu130, with CPU policy updates and NumPy radio calculations. The [source archive](confirmation-source.zip) holds the exact 78 source/configuration files recorded in the freeze, including their original line endings. Its SHA-256 is `911885f3aa1a7529449faea72e8a23a7479c0b85f3a2320e70430b902299c2c1`. The reproduction command verifies each source against the published freeze, trains with the locked seed and settings, evaluates the original 20 trajectories and compares each rate with the published result. It requires a new output directory for its copy of the frozen code, logs and models.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/replay_frozen_paper_cell.py --actor transformer --speed 30 --seed 101 --output analysis_outputs/replay-101-v30
+```
+
+The per-cell training budget is 9,600 environment steps. This experiment uses the paper's power-sum link convention and payload backhaul budgets. The separate four-stream joint-admission sensitivity and comparisons with ideal CSI are available in the development measurements.

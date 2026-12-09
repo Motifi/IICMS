@@ -123,7 +123,8 @@ class Runner(object):
             try:
                 infos = train_paper_batch(self.trainer, self.buffer, shared_central=self.use_centralized_V,
                                           share_actor=getattr(self.all_args, 'paper_share_actor', False),
-                                          peer_baseline=getattr(self.all_args, 'paper_peer_baseline', False))
+                                          peer_baseline=getattr(self.all_args, 'paper_peer_baseline', False),
+                                          motion_aux=getattr(self.all_args, 'paper_motion_aux', 0.0))
             except (torch.cuda.OutOfMemoryError, IncompatibleAdamState) as error:
                 if backend != 'auto':
                     raise

@@ -53,3 +53,15 @@ For the shared four-frame actors trained for 9,600 steps without the peer baseli
 ```powershell
 .\.venv\Scripts\python.exe scripts/probe_paper_actor_history.py $fourFrameNoPeerPanel --output analysis_outputs/paper_mobile/history_intervention_p0
 ```
+
+## Auxiliary prediction of the next AP distances
+
+After the four-frame intervention, a separate development study added a five-output linear forecast head to each shared actor. The training targets are distance changes for current APs with a matching ID in the next arrived report, measured in units of 10 m. Training excludes missing APs and transitions that reset an environment. Both actors receive the same weight (0.2) on the masked smooth L1 loss during each PPO update. Deployed actions still use the same nine logits from the current and past reports. There are two training seeds, eight development scenarios at each speed, and 9,600 environment steps per model. The candidate was developed independently of the blind panel.
+
+At 30 m/s the Transformer forecasts distance changes with 4.92 m RMSE, compared with 10.55 m for persistence and 8.51 m for the matched MLP. Repeating the current report changes 20,438 of 96,000 Transformer decisions; full history adds 15.47 Mbps relative to that same checkpoint with repeated reports. The matched MLP changes zero decisions under the intervention. Across the paired training seeds the auxiliary Transformer **loses 8.03 Mbps** against the existing Transformer without prediction supervision (95% interval −17.70 to 0.00). The other three speeds have zero throughput change against the existing Transformer. This variant establishes a deployment effect of history at 30 m/s and falls short of improving throughput over its predecessor.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/run_motion_auxiliary.py smoke
+.\.venv\Scripts\python.exe scripts/run_motion_auxiliary.py dev --jobs 2
+.\.venv\Scripts\python.exe scripts/probe_paper_actor_history.py analysis_outputs/paper_mobile/motion_forecast_dev --output analysis_outputs/paper_mobile/motion_intervention
+```

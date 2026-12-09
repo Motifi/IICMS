@@ -49,6 +49,8 @@ def trajectory(network, evaluation, scene, intervene=False):
     encoding = np.eye(len(names), dtype=np.float32)
     rates, distances, changes = [], [], 0
     counts = Counter()
+    errors = Counter()
+    has_forecast = hasattr(network[0], "motion_forecast") and not intervene
     for _ in range(scene["decision_steps"]):
         original = np.asarray(obs, dtype=np.float32)
         replacement = repeat_latest(original)
@@ -61,13 +63,24 @@ def trajectory(network, evaluation, scene, intervene=False):
             changes += np.count_nonzero(indices != repeated.argmax(-1).numpy())
             distances.append(0.5 * (full - repeated).abs().sum(-1).mean().item())
         counts.update(names[i] for i in indices)
-        obs, _, _, infos = env.step(encoding[indices])
+        obs, _, dones, infos = env.step(encoding[indices])
+        if has_forecast:
+            from algorithms.algorithm.paper_batched_ppo import motion_targets
+            current = torch.from_numpy(original)
+            following = torch.as_tensor(obs)
+            continuing = ~torch.as_tensor(dones).reshape(len(current), 1)
+            target, valid = motion_targets(current, following, continuing)
+            predicted = network[0].motion_forecast(network[0](current))
+            # Target units are 10 metres; accumulate squared error in square metres.
+            errors["forecast_observations"] += int(valid.sum())
+            errors["forecast_squared_error_m2"] += 100 * (predicted-target)[valid].square().sum().item()
+            errors["persistence_squared_error_m2"] += 100 * target[valid].square().sum().item()
         rates.append(sum(item["inst_rate"] for item in infos) / 1e6)
     mean = float(np.mean(rates))
     if not intervene:
         np.testing.assert_allclose(mean, scene["sum_rate_mbps"], rtol=1e-9, atol=1e-8)
         assert dict(counts) == {k:int(v) for k,v in scene["joint_action_counts"].items() if v}
-    return mean, int(changes), float(np.mean(distances)) if distances else None
+    return mean, int(changes), float(np.mean(distances)) if distances else None, dict(errors)
 
 
 def probe(evaluation_path):
@@ -80,7 +93,7 @@ def probe(evaluation_path):
     rows = []
     for s in e["scenarios"]:
         assert s["decision_steps"] == 200
-        full, changes, distance = trajectory(network, e, s)
+        full, changes, distance, errors = trajectory(network, e, s)
         # Deterministic actions and equal initial states imply identical closed-loop
         # trajectories until the first differing action.
         repeated = trajectory(network, e, s, True)[0] if changes else full
@@ -88,7 +101,7 @@ def probe(evaluation_path):
                          train_seed=e["config"]["seed"], scenario=s["scenario_seed"],
                          decisions=env.num_agent*200, changed_decisions=changes,
                          mean_total_variation=distance, full_mbps=full, repeated_mbps=repeated,
-                         history_gain_mbps=full-repeated))
+                         history_gain_mbps=full-repeated, **errors))
     return rows
 
 
@@ -119,6 +132,11 @@ def main():
                 changed_decisions=sum(r["changed_decisions"] for r in group),
                 mean_total_variation=np.mean([r["mean_total_variation"] for r in group]),
                 history_gain_mbps=np.mean([r["history_gain_mbps"] for r in group])))
+            n = sum(r.get("forecast_observations", 0) for r in group)
+            if n:
+                for model in ("forecast", "persistence"):
+                    total = sum(r[model + "_squared_error_m2"] for r in group)
+                    summary[-1][model + "_rmse_m"] = np.sqrt(total / n)
     write(args.output/"summary.json", summary)
 
 
