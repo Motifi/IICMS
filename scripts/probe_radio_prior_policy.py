@@ -22,12 +22,16 @@ def main():
     for k in ("development_panel","teacher_data","regression"):
         p.add_argument(k,type=Path)
     p.add_argument("--out",type=Path,required=True)
+    p.add_argument("--calibration", action="store_true")
     a=p.parse_args()
     torch.set_num_threads(1)
     register=read(a.teacher_data/"registration.json")
     assert register["training_scenarios"]==list(range(410000,410016))
-    write(a.out/"registration.json",dict(training=register["training_scenarios"],training_seeds=[137,251],
-          development=list(range(90500,90508)),score_units_mbps=5,
+    seeds = [353,467] if a.calibration else [137,251]
+    first_scene = 90600 if a.calibration else 90500
+    scenes = list(range(first_scene, first_scene+8))
+    write(a.out/"registration.json",dict(training=register["training_scenarios"],training_seeds=seeds,
+          validation_scenes=scenes, panel="calibration" if a.calibration else "development",score_units_mbps=5,
           rule="ridge radio scores plus five times the deviation of PPO logits from their training-observation mean; argmax",
           model="existing shared four-frame PPO checkpoints; additional independent synthetic-channel supervision for the radio prior"))
     rows=[]
@@ -39,10 +43,16 @@ def main():
             with np.load(a.teacher_data/f"v{v}/s{s}.npz",allow_pickle=False) as f:
                 tensors.append(torch.from_numpy(f["obs"].reshape(-1,64)))
         inputs=torch.cat(tensors)
-        for seed in (137,251):
+        for seed in seeds:
             for actor in ("transformer","track_mlp"):
-                e=read(a.development_panel/f"v{v}/{actor}_s{seed}/evaluation.json")
-                assert e["evaluation_phase"]=="validation" and e["evaluation_seeds"]==list(range(90500,90508))
+                panel = a.development_panel
+                if a.calibration:
+                    panel, = panel.glob(f"mc_*_{actor}_0")
+                e=read(panel/f"v{v}/{actor}_s{seed}/evaluation.json")
+                assert e["evaluation_phase"]=="validation" and e["evaluation_seeds"]==scenes
+                cfg = e["config"]
+                assert (cfg["paper_peer_baseline"],cfg["paper_share_actor"],cfg["gamma"],
+                        cfg["reward_mode"],cfg["lr"]) == (0,1,0,"team_rate",0.0003)
                 env=IICMSMobileDiscreteActionEnv()
                 env.configure(Namespace(**e["config"]))
                 net=shared_network(env,e)
