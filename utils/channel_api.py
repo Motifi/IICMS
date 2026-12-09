@@ -103,6 +103,10 @@ class DopplerFading:
 
     def sample(self, times: np.ndarray) -> np.ndarray:
         phase = np.exp(2j * np.pi * np.asarray(times)[:, None, None] * self.frequency).astype(np.complex64)
+        if len(times) and not self.frequency.any():
+            # Zero Doppler gives the same field at all requested times.
+            sample = np.einsum('tkw,kmnw->tkmn', phase[:1], self.coefficients)
+            return np.broadcast_to(sample, (len(times), *sample.shape[1:])).copy()
         return np.einsum('tkw,kmnw->tkmn', phase, self.coefficients)
 
     def correlation(self, ages_s: np.ndarray) -> np.ndarray:

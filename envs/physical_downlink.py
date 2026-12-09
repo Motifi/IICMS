@@ -159,6 +159,50 @@ def downlink_links(channel: np.ndarray, beams: np.ndarray, noise_w: float, combi
 
 
 @dataclass
+class StreamLayout:
+    """Sparse AP/UE indices reused for identical block schedules."""
+    aps: np.ndarray
+    ues: np.ndarray
+    slots: np.ndarray
+    cluster_slots: np.ndarray
+    ap_users: np.ndarray
+    cluster_width: int
+
+    @classmethod
+    def from_serving(cls, serving):
+        counts = serving.sum(axis=0)
+        width = int(counts.max(initial=0))
+        aps, ues = np.nonzero(serving.T)
+        offsets = np.cumsum(counts) - counts
+        slots = np.arange(len(aps)) - offsets[aps]
+        ap_users = np.zeros((serving.shape[1], width), dtype=int)
+        ap_users[aps, slots] = ues
+        cluster_slots = serving.cumsum(axis=1)[ues, aps] - 1
+        return cls(aps, ues, slots, cluster_slots, ap_users, int(serving.sum(axis=1).max(initial=0)))
+
+
+def sparse_links(channel, beams, noise_w, combining, layout):
+    ue_count, ap_count = channel.shape[:2]
+    aps, ues = layout.aps, layout.ues
+    ap_columns = beams[layout.ap_users, np.arange(ap_count)[:, None]]
+    links = channel.transpose(1, 0, 2).conj() @ ap_columns.transpose(0, 2, 1)
+    fields = links[aps, :, layout.slots]
+    field_powers = np.abs(fields) ** 2
+    ap_powers = np.zeros((ap_count, ue_count, ue_count), dtype=field_powers.dtype)
+    ap_powers[aps, :, ues] = field_powers
+    if combining == 'coherent':
+        by_stream = np.zeros((layout.cluster_width, ue_count, ue_count), dtype=fields.dtype)
+        by_stream[layout.cluster_slots, :, ues] = fields
+        powers = np.abs(by_stream.sum(axis=0)) ** 2
+    else:
+        powers = ap_powers.sum(axis=0)
+    desired = np.diag(powers).copy()
+    interference = np.maximum(powers.sum(axis=1) - desired, 0.0)
+    ap_interference = np.maximum(ap_powers.sum(axis=2).T - np.einsum('akk->ka', ap_powers), 0.0)
+    return desired, interference, desired / (interference + noise_w), ap_interference
+
+
+@dataclass
 class JointCSI:
     sample_time: float
     ready: np.ndarray
@@ -267,11 +311,12 @@ class PhysicalDownlink:
         if np.isfinite(ready).any():
             self.joint_csi.append(JointCSI(pilot_time, ready, joint, estimate, error, beta))
 
-    def _joint_estimates(self, schedule, active, tx, channel, beta) -> tuple[dict, np.ndarray]:
+    def _joint_estimates(self, schedule, active, tx, report_count, pilot_time, local_prediction) -> tuple[dict, np.ndarray]:
         selected = {}
         ages = np.zeros(len(active))
         pending = active & (schedule.mode == 0)
-        for report in reversed(self.joint_csi):
+        for report_index in range(report_count - 1, -1, -1):
+            report = self.joint_csi[report_index]
             if not pending.any() or tx - report.sample_time > self.max_age:
                 break
             if report.sample_time > tx:
@@ -280,7 +325,10 @@ class PhysicalDownlink:
             usable = pending & same_cluster & (report.ready <= tx)
             if usable.any():
                 age = tx - report.sample_time
-                estimate = self._predict(report.estimate, report.error, report.beta, age) if self.aging else (channel, np.zeros_like(beta))
+                if not self.aging or report.sample_time == pilot_time:
+                    estimate = local_prediction
+                else:
+                    estimate = self._predict(report.estimate, report.error, report.beta, age)
                 for ue in np.flatnonzero(usable):
                     ages[ue] = age
                     selected[ue] = estimate
@@ -313,8 +361,12 @@ class PhysicalDownlink:
         tx_channel *= np.exp(1j * residual_phase).astype(np.complex64)[:, None, :, None]
         tx_beta = beta[self.blocks:]
         estimate, error = self._pilots(channels[:self.blocks], beta[:self.blocks])
+        # Future pilot reports are serialized up front for fronthaul accounting.
+        # Only the prefix through this pilot can be ready at its block midpoint.
+        report_limits = []
         for index, schedule in enumerate(schedules):
             self._send_joint_csi(schedule, pilot_times[index], estimate[index], error[index], beta[index])
+            report_limits.append(len(self.joint_csi))
 
         control_bits = self.downlink.usage(cutoffs)
         service_bits = np.diff(cutoffs)[:, None] * self.capacity
@@ -346,6 +398,7 @@ class PhysicalDownlink:
         # Full eligibility and the configured cluster determine an admission order.
         # Reuse only decisions with the exact same order, report readiness and queues' ready mask.
         admissions = {}
+        layouts = {}
         self._correlations.clear()
         for index, schedule in enumerate(schedules):
             offered += self.payload.reconfigure(schedule.serving)
@@ -353,30 +406,34 @@ class PhysicalDownlink:
             offered += block_offered
             sent += block_sent
             active = self.payload.ready_bits() > 1e-9
-            joint, age = self._joint_estimates(schedule, active, tx_times[index], tx_channel[index], tx_beta[index])
+            local_age = tx_times[index] - pilot_times[index]
+            if self.aging:
+                local, local_error = self._predict(estimate[index], error[index], beta[index], local_age)
+            else:
+                local, local_error = tx_channel[index], np.zeros_like(tx_beta[index])
+            joint, age = self._joint_estimates(schedule, active, tx_times[index],
+                                               report_limits[index], pilot_times[index], (local, local_error))
             key = (id(schedule), active.tobytes(), self.first_ue)
             if key not in admissions:
                 admissions[key] = admit_streams(schedule.serving, active, self.parameters.max_ap_streams, self.first_ue)
             active = admissions[key]
             self.first_ue = (self.first_ue + 1) % ue_count
             joint = {ue: report for ue, report in joint.items() if active[ue]}
-            local_age = tx_times[index] - pilot_times[index]
             age[schedule.mode != 0] = local_age
             if not self.aging:
                 age.fill(0.0)
             measured_ages.extend(age[active].tolist())
             age_sum += np.where(active, age, 0.0)
             age_count += active
-            if self.aging:
-                local, local_error = self._predict(estimate[index], error[index], beta[index], local_age)
-            else:
-                local, local_error = tx_channel[index], np.zeros_like(tx_beta[index])
             serving = schedule.serving & active[:, None]
             local_transmissions = serving & (schedule.mode != 0)[:, None]
             protection = schedule.protect & active[:, None] & local_transmissions.any(axis=0)
             beams = downlink_beams(local, local_error, serving, protection, joint, self.power, self.noise)
-            block_signal, block_interference, block_sinr, block_leakage = downlink_links(
-                tx_channel[index], beams, self.noise, self.parameters.jt_combining,
+            layout_key = (id(schedule), active.tobytes())
+            if layout_key not in layouts:
+                layouts[layout_key] = StreamLayout.from_serving(serving)
+            block_signal, block_interference, block_sinr, block_leakage = sparse_links(
+                tx_channel[index], beams, self.noise, self.parameters.jt_combining, layouts[layout_key],
             )
             block_air = (self.bandwidth * self.data_s * self.parameters.downlink_data_fraction
                          * self.parameters.spectral_efficiency(block_sinr))
