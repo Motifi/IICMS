@@ -3,10 +3,19 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from scripts.report_matched_confirmation import render
+from scripts.report_matched_confirmation import render,seed_slope_diagnostic
 
 
 class ConfirmationReportTest(unittest.TestCase):
+    def test_sign_test_counts_training_seeds_and_ignores_ties(self):
+        x=dict(speeds=[0,5,15,30],training_seeds=[11,22,33],scenario_seeds=[1,2])
+        x["paired_scenes"]=[dict(speed=v,train_seed=s,scenario=k,gain=v*factor+k)
+                            for s,factor in ((11,3),(22,2),(33,0))
+                            for k in x["scenario_seeds"] for v in x["speeds"]]
+        slopes,pos,neg,p=seed_slope_diagnostic(x)
+        self.assertEqual((pos,neg,p),(2,0,.25))
+        self.assertAlmostEqual(slopes[0],3.)
+
     def test_synthetic_flat_gain_keeps_ties_and_outputs_figures(self):
         with TemporaryDirectory() as temp:
             panel=Path(temp)

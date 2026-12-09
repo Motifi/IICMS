@@ -31,3 +31,21 @@ The `paper_reward` helper implements this formula when given one rate vector. Th
 The main comparative metric averages the sum of delivered UE rates over the registered trajectory. Each AP's accounting of a JT copy is distinct from this metric. Figure 4 in the manuscript discusses average summed rate per AP, while Figure 5 plots system sum rate against mean backhaul capacity. A mobility-speed sweep and confidence intervals across paired trajectories measure an extension of the paper.
 
 Run the algebra checks with `python -m unittest discover -s tests -p test_paper_reward.py -v`. They exercise a UE pair served by the same AP, a JT UE charged at multiple APs, QoS equality, capacity equality, strictly overloaded links, and the choice of attempted versus feasible rates.
+## Four-stream sensitivity for the paper channel
+
+The paper comparison permits all requested streams in a decision slot. In a separate replay of eight paired development scenes at each speed (90500–90507), the calibrated fixed policy used at most four streams per AP at rest. For 5, 15 and 30 m/s, 1.53%, 1.83% and 1.67% of AP-slot observations respectively exceeded four, with peaks of ten. At least one AP exceeded four on 38.81%, 47.06% and 42.94% of those decisions.
+
+The sensitivity replay subdivides each 0.5 s decision into 100 equal intervals with a common channel estimate and realization. Cyclic admission reserves a stream at every serving AP of an admitted UE. Each distinct admitted set receives fresh paper precoders, power normalization and per-AP payload settlement. The scalar system rate counts each JT payload once. Fixed actions remove dependence of subsequent decisions on the alternative delivered rates.
+
+| Speed (m/s) | Calibrated fixed policy | Original Mbps | Four-stream Mbps | JT-L2 original Mbps | JT-L2 four-stream Mbps |
+|---:|---|---:|---:|---:|---:|
+| 0 | CB-L5 | 1625.18 | 1625.18 | 982.26 | 982.69 |
+| 5 | CB-L5 | 1341.77 | 1342.19 | 858.16 | 863.84 |
+| 15 | CB-L5 | 1127.69 | 1128.67 | 795.54 | 809.32 |
+| 30 | NC | 896.95 | 897.35 | 644.14 | 661.46 |
+
+The accepted UE fraction at 30 m/s was 97.6% for NC and 85.3% for JT-L2. Throughput can increase when pruning streams changes interference and power allocation. This experiment measures fixed-action policies on the paper radio. The queueing, control serialization and fast fading of the physical-block experiment have their own protocol in RADIO_PROTOCOL.md.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/audit_paper_stream_limit.py
+```

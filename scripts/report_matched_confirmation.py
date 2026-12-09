@@ -1,6 +1,7 @@
 """Render the frozen blind comparison after all policies and baselines have finished."""
 import argparse
 import csv
+from math import comb
 from pathlib import Path
 import sys
 
@@ -19,6 +20,28 @@ LABEL = {"original":"Paper MAPPO", "track_mlp":"Matched MLP",
 
 def interval(lo_hi):
     return f"[{lo_hi[0]:.2f}, {lo_hi[1]:.2f}]"
+
+
+def seed_slope_diagnostic(summary):
+    """Signs conditional on these evaluation scenarios; each training seed contributes once."""
+    speeds=summary["speeds"]
+    centered=np.asarray(speeds)-np.mean(speeds)
+    weights=centered/(centered@centered)
+    rows=summary["paired_scenes"]
+    slopes=[]
+    for seed in summary["training_seeds"]:
+        by_speed=[]
+        for v in speeds:
+            scenes={r["scenario"]:r["gain"] for r in rows if r["train_seed"]==seed and r["speed"]==v}
+            if sorted(scenes)!=sorted(summary["scenario_seeds"]):
+                raise ValueError("Incomplete scenario block for trend diagnostic")
+            by_speed.append(np.mean(list(scenes.values())))
+        slopes.append(float(weights @ (np.asarray(by_speed)-by_speed[0])))
+    pos=sum(v>1e-10 for v in slopes)
+    neg=sum(v< -1e-10 for v in slopes)
+    n=pos+neg
+    probability=sum(comb(n,i) for i in range(pos,n+1))/2**n if n else None
+    return slopes,pos,neg,probability
 
 
 def render(panel):
@@ -116,6 +139,12 @@ def render(panel):
                            "支持负斜率" if s["slope_ci95"][1]<0 else "未区分正负斜率")
             lines.extend(["",f"该对照的样本增益{'逐档严格递增' if increasing else '未逐档严格递增'}。"
                 f"整体区间{slope_support}。相邻速度的同时区间{'全部高于零' if significant else '未全部高于零'}。"])
+            slopes,pos,neg,p=seed_slope_diagnostic(s)
+            lines.extend(["",f"固定这组测试场景后，按登记顺序的训练种子斜率为 "
+                + "、".join(f"{value:+.2f}" for value in slopes) + " Mbps/(m/s)。"
+                + f"其中 {pos} 个为正、{neg} 个为负、{len(slopes)-pos-neg} 个持平。"
+                + (f"排除持平后，以正负等概率为零假设，单侧精确符号检验 p = {p:.4f}。"
+                   if p is not None else "所有种子持平，符号检验没有可用的非零对比。")])
         worst=min(s["paired_scenes"],key=lambda r:r["gain"])
         nonpositive=sum(r["gain"]<=0 for r in s["paired_scenes"])
         lines.extend(["",f"{nonpositive}/{len(s['paired_scenes'])} 个配对结果持平或下降。最低增益为 "
