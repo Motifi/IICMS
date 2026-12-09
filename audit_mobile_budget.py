@@ -94,15 +94,23 @@ def main():
     if path.exists() and read(path)!=snapshot:
         raise ValueError('Budget audit sources changed')
     write(path,snapshot)
-    for target in BUDGETS:
-        for seed in SEEDS:
-            for speed in SPEEDS:
+    for seed in SEEDS:
+        for speed in SPEEDS:
+            for target in BUDGETS:
                 for actor in ACTORS:
                     folder = OUT/f'v{speed}'/f'{actor}_s{seed}'
                     idx = BUDGETS.index(target)
                     previous = read(folder/str(BUDGETS[idx-1])/'result.json') if idx else None
                     write(OUT/'status.json',dict(phase='running',steps=target,speed=speed,actor=actor,seed=seed))
-                    run_cell(actor,speed,seed,target,previous)
+                    current = run_cell(actor,speed,seed,target,previous)
+                    if previous:
+                        differences = np.asarray(current['rates_mbps']) - previous['rates_mbps']
+                        paired = np.random.default_rng(88192).choice(differences, (20000,len(PANEL))).mean(1)
+                        write(folder/str(target)/'gain_over_previous.json', {
+                            'from_steps':previous['steps'], 'to_steps':target,
+                            'gain_mbps':float(differences.mean()),
+                            'paired_scene_ci95_mbps':np.quantile(paired,[.025,.975]).tolist(),
+                        })
     rows = []
     rng = np.random.default_rng(88192)
     indices = rng.integers(len(PANEL),size=(20000,len(PANEL)))
