@@ -1,5 +1,26 @@
 # 本地移动 cell-free 实验
 
+## 当前修复版预算验证
+
+旧版 60 万步队列已暂停。修复版在 Windows 实验工作树中以独立入口运行。复现命令在该工作树根目录执行。
+
+```powershell
+$py = 'D:\Projects\IICMS_new\.venv\Scripts\python.exe'
+$env:OPENBLAS_NUM_THREADS = '1'
+$env:MKL_NUM_THREADS = '1'
+$env:OMP_NUM_THREADS = '1'
+& $py audit_mobile_budget.py
+```
+
+同一训练轨迹分别在 9600、19200、38400 环境步保存，后两段恢复前一段的完整训练状态。MLP 和时空 Transformer 各用 733、769 两个开发训练种子，在 0、30 m/s 分别训练。统一使用 Actor 学习率 0.0001、8 个 worker、200 步 rollout、5 个 PPO epoch 和 100 个 minibatch。每个检查点确定性评估 91000–91019 的 20 条连续 100 秒轨迹。这个预算审计不打开盲测，也不触发正式训练。
+
+每次预算倍增后，gain_over_previous.json 给出同一训练种子内的配对场景差。全部完成后，paired_comparisons.json 用 38400 步作为参照，给出绝对差、相对差及二十个场景的配对 bootstrap 区间。若某短预算在每个速度、Actor 和训练种子上的相对差 95% 下界均达到 −1%，该预算通过本次开发阶段的实用判据。该区间只描述场景不确定性。运行进度位于 `analysis_outputs/mobile-budget-audit/status.json`。
+
+修复版使用对称 Huber 损失，并在 CUDA 断点中保存 ValueNorm 均值、二阶矩和去偏系数。旧版 CUDA 断点缺失这些统计量，只能用于权重诊断。GPU 完整恢复可用 `audit_training_resume.py --gpu --workers 2 --out analysis_outputs/resume-audit/gpu.json` 核验。
+
+## 原正式队列的协议与复现
+
+
 工作基线为 `codex/mobile-physical-iicms` 的 `9c5681a`。使用 Windows 本机的 Python 环境，从 `D:\Projects\IICMS_new\project1` 执行。完整参数和种子见 [mobile_protocol.json](mobile_protocol.json)，物理假设和基线见 [RADIO_PROTOCOL.md](RADIO_PROTOCOL.md) 和 [BASELINES.md](BASELINES.md)。
 
 ```powershell
