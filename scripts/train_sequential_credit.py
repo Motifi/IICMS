@@ -69,7 +69,31 @@ def centering_bank(teacher,v):
     return torch.from_numpy(np.concatenate(samples))
 
 
-def cell(v,seed,actor,w,b,teacher,steps,*,train_backbone=False,center_updates=False,greedy_credit=False):
+def mode_size_loss(logits, old_log, q, mode_ids, clip, entropy_coef):
+    """Clip mode selection and size selection separately using the same nine team rates."""
+    log = logits.log_softmax(-1)
+    old = old_log.exp()
+    value = (old * q).sum(-1, keepdim=True)
+    scale = (old * (q - value).square()).sum(-1).mean().sqrt().clamp_min(1e-6)
+    objective = torch.zeros_like(value)
+
+    def clipped(log_ratio, advantage):
+        ratio = log_ratio.exp()
+        return torch.minimum(ratio * advantage, ratio.clamp(1 - clip, 1 + clip) * advantage)
+
+    for mode in mode_ids.unique():
+        mask = mode_ids == mode
+        old_mode = old_log[:, mask].logsumexp(-1, keepdim=True)
+        new_mode = log[:, mask].logsumexp(-1, keepdim=True)
+        old_size = old_log[:, mask] - old_mode
+        mode_q = (old_size.exp() * q[:, mask]).sum(-1, keepdim=True)
+        objective = objective + old_mode.exp() * clipped(new_mode - old_mode, (mode_q - value) / scale)
+        size_ratio = log[:, mask] - new_mode - old_size
+        objective = objective + (old[:, mask] * clipped(size_ratio, (q[:, mask] - mode_q) / scale)).sum(-1, keepdim=True)
+    return -objective.mean() + entropy_coef * (log.exp() * log).sum(-1).mean()
+
+
+def cell(v,seed,actor,w,b,teacher,steps,*,train_backbone=False,center_updates=False,greedy_credit=False,split_credit=False):
     e=read(PANEL/f"v{v}/{actor}_s{seed}/evaluation.json")
     assert e["evaluation_phase"]=="validation" and e["evaluation_seeds"]==list(range(90500,90508))
     env,_=configure(e,seed)
@@ -81,6 +105,7 @@ def cell(v,seed,actor,w,b,teacher,steps,*,train_backbone=False,center_updates=Fa
             initial_center=center.copy()
             initial_bank_mean=net(bank).mean(0)
     n=env.num_agent
+    mode_ids=torch.tensor([m for m,_ in env.env.joint_actions])
     peer=w[-20:]
     matrix=torch.nn.Parameter(torch.zeros((len(peer),9)))
     groups=[dict(params=[matrix],lr=.001)]
@@ -145,7 +170,10 @@ def cell(v,seed,actor,w,b,teacher,steps,*,train_backbone=False,center_updates=Fa
                 if train_backbone:
                     scores=(centered_score(net,actor_input[ids],bank,scores) if center_updates
                             else scores+net(actor_input[ids]))
-                loss=conditional_loss(scores,old_log[ids],q[ids],.2,.01)
+                if split_credit:
+                    loss=mode_size_loss(scores,old_log[ids],q[ids],mode_ids,.2,.01)
+                else:
+                    loss=conditional_loss(scores,old_log[ids],q[ids],.2,.01)
                 optim.zero_grad()
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(parameters,10)
@@ -191,6 +219,7 @@ def main():
     p.add_argument("--train-backbone",action="store_true")
     p.add_argument("--center-updates",action="store_true")
     p.add_argument("--greedy-credit",action="store_true",help="collect all focal action values with greedy peers and deterministic downstream reactions")
+    p.add_argument("--split-credit",action="store_true",help="use separate PPO ratios and conditional advantages for mode and within-mode size")
     a=p.parse_args()
     if a.center_updates and not a.train_backbone:
         p.error("--center-updates requires --train-backbone")
@@ -198,7 +227,7 @@ def main():
     teacher=ROOT/"analysis_outputs/paper_mobile/causal_teacher_training_v1"
     reg=read(teacher/"registration.json")
     assert reg["training_scenarios"]==list(range(410000,410016))
-    write(a.out/"registration.json",dict(new_steps=a.steps,greedy_credit=a.greedy_credit,training_pool=list(range(450000,450016)),
+    write(a.out/"registration.json",dict(new_steps=a.steps,greedy_credit=a.greedy_credit,split_credit=a.split_credit,training_pool=list(range(450000,450016)),
           eval_scenes=list(range(90500,90508)),seeds=[137,251],new_parameters=180,train_backbone=a.train_backbone,center_updates=a.center_updates,centering_bank_size=256 if a.center_updates else 0,backbone_lr=.0001 if a.train_backbone else 0,lr=.001,
           clip=.2,entropy=.01,epochs=5,rollout=400,minibatches=4,focal_users=2,profiles_per_training_step=18,
           rule="train the zero-initialized common peer-context linear correction; optionally update the 9600-step PPO encoder and action head; keep fitted causal radio scores fixed; if center_updates is set, project out changes in the average backbone logits on 256 training observations; enumerate each focal action; greedy_credit uses greedy behavior and downstream reactions with a clipped all-action surrogate; otherwise sample with common uniforms; gamma zero conditional baseline"))
@@ -215,7 +244,7 @@ def main():
             for actor in ("transformer","track_mlp"):
                 results,curve,matrix,net,center=cell(v,seed,actor,w,b,teacher,a.steps,
                                                     train_backbone=a.train_backbone,center_updates=a.center_updates,
-                                                    greedy_credit=a.greedy_credit)
+                                                    greedy_credit=a.greedy_credit,split_credit=a.split_credit)
                 if a.center_updates:
                     np.save(a.out/f"center_v{v}_{actor}_s{seed}.npy",center)
                 if a.train_backbone:

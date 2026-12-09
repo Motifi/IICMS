@@ -1,0 +1,1576 @@
+{
+  "run": "D:\\Projects\\IICMS_new\\analysis_outputs\\paper_mobile\\history_difference_33e7d90962bf",
+  "run_hash": "33e7d90962bf",
+  "registration": {
+    "sources": {
+      "__init__.py": "20c8e430ededc2143396e553a3c67aac4ec483ef54efdfcb18a31cb162ca0646",
+      "algorithms/__init__.py": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "algorithms/algorithm/__init__.py": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "algorithms/algorithm/paper_batched_ppo.py": "a683bba16aa6a0801115c601f434b3bb62505bd56321033aa8bf634b7ef73551",
+      "algorithms/algorithm/paper_credit.py": "0876f5829a76ae157e66f089724958a5cf2a8a92e1cb7037436350348f93acbe",
+      "algorithms/algorithm/paper_paired_credit.py": "c52e0678a28619562049b04834e5c81652fe5f0b92e5b30d91e340e62b287cbb",
+      "algorithms/algorithm/r_actor_critic.py": "d4a8b516d40b83df59edcb866d0b16eb8e97bfe9facd1438300a7d269a73bc9a",
+      "algorithms/algorithm/r_mappo.py": "667c207ac85a3675397955559ce4cd86168c9c08d08e4b9b82f979b26d3a0d5c",
+      "algorithms/algorithm/rMAPPOPolicy.py": "2f7e6c1aaae0684853db94c59904d731f9c0ddddeed1246929aaf254a208ea46",
+      "algorithms/utils/act.py": "fcf621f7988ad12771620f5f35634b5e7da526b5a496e1c72483e37e2c0a4dd9",
+      "algorithms/utils/cnn.py": "4824aefb68cbeb3adf97f34be83acde9702b95a5004bdf8419e6602f80ce87e6",
+      "algorithms/utils/distributions.py": "d947fb8d9168e8aada39696dee88e0d57114441479cce3f0983435dd81976196",
+      "algorithms/utils/mlp.py": "09f32e09187a0a2e0c68dbc21ba6d5646a800d2b4e28f790bdc0272bd00a0b93",
+      "algorithms/utils/paper_actor.py": "6fed25d13c62463886471bfd3532b93693750a4b5286c9dd1f369e45bafbcf81",
+      "algorithms/utils/paper_track_features.py": "6b7bddef13cf889034a230cb3fc83ba977b365ef3fb42ea7fa3cfdf5eca2cfe9",
+      "algorithms/utils/paper_track_mlp.py": "11db8e6883df266984d80f2a9dfe5d4f9130934ec22d0870b52d139397dc2e4a",
+      "algorithms/utils/paper_track_transformer.py": "b7a35f131896d5180163089d81130dc2322dc78bf890c1fed11b2e8a3055ce28",
+      "algorithms/utils/popart.py": "4183afc0ec13e3ba02f00170774ca150a3fc65a92975171ea32931e2ae8111a7",
+      "algorithms/utils/rnn.py": "24280a5545902e709b8ebaca7efc1b5a83349e7a8e58a8d50d1e91e946b70dec",
+      "algorithms/utils/transformer.py": "5ac4d33f0bdf6c162732064f033d4a3a7827710dfa212f88b5d292636b65bbad",
+      "algorithms/utils/util.py": "6ac4fadca91dcc92532990376377bb67e3c0b72c17936b222669508ddedadb50",
+      "analysis_mobility.py": "7f342395108e3eee9260f34866d86675a61209d7e0dd13977f84e86c1d1eeb40",
+      "audit_mobile_budget.py": "1ed4a89f4a6f4a1316107cccd0740614e20f106c0e59011734da75a426db1bff",
+      "audit_paper_radio.py": "24cc5b03cfcded6eb57158524bbf095cd4d3f8ed301c88dcf2bd0424e5d8fdb4",
+      "audit_radio_sensitivity.py": "70f305bfba53cabc47a73c8833c60ade36b6058abcddb6a14906633ad64073e9",
+      "audit_training_resume.py": "b3bfe45e7898cdee8d686c3c15d89c5c63d20bc0b20efb32fd9479849f905605",
+      "benchmark_mobile_workers.py": "15b9a3fe54cb564ea4de8e172fb6a7cac831bb20c95c56c5186628c43679953e",
+      "config.py": "75f2b028b8a0b1919e60e831bdd37489372a0f695562ec654cde513c014fa8f0",
+      "envs/__init__.py": "b9dd6395361db2eb26b92adb192252ad0b2922a512a2910f7dba7addc1e0e300",
+      "envs/env_continuous.py": "17c77d9fa66c7a9ba7745bb6a393876e29f2db94e8d7af1b03b3768ecffa8ff5",
+      "envs/env_core.py": "02fa95317bb52d2d16f051cde4ebecf965ef6a098344cb92f626adc825278de5",
+      "envs/env_iicms_mobile.py": "c0172817a9f3a29a62e82dfd8f79fe583e0cbaadb3c300ba347d893a79712711",
+      "envs/env_wrappers.py": "f1c37518665ffc746ee0760fd5a3cb87b77547cfade37f968cf3cd7f8270cbd8",
+      "envs/fronthaul.py": "03c3cdda02c19a799f0a3657796fa31ad8f842d86645eca414f50b298e438a23",
+      "envs/paper_downlink.py": "04cb4d912f6264203f5b27be0fc0e6740b5a3e9c966fa7290c21ecbaa3c7ded8",
+      "envs/paper_reward.py": "d13e7930b6e41b4c2ef6e4eab854487cae4ce4e8ab1cb8a56c8cb277da31d671",
+      "envs/paper_torch.py": "1a93d6ab1e4f536f4de5c22bdcacee646858a9839e1b096a08a246a892303cc5",
+      "envs/physical_downlink.py": "4e8bba2a2d31f808c649cd9658ef76ca4f8ea7da9e43907ff839d4327e222065",
+      "evaluate_ap_count_sweep.py": "c4c0521563155d640ae49b9f5ce6bb98329e6dfcf67d9130dc8af53d9716c0dc",
+      "evaluate_backhaul_capacity_sweep.py": "94c4eca332aad345b07f498b3c5663eafb49dcd4a86630a1d2d241d14864bf88",
+      "evaluate_iicms.py": "074618185878320245cf42c5653c2bbb7b18f12cf6a12e7fe98641b562eb5b9e",
+      "mobile_protocol.json": "95757867716fc36114919d76da4f4524a21da12d37602aa3cae564ca02e5e496",
+      "package_project.py": "fafd540a89f2b1ae0c9655fb892bb9fffc1301008f6bb51847169517a17855d8",
+      "package_results.py": "e9ccfe99a8783125dbd47f7757a22889e32386ec2c15b634b073e8b78ccdde7f",
+      "plot_ap_count_results.py": "770eda81b8b262a27e9cf3ab1a8b4c377fd18f93d2354e6436ab0cc8d772141b",
+      "plot_reward_convergence.py": "a8edb51c09ad6223559f0121044340b3b7a0ae3b4ef471f712df60ca555c6a76",
+      "plot_seed_se_cdf.py": "deec5bfc5539cd1da6702870d34f1c56f6fff7a068d2adf3c471463039bc8d1e",
+      "plot_strategy_cdf.py": "1cc9efad5fa5b04c3ff26237ea51d0f9fc1eaa3b4d8352aef9791c6b75c7d603",
+      "plot_training_curves.py": "723710fa72e862dcb234d3c0e680bbcf9d92636b7e9f05d1e2ed1f628b9e14e7",
+      "run_local_mobility.py": "05217a1671f002205c62989eb4ac96310211fb52e2586fbc623c94c197d3af41",
+      "run_mobile_study.py": "4939497691aacb3b2bf5c5475262e75c96496879b6d8c39ec80a81bf3ac79fdf",
+      "run_paper_mobile.py": "7f0e051d2352c7732771f7136bd86972d6ffd85c0f76b38cddf5c179f96b7fad",
+      "run_registered_baselines.py": "35b8b8dc7c469b3292670561c7fce129c8f611170d601f3e9884b88be7f2678b",
+      "runner/separated/base_runner.py": "7625b897f08a5adc75cee9b53d19050c5c3794ff5613fe8f9f2efbb84cbbde99",
+      "runner/separated/env_runner.py": "df791408bb24c3db57155fd9ae376e4133b37a2f9988ed6a187dd7425f7a5a2d",
+      "runner/shared/base_runner.py": "42d4eb799b99d9c1ea548eed7938e01e0a759a63417fae35ea0c7f1bae0e03a9",
+      "runner/shared/env_runner.py": "3f83cf98510cb38de7ad3184c0d0d1ff14679986aea8e375be5fc1b9abcd705f",
+      "select_best_checkpoint.py": "f04ca9b71dee59ad7c991dc4b45a74e0a7ccd953df15bc62779c42e1f75bbd23",
+      "summarize_baseline_results.py": "adc14490ee4dd016de03eb112281162f1df361fb913867a9c35f69bc2251bf08",
+      "train_main.py": "356659249d9992c3d1e6fd63a940a05365caf9066d4bd65c4d67e63a74bb74a9",
+      "tune_rssi_thresholds.py": "f4ef969343b53bb2de920929072492f8a8efbed9c868a759af01bd7dc08765c0",
+      "utils/__init__.py": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "utils/causal_greedy.py": "431ba8baa99e0596627d2213f9518f14a1c79dc0a0a358243e5acad1bec6e836",
+      "utils/channel_api.py": "aa1fec84f7f43499739a701c52b0a66939c3f5d303ebdaf7560994fedce74834",
+      "utils/execution.py": "f0a9cf8348270b7c8f9b84863577eda5243ea6fcb3cf86f1611d7f84d5947678",
+      "utils/numpy_torch.py": "710fb7e60f34385fc22f8f3c2612b1e0303ce333d1ba2b4d30af31996194df38",
+      "utils/paper_inference.py": "005ff433131a20f1e09325fb4b241b5198197bb1a4517f8b908f6af1fa03d639",
+      "utils/paper_observation.py": "f59d36bc1a324c89da1fdcc3751d6cf8e7af4649b007abf687a0eba131354d92",
+      "utils/paper_training_state.py": "1c4e5c1d7f12cb5107823ab4c681a2dcbe930ecb90e45f851979ee2ba9dd9c3e",
+      "utils/policy_evaluation.py": "2a5fd3cf69f8cfd0948da59d84fb266707d3723908e013ad30145c1e79428fe9",
+      "utils/runtime_env.py": "16092638cc358a144829ab5883c772ccd73bd17e0a16a7327aa21211bfb745ab",
+      "utils/separated_buffer.py": "0ba5d677f8fac6387402014a9c1676d95fabce8e64e851e998e555cb2a3707e9",
+      "utils/shared_buffer.py": "15b12df610291599330d339f1b9cdf5e07ed82adb875c7a2a7113ea6ea991b9c",
+      "utils/training_state.py": "cb3ff49410df7e2aaae83fd35c3d722f7eb5f1ce8be3a3b2724e6582454b6d72",
+      "utils/util.py": "d0abda521151e8d2bd59a6c9c202c139d55aaafaffad652cba456d3f0ac2e586",
+      "utils/valuenorm.py": "78f4893bd880030c71ba07de70dddc4babf1768d0dd352824cc0884b8c1b9418",
+      "scripts/run_paper_history_difference.py": "ca0818d757dfc1ad68503261bb1d1f28f0e411a54ad3d1942dcba0448258555f"
+    },
+    "settings": {
+      "env_name": "IICMSMobility",
+      "scenario_name": "PaperMobile",
+      "algorithm_name": "mappo",
+      "radio_model": "paper",
+      "reward_mode": "team_rate",
+      "num_aps": 30,
+      "num_agents": 30,
+      "antennas_per_ap": 4,
+      "backhaul_lo": 50000000.0,
+      "backhaul_hi": 200000000.0,
+      "rate_req_lo_mbps": 2,
+      "rate_req_hi_mbps": 20,
+      "ap_min_distance": 0,
+      "slot_dt": 0.5,
+      "objective_horizon": 200,
+      "qos_penalty_weight": 0,
+      "obs_frames": 4,
+      "obs_neighbor_ues": 0,
+      "lr": 0.0003,
+      "critic_lr": 0.0003,
+      "ppo_epoch": 5,
+      "n_training_threads": 1,
+      "log_interval": 1,
+      "vec_env": "dummy",
+      "paper_share_actor": 1,
+      "gamma": 0.0,
+      "device": "cuda",
+      "paper_radio_device": "numpy",
+      "paper_update_backend": "batched",
+      "paper_peer_baseline": 0
+    },
+    "actors": [
+      "transformer",
+      "track_mlp"
+    ],
+    "speeds": [
+      30,
+      0,
+      15,
+      5
+    ],
+    "seeds": [
+      137,
+      251
+    ],
+    "development": [
+      90500,
+      90501,
+      90502,
+      90503,
+      90504,
+      90505,
+      90506,
+      90507
+    ],
+    "steps": 9600,
+    "comparison": "2 architectures x 2 residual readouts; identical parameter count within backbone; current repeated in all four slots for subtraction; train from scratch; final checkpoint"
+  },
+  "contrasts": {
+    "ordinary_tf_vs_ordinary_mlp": {
+      "speeds": [
+        0,
+        5,
+        15,
+        30
+      ],
+      "training_seeds": [
+        137,
+        251
+      ],
+      "scenario_seeds": [
+        90500,
+        90501,
+        90502,
+        90503,
+        90504,
+        90505,
+        90506,
+        90507
+      ],
+      "phase": "validation",
+      "reference_mbps": [
+        1614.666857906736,
+        1341.7691425762318,
+        1114.1664582644912,
+        896.9501285612737
+      ],
+      "treatment_mbps": [
+        1604.1532802678294,
+        1334.6852808539911,
+        1114.1664582644912,
+        896.9501285612737
+      ],
+      "gain_mbps": [
+        -10.513577638906597,
+        -7.0838617222406555,
+        0.0,
+        0.0
+      ],
+      "gain_ci95": [
+        [
+          -30.28266883575993,
+          0.0
+        ],
+        [
+          -16.527738443895945,
+          0.0
+        ],
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "gain_percent": [
+        -0.6511298344561592,
+        -0.5279493690426846,
+        0.0,
+        0.0
+      ],
+      "gain_percent_ci95": [
+        [
+          -1.8168742466246888,
+          0.0
+        ],
+        [
+          -1.2378708186830154,
+          0.0
+        ],
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "slope": 0.35152130172026164,
+      "slope_ci95": [
+        0.0,
+        0.9251217111029394
+      ],
+      "adjacent_mbps": [
+        3.4297159166659412,
+        7.0838617222406555,
+        0.0
+      ],
+      "adjacent_ci95": [
+        [
+          -3.859103410515343,
+          16.679434356757824
+        ],
+        [
+          0.0,
+          16.52773844389594
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "adjacent_familywise_ci95": [
+        [
+          -5.9115098510204005,
+          20.964122687784684
+        ],
+        [
+          0.0,
+          17.508122830037717
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "mean_gain": -4.399359840286813,
+      "mean_gain_ci95": [
+        -11.143103207838537,
+        0.0
+      ]
+    },
+    "difference_tf_vs_difference_mlp": {
+      "speeds": [
+        0,
+        5,
+        15,
+        30
+      ],
+      "training_seeds": [
+        137,
+        251
+      ],
+      "scenario_seeds": [
+        90500,
+        90501,
+        90502,
+        90503,
+        90504,
+        90505,
+        90506,
+        90507
+      ],
+      "phase": "validation",
+      "reference_mbps": [
+        1604.1532802678294,
+        1334.6852808539911,
+        1114.1664582644912,
+        896.9501285612737
+      ],
+      "treatment_mbps": [
+        1604.1532802678294,
+        1327.6014191317506,
+        1111.2223619799897,
+        896.9187073157555
+      ],
+      "gain_mbps": [
+        0.0,
+        -7.0838617222406555,
+        -2.9440962845015903,
+        -0.03142124551825276
+      ],
+      "gain_ci95": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          -16.44895030002906,
+          0.0
+        ],
+        [
+          -10.31707305291097,
+          0.07728658364192142
+        ],
+        [
+          -0.1321124615135787,
+          0.018897562966571968
+        ]
+      ],
+      "gain_percent": [
+        0.0,
+        -0.5307514680695427,
+        -0.2642420495306899,
+        -0.003503120688399151
+      ],
+      "gain_percent_ci95": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          -1.2287949546355845,
+          0.0
+        ],
+        [
+          -0.9031361430926362,
+          0.0072417865847718135
+        ],
+        [
+          -0.014549671913922476,
+          0.002153058374731519
+        ]
+      ],
+      "slope": 0.08613114363615527,
+      "slope_ci95": [
+        -0.04912891929957605,
+        0.23217807408388025
+      ],
+      "adjacent_mbps": [
+        -7.0838617222406555,
+        4.139765437739065,
+        2.9126750389833376
+      ],
+      "adjacent_ci95": [
+        [
+          -16.44895030002906,
+          0.0
+        ],
+        [
+          -10.31707305291097,
+          16.456358509918488
+        ],
+        [
+          -0.19339105645455276,
+          10.317073052910965
+        ]
+      ],
+      "adjacent_familywise_ci95": [
+        [
+          -17.636698049868635,
+          0.0
+        ],
+        [
+          -12.160701183549147,
+          17.636698049868656
+        ],
+        [
+          -0.8821339550785492,
+          12.16070118354916
+        ]
+      ],
+      "mean_gain": -2.5148448130651246,
+      "mean_gain_ci95": [
+        -4.1482264777128215,
+        -0.4772805787435725
+      ]
+    },
+    "tf_switch_effect": {
+      "speeds": [
+        0,
+        5,
+        15,
+        30
+      ],
+      "training_seeds": [
+        137,
+        251
+      ],
+      "scenario_seeds": [
+        90500,
+        90501,
+        90502,
+        90503,
+        90504,
+        90505,
+        90506,
+        90507
+      ],
+      "phase": "validation",
+      "reference_mbps": [
+        1604.1532802678294,
+        1334.6852808539911,
+        1114.1664582644912,
+        896.9501285612737
+      ],
+      "treatment_mbps": [
+        1604.1532802678294,
+        1327.6014191317506,
+        1111.2223619799897,
+        896.9187073157555
+      ],
+      "gain_mbps": [
+        0.0,
+        -7.0838617222406555,
+        -2.9440962845015903,
+        -0.03142124551825276
+      ],
+      "gain_ci95": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          -16.44895030002906,
+          0.0
+        ],
+        [
+          -10.31707305291097,
+          0.07728658364192142
+        ],
+        [
+          -0.1321124615135787,
+          0.018897562966571968
+        ]
+      ],
+      "gain_percent": [
+        0.0,
+        -0.5307514680695427,
+        -0.2642420495306899,
+        -0.003503120688399151
+      ],
+      "gain_percent_ci95": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          -1.2287949546355845,
+          0.0
+        ],
+        [
+          -0.9031361430926362,
+          0.0072417865847718135
+        ],
+        [
+          -0.014549671913922476,
+          0.002153058374731519
+        ]
+      ],
+      "slope": 0.08613114363615527,
+      "slope_ci95": [
+        -0.04912891929957605,
+        0.23217807408388025
+      ],
+      "adjacent_mbps": [
+        -7.0838617222406555,
+        4.139765437739065,
+        2.9126750389833376
+      ],
+      "adjacent_ci95": [
+        [
+          -16.44895030002906,
+          0.0
+        ],
+        [
+          -10.31707305291097,
+          16.456358509918488
+        ],
+        [
+          -0.19339105645455276,
+          10.317073052910965
+        ]
+      ],
+      "adjacent_familywise_ci95": [
+        [
+          -17.636698049868635,
+          0.0
+        ],
+        [
+          -12.160701183549147,
+          17.636698049868656
+        ],
+        [
+          -0.8821339550785492,
+          12.16070118354916
+        ]
+      ],
+      "mean_gain": -2.5148448130651246,
+      "mean_gain_ci95": [
+        -4.1482264777128215,
+        -0.4772805787435725
+      ]
+    },
+    "mlp_switch_effect": {
+      "speeds": [
+        0,
+        5,
+        15,
+        30
+      ],
+      "training_seeds": [
+        137,
+        251
+      ],
+      "scenario_seeds": [
+        90500,
+        90501,
+        90502,
+        90503,
+        90504,
+        90505,
+        90506,
+        90507
+      ],
+      "phase": "validation",
+      "reference_mbps": [
+        1614.666857906736,
+        1341.7691425762318,
+        1114.1664582644912,
+        896.9501285612737
+      ],
+      "treatment_mbps": [
+        1604.1532802678294,
+        1334.6852808539911,
+        1114.1664582644912,
+        896.9501285612737
+      ],
+      "gain_mbps": [
+        -10.513577638906597,
+        -7.0838617222406555,
+        0.0,
+        0.0
+      ],
+      "gain_ci95": [
+        [
+          -30.28266883575993,
+          0.0
+        ],
+        [
+          -16.527738443895945,
+          0.0
+        ],
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "gain_percent": [
+        -0.6511298344561592,
+        -0.5279493690426846,
+        0.0,
+        0.0
+      ],
+      "gain_percent_ci95": [
+        [
+          -1.8168742466246888,
+          0.0
+        ],
+        [
+          -1.2378708186830154,
+          0.0
+        ],
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "slope": 0.35152130172026164,
+      "slope_ci95": [
+        0.0,
+        0.9251217111029394
+      ],
+      "adjacent_mbps": [
+        3.4297159166659412,
+        7.0838617222406555,
+        0.0
+      ],
+      "adjacent_ci95": [
+        [
+          -3.859103410515343,
+          16.679434356757824
+        ],
+        [
+          0.0,
+          16.52773844389594
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "adjacent_familywise_ci95": [
+        [
+          -5.9115098510204005,
+          20.964122687784684
+        ],
+        [
+          0.0,
+          17.508122830037717
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "mean_gain": -4.399359840286813,
+      "mean_gain_ci95": [
+        -11.143103207838537,
+        0.0
+      ]
+    },
+    "ordinary_tf_vs_paper": {
+      "speeds": [
+        0,
+        5,
+        15,
+        30
+      ],
+      "training_seeds": [
+        137,
+        251
+      ],
+      "scenario_seeds": [
+        90500,
+        90501,
+        90502,
+        90503,
+        90504,
+        90505,
+        90506,
+        90507
+      ],
+      "phase": "validation",
+      "reference_mbps": [
+        983.491975270188,
+        841.8856232614116,
+        787.0759392222155,
+        593.2588338981511
+      ],
+      "treatment_mbps": [
+        1604.1532802678294,
+        1334.6852808539911,
+        1114.1664582644912,
+        896.9501285612737
+      ],
+      "gain_mbps": [
+        620.6613049976411,
+        492.79965759257965,
+        327.0905190422756,
+        303.69129466312245
+      ],
+      "gain_ci95": [
+        [
+          473.22429587125686,
+          764.590475700539
+        ],
+        [
+          335.9312953844134,
+          669.2871266689035
+        ],
+        [
+          296.9145217797365,
+          359.8825826452764
+        ],
+        [
+          288.52147702529453,
+          317.77412491302755
+        ]
+      ],
+      "gain_percent": [
+        63.107917563550124,
+        58.5352266360726,
+        41.55768239663187,
+        51.190353570910204
+      ],
+      "gain_percent_ci95": [
+        [
+          44.28228637373389,
+          86.9860216449352
+        ],
+        [
+          33.94539362940168,
+          93.50611485169307
+        ],
+        [
+          37.27710122984477,
+          46.26434294277343
+        ],
+        [
+          48.995238325474084,
+          54.26933175188359
+        ]
+      ],
+      "slope": -10.137028171818148,
+      "slope_ci95": [
+        -15.679570042909656,
+        -4.724882968675065
+      ],
+      "adjacent_mbps": [
+        -127.86164740506143,
+        -165.70913855030403,
+        -23.399224379153168
+      ],
+      "adjacent_ci95": [
+        [
+          -248.0061731233696,
+          5.408599756385403
+        ],
+        [
+          -320.66064863573484,
+          -26.884816341701328
+        ],
+        [
+          -49.27841552494632,
+          2.760510854698056
+        ]
+      ],
+      "adjacent_familywise_ci95": [
+        [
+          -271.82083821150684,
+          41.117143019201876
+        ],
+        [
+          -331.8044731494748,
+          -21.08700512990615
+        ],
+        [
+          -55.04597592279206,
+          7.873105002363895
+        ]
+      ],
+      "mean_gain": 436.06069407390476,
+      "mean_gain_ci95": [
+        356.3195265378017,
+        514.4442531899103
+      ]
+    },
+    "difference_tf_vs_paper": {
+      "speeds": [
+        0,
+        5,
+        15,
+        30
+      ],
+      "training_seeds": [
+        137,
+        251
+      ],
+      "scenario_seeds": [
+        90500,
+        90501,
+        90502,
+        90503,
+        90504,
+        90505,
+        90506,
+        90507
+      ],
+      "phase": "validation",
+      "reference_mbps": [
+        983.491975270188,
+        841.8856232614116,
+        787.0759392222155,
+        593.2588338981511
+      ],
+      "treatment_mbps": [
+        1604.1532802678294,
+        1327.6014191317506,
+        1111.2223619799897,
+        896.9187073157555
+      ],
+      "gain_mbps": [
+        620.6613049976411,
+        485.715795870339,
+        324.146422757774,
+        303.6598734176042
+      ],
+      "gain_ci95": [
+        [
+          473.22429587125686,
+          764.590475700539
+        ],
+        [
+          322.37836017656923,
+          669.2871266689035
+        ],
+        [
+          297.1164487920442,
+          350.023940111187
+        ],
+        [
+          288.4913612046271,
+          317.7441836555832
+        ]
+      ],
+      "gain_percent": [
+        63.107917563550124,
+        57.69379859329427,
+        41.183627475398865,
+        51.1850571903554
+      ],
+      "gain_percent_ci95": [
+        [
+          44.28228637373389,
+          86.9860216449352
+        ],
+        [
+          32.58071056006536,
+          93.50611485169307
+        ],
+        [
+          37.279504997475776,
+          45.12031251357085
+        ],
+        [
+          48.994780091508936,
+          54.26626710324756
+        ]
+      ],
+      "slope": -10.050897028181991,
+      "slope_ci95": [
+        -15.691974090687202,
+        -4.54070111257697
+      ],
+      "adjacent_mbps": [
+        -134.9455091273021,
+        -161.56937311256496,
+        -20.486549340169802
+      ],
+      "adjacent_ci95": [
+        [
+          -262.85623730139355,
+          4.480345841310958
+        ],
+        [
+          -326.01956113716636,
+          -12.6534370627312
+        ],
+        [
+          -39.9813883967541,
+          2.7174858817918133
+        ]
+      ],
+      "adjacent_familywise_ci95": [
+        [
+          -288.11613453484136,
+          41.117143019201876
+        ],
+        [
+          -337.8488943509293,
+          -6.269424996556621
+        ],
+        [
+          -43.732891369734915,
+          7.817867759476899
+        ]
+      ],
+      "mean_gain": 433.54584926083953,
+      "mean_gain_ci95": [
+        352.78563333670104,
+        513.1187594184034
+      ]
+    },
+    "ordinary_mlp_vs_paper": {
+      "speeds": [
+        0,
+        5,
+        15,
+        30
+      ],
+      "training_seeds": [
+        137,
+        251
+      ],
+      "scenario_seeds": [
+        90500,
+        90501,
+        90502,
+        90503,
+        90504,
+        90505,
+        90506,
+        90507
+      ],
+      "phase": "validation",
+      "reference_mbps": [
+        983.491975270188,
+        841.8856232614116,
+        787.0759392222155,
+        593.2588338981511
+      ],
+      "treatment_mbps": [
+        1614.666857906736,
+        1341.7691425762318,
+        1114.1664582644912,
+        896.9501285612737
+      ],
+      "gain_mbps": [
+        631.1748826365479,
+        499.8835193148203,
+        327.0905190422756,
+        303.69129466312245
+      ],
+      "gain_ci95": [
+        [
+          473.22429587125686,
+          792.0937137510547
+        ],
+        [
+          335.9312953844134,
+          683.2567301638495
+        ],
+        [
+          296.9145217797365,
+          359.8825826452764
+        ],
+        [
+          288.52147702529453,
+          317.77412491302755
+        ]
+      ],
+      "gain_percent": [
+        64.17692248715598,
+        59.37665467885093,
+        41.55768239663187,
+        51.190353570910204
+      ],
+      "gain_percent_ci95": [
+        [
+          44.28228637373389,
+          89.59366109530075
+        ],
+        [
+          33.94539362940168,
+          95.33245218890161
+        ],
+        [
+          37.27710122984477,
+          46.26434294277343
+        ],
+        [
+          48.995238325474084,
+          54.26933175188359
+        ]
+      ],
+      "slope": -10.488549473538416,
+      "slope_ci95": [
+        -16.51221797229317,
+        -4.724882968675065
+      ],
+      "adjacent_mbps": [
+        -131.29136332172754,
+        -172.7930002725447,
+        -23.399224379153168
+      ],
+      "adjacent_ci95": [
+        [
+          -248.2585179840869,
+          0.6432393997850214
+        ],
+        [
+          -334.33789974235134,
+          -26.884816341701328
+        ],
+        [
+          -49.27841552494632,
+          2.760510854698056
+        ]
+      ],
+      "adjacent_familywise_ci95": [
+        [
+          -271.82083821150684,
+          34.867416746478185
+        ],
+        [
+          -345.20918073428373,
+          -21.08700512990615
+        ],
+        [
+          -55.04597592279206,
+          7.873105002363895
+        ]
+      ],
+      "mean_gain": 440.4600539141916,
+      "mean_gain_ci95": [
+        356.3195265378017,
+        525.3614621398186
+      ]
+    },
+    "difference_mlp_vs_paper": {
+      "speeds": [
+        0,
+        5,
+        15,
+        30
+      ],
+      "training_seeds": [
+        137,
+        251
+      ],
+      "scenario_seeds": [
+        90500,
+        90501,
+        90502,
+        90503,
+        90504,
+        90505,
+        90506,
+        90507
+      ],
+      "phase": "validation",
+      "reference_mbps": [
+        983.491975270188,
+        841.8856232614116,
+        787.0759392222155,
+        593.2588338981511
+      ],
+      "treatment_mbps": [
+        1604.1532802678294,
+        1334.6852808539911,
+        1114.1664582644912,
+        896.9501285612737
+      ],
+      "gain_mbps": [
+        620.6613049976411,
+        492.79965759257965,
+        327.0905190422756,
+        303.69129466312245
+      ],
+      "gain_ci95": [
+        [
+          473.22429587125686,
+          764.590475700539
+        ],
+        [
+          335.9312953844134,
+          669.2871266689035
+        ],
+        [
+          296.9145217797365,
+          359.8825826452764
+        ],
+        [
+          288.52147702529453,
+          317.77412491302755
+        ]
+      ],
+      "gain_percent": [
+        63.107917563550124,
+        58.5352266360726,
+        41.55768239663187,
+        51.190353570910204
+      ],
+      "gain_percent_ci95": [
+        [
+          44.28228637373389,
+          86.9860216449352
+        ],
+        [
+          33.94539362940168,
+          93.50611485169307
+        ],
+        [
+          37.27710122984477,
+          46.26434294277343
+        ],
+        [
+          48.995238325474084,
+          54.26933175188359
+        ]
+      ],
+      "slope": -10.137028171818148,
+      "slope_ci95": [
+        -15.679570042909656,
+        -4.724882968675065
+      ],
+      "adjacent_mbps": [
+        -127.86164740506143,
+        -165.70913855030403,
+        -23.399224379153168
+      ],
+      "adjacent_ci95": [
+        [
+          -248.0061731233696,
+          5.408599756385403
+        ],
+        [
+          -320.66064863573484,
+          -26.884816341701328
+        ],
+        [
+          -49.27841552494632,
+          2.760510854698056
+        ]
+      ],
+      "adjacent_familywise_ci95": [
+        [
+          -271.82083821150684,
+          41.117143019201876
+        ],
+        [
+          -331.8044731494748,
+          -21.08700512990615
+        ],
+        [
+          -55.04597592279206,
+          7.873105002363895
+        ]
+      ],
+      "mean_gain": 436.06069407390476,
+      "mean_gain_ci95": [
+        356.3195265378017,
+        514.4442531899103
+      ]
+    }
+  },
+  "switch_interaction": {
+    "definition": "(difference TF - ordinary TF) - (difference MLP - ordinary MLP)",
+    "summary": {
+      "overall_mean_mbps": 1.8845150272216884,
+      "overall_ci95": [
+        -4.136861814844409,
+        9.50272945320888
+      ],
+      "by_speed": {
+        "0": {
+          "mean_mbps": 10.513577638906597,
+          "ci95": [
+            0.0,
+            30.282668835759928
+          ]
+        },
+        "5": {
+          "mean_mbps": 0.0,
+          "ci95": [
+            -16.44895030002906,
+            16.52773844389594
+          ]
+        },
+        "15": {
+          "mean_mbps": -2.9440962845015903,
+          "ci95": [
+            -10.31707305291097,
+            0.07728658364192142
+          ]
+        },
+        "30": {
+          "mean_mbps": -0.03142124551825276,
+          "ci95": [
+            -0.1321124615135787,
+            0.018897562966571968
+          ]
+        }
+      }
+    }
+  },
+  "diagnostics": {
+    "0": {
+      "transformer": {
+        "0": {
+          "scenes": 16,
+          "system_mbps_mean": 1604.1532802678294,
+          "action_share_mean": {
+            "JT_L2": 0.0,
+            "JT_L3": 0.0,
+            "JT_L4": 0.0,
+            "JT_L5": 0.0,
+            "CB_L2": 0.0,
+            "CB_L3": 0.0,
+            "CB_L4": 1.0,
+            "CB_L5": 0.0,
+            "NC": 0.0
+          },
+          "csi_age_p95_ms_mean": 0.0,
+          "air_sum_rate_mbps_mean": 2125.29939813439,
+          "data_fronthaul_mbps_mean": 1604.1532802678294,
+          "fronthaul_queue_delay_ms_mean": 0.0,
+          "fronthaul_service_utilization_mean": 0.4281732743593071,
+          "fronthaul_queue_ratio_mean": 0.0,
+          "fronthaul_drop_ratio_mean": 0.0
+        },
+        "5": {
+          "scenes": 16,
+          "system_mbps_mean": 1334.6852808539911,
+          "action_share_mean": {
+            "JT_L2": 0.0,
+            "JT_L3": 0.0,
+            "JT_L4": 0.0,
+            "JT_L5": 0.0,
+            "CB_L2": 0.0,
+            "CB_L3": 0.0,
+            "CB_L4": 0.5,
+            "CB_L5": 0.5,
+            "NC": 0.0
+          },
+          "csi_age_p95_ms_mean": 1.0,
+          "air_sum_rate_mbps_mean": 1672.9280623350287,
+          "data_fronthaul_mbps_mean": 1334.6852808539913,
+          "fronthaul_queue_delay_ms_mean": 0.0,
+          "fronthaul_service_utilization_mean": 0.3559494463396281,
+          "fronthaul_queue_ratio_mean": 0.0,
+          "fronthaul_drop_ratio_mean": 0.0
+        },
+        "15": {
+          "scenes": 16,
+          "system_mbps_mean": 1114.1664582644912,
+          "action_share_mean": {
+            "JT_L2": 0.0,
+            "JT_L3": 0.0,
+            "JT_L4": 0.0,
+            "JT_L5": 0.0,
+            "CB_L2": 0.5,
+            "CB_L3": 0.0,
+            "CB_L4": 0.5,
+            "CB_L5": 0.0,
+            "NC": 0.0
+          },
+          "csi_age_p95_ms_mean": 1.0,
+          "air_sum_rate_mbps_mean": 1270.8553157763502,
+          "data_fronthaul_mbps_mean": 1114.1664582644912,
+          "fronthaul_queue_delay_ms_mean": 0.0,
+          "fronthaul_service_utilization_mean": 0.2976064509682561,
+          "fronthaul_queue_ratio_mean": 0.0,
+          "fronthaul_drop_ratio_mean": 0.0
+        },
+        "30": {
+          "scenes": 16,
+          "system_mbps_mean": 896.9501285612737,
+          "action_share_mean": {
+            "JT_L2": 0.0,
+            "JT_L3": 0.0,
+            "JT_L4": 0.0,
+            "JT_L5": 0.0,
+            "CB_L2": 0.0,
+            "CB_L3": 0.0,
+            "CB_L4": 0.0,
+            "CB_L5": 0.0,
+            "NC": 1.0
+          },
+          "csi_age_p95_ms_mean": 1.0,
+          "air_sum_rate_mbps_mean": 985.8551525794569,
+          "data_fronthaul_mbps_mean": 896.9501285612737,
+          "fronthaul_queue_delay_ms_mean": 0.0,
+          "fronthaul_service_utilization_mean": 0.23945049410148178,
+          "fronthaul_queue_ratio_mean": 0.0,
+          "fronthaul_drop_ratio_mean": 0.0
+        }
+      },
+      "track_mlp": {
+        "0": {
+          "scenes": 16,
+          "system_mbps_mean": 1614.666857906736,
+          "action_share_mean": {
+            "JT_L2": 0.0,
+            "JT_L3": 0.0,
+            "JT_L4": 0.0,
+            "JT_L5": 0.0,
+            "CB_L2": 0.0,
+            "CB_L3": 0.0,
+            "CB_L4": 0.5,
+            "CB_L5": 0.5,
+            "NC": 0.0
+          },
+          "csi_age_p95_ms_mean": 0.0,
+          "air_sum_rate_mbps_mean": 2141.619840116923,
+          "data_fronthaul_mbps_mean": 1614.666857906736,
+          "fronthaul_queue_delay_ms_mean": 0.0,
+          "fronthaul_service_utilization_mean": 0.4309917678307045,
+          "fronthaul_queue_ratio_mean": 0.0,
+          "fronthaul_drop_ratio_mean": 0.0
+        },
+        "5": {
+          "scenes": 16,
+          "system_mbps_mean": 1341.7691425762318,
+          "action_share_mean": {
+            "JT_L2": 0.0,
+            "JT_L3": 0.0,
+            "JT_L4": 0.0,
+            "JT_L5": 0.0,
+            "CB_L2": 0.0,
+            "CB_L3": 0.0,
+            "CB_L4": 0.0,
+            "CB_L5": 1.0,
+            "NC": 0.0
+          },
+          "csi_age_p95_ms_mean": 1.0,
+          "air_sum_rate_mbps_mean": 1684.744401670172,
+          "data_fronthaul_mbps_mean": 1341.7691425762318,
+          "fronthaul_queue_delay_ms_mean": 0.0,
+          "fronthaul_service_utilization_mean": 0.3578473251211416,
+          "fronthaul_queue_ratio_mean": 0.0,
+          "fronthaul_drop_ratio_mean": 0.0
+        },
+        "15": {
+          "scenes": 16,
+          "system_mbps_mean": 1114.1664582644912,
+          "action_share_mean": {
+            "JT_L2": 0.0,
+            "JT_L3": 0.0,
+            "JT_L4": 0.0,
+            "JT_L5": 0.0,
+            "CB_L2": 0.5,
+            "CB_L3": 0.0,
+            "CB_L4": 0.5,
+            "CB_L5": 0.0,
+            "NC": 0.0
+          },
+          "csi_age_p95_ms_mean": 1.0,
+          "air_sum_rate_mbps_mean": 1270.8553157763502,
+          "data_fronthaul_mbps_mean": 1114.1664582644912,
+          "fronthaul_queue_delay_ms_mean": 0.0,
+          "fronthaul_service_utilization_mean": 0.2976064509682561,
+          "fronthaul_queue_ratio_mean": 0.0,
+          "fronthaul_drop_ratio_mean": 0.0
+        },
+        "30": {
+          "scenes": 16,
+          "system_mbps_mean": 896.9501285612737,
+          "action_share_mean": {
+            "JT_L2": 0.0,
+            "JT_L3": 0.0,
+            "JT_L4": 0.0,
+            "JT_L5": 0.0,
+            "CB_L2": 0.0,
+            "CB_L3": 0.0,
+            "CB_L4": 0.0,
+            "CB_L5": 0.0,
+            "NC": 1.0
+          },
+          "csi_age_p95_ms_mean": 1.0,
+          "air_sum_rate_mbps_mean": 985.8551525794569,
+          "data_fronthaul_mbps_mean": 896.9501285612737,
+          "fronthaul_queue_delay_ms_mean": 0.0,
+          "fronthaul_service_utilization_mean": 0.23945049410148178,
+          "fronthaul_queue_ratio_mean": 0.0,
+          "fronthaul_drop_ratio_mean": 0.0
+        }
+      }
+    },
+    "1": {
+      "transformer": {
+        "0": {
+          "scenes": 16,
+          "system_mbps_mean": 1604.1532802678294,
+          "action_share_mean": {
+            "JT_L2": 0.0,
+            "JT_L3": 0.0,
+            "JT_L4": 0.0,
+            "JT_L5": 0.0,
+            "CB_L2": 0.0,
+            "CB_L3": 0.0,
+            "CB_L4": 1.0,
+            "CB_L5": 0.0,
+            "NC": 0.0
+          },
+          "csi_age_p95_ms_mean": 0.0,
+          "air_sum_rate_mbps_mean": 2125.29939813439,
+          "data_fronthaul_mbps_mean": 1604.1532802678294,
+          "fronthaul_queue_delay_ms_mean": 0.0,
+          "fronthaul_service_utilization_mean": 0.4281732743593071,
+          "fronthaul_queue_ratio_mean": 0.0,
+          "fronthaul_drop_ratio_mean": 0.0
+        },
+        "5": {
+          "scenes": 16,
+          "system_mbps_mean": 1327.6014191317506,
+          "action_share_mean": {
+            "JT_L2": 0.0,
+            "JT_L3": 0.0,
+            "JT_L4": 0.0,
+            "JT_L5": 0.0,
+            "CB_L2": 0.0,
+            "CB_L3": 0.0,
+            "CB_L4": 1.0,
+            "CB_L5": 0.0,
+            "NC": 0.0
+          },
+          "csi_age_p95_ms_mean": 1.0,
+          "air_sum_rate_mbps_mean": 1661.111722999885,
+          "data_fronthaul_mbps_mean": 1327.6014191317508,
+          "fronthaul_queue_delay_ms_mean": 0.0,
+          "fronthaul_service_utilization_mean": 0.3540515675581146,
+          "fronthaul_queue_ratio_mean": 0.0,
+          "fronthaul_drop_ratio_mean": 0.0
+        },
+        "15": {
+          "scenes": 16,
+          "system_mbps_mean": 1111.2223619799897,
+          "action_share_mean": {
+            "JT_L2": 0.0,
+            "JT_L3": 0.0,
+            "JT_L4": 0.0,
+            "JT_L5": 1.0416666666666666e-05,
+            "CB_L2": 0.0,
+            "CB_L3": 0.5,
+            "CB_L4": 0.4999895833333333,
+            "CB_L5": 0.0,
+            "NC": 0.0
+          },
+          "csi_age_p95_ms_mean": 1.0,
+          "air_sum_rate_mbps_mean": 1266.6617698919872,
+          "data_fronthaul_mbps_mean": 1111.2850483454063,
+          "fronthaul_queue_delay_ms_mean": 0.0,
+          "fronthaul_service_utilization_mean": 0.29681942419910146,
+          "fronthaul_queue_ratio_mean": 0.0,
+          "fronthaul_drop_ratio_mean": 0.0
+        },
+        "30": {
+          "scenes": 16,
+          "system_mbps_mean": 896.9187073157555,
+          "action_share_mean": {
+            "JT_L2": 0.0,
+            "JT_L3": 0.0,
+            "JT_L4": 0.00010416666666666666,
+            "JT_L5": 0.0,
+            "CB_L2": 0.0,
+            "CB_L3": 0.0,
+            "CB_L4": 1.0416666666666666e-05,
+            "CB_L5": 0.0,
+            "NC": 0.9998854166666666
+          },
+          "csi_age_p95_ms_mean": 1.0,
+          "air_sum_rate_mbps_mean": 985.8484247339047,
+          "data_fronthaul_mbps_mean": 897.2002206625773,
+          "fronthaul_queue_delay_ms_mean": 0.0,
+          "fronthaul_service_utilization_mean": 0.23951800668634785,
+          "fronthaul_queue_ratio_mean": 0.0,
+          "fronthaul_drop_ratio_mean": 0.0
+        }
+      },
+      "track_mlp": {
+        "0": {
+          "scenes": 16,
+          "system_mbps_mean": 1604.1532802678294,
+          "action_share_mean": {
+            "JT_L2": 0.0,
+            "JT_L3": 0.0,
+            "JT_L4": 0.0,
+            "JT_L5": 0.0,
+            "CB_L2": 0.0,
+            "CB_L3": 0.0,
+            "CB_L4": 1.0,
+            "CB_L5": 0.0,
+            "NC": 0.0
+          },
+          "csi_age_p95_ms_mean": 0.0,
+          "air_sum_rate_mbps_mean": 2125.29939813439,
+          "data_fronthaul_mbps_mean": 1604.1532802678294,
+          "fronthaul_queue_delay_ms_mean": 0.0,
+          "fronthaul_service_utilization_mean": 0.4281732743593071,
+          "fronthaul_queue_ratio_mean": 0.0,
+          "fronthaul_drop_ratio_mean": 0.0
+        },
+        "5": {
+          "scenes": 16,
+          "system_mbps_mean": 1334.6852808539911,
+          "action_share_mean": {
+            "JT_L2": 0.0,
+            "JT_L3": 0.0,
+            "JT_L4": 0.0,
+            "JT_L5": 0.0,
+            "CB_L2": 0.0,
+            "CB_L3": 0.0,
+            "CB_L4": 0.5,
+            "CB_L5": 0.5,
+            "NC": 0.0
+          },
+          "csi_age_p95_ms_mean": 1.0,
+          "air_sum_rate_mbps_mean": 1672.9280623350287,
+          "data_fronthaul_mbps_mean": 1334.6852808539913,
+          "fronthaul_queue_delay_ms_mean": 0.0,
+          "fronthaul_service_utilization_mean": 0.3559494463396281,
+          "fronthaul_queue_ratio_mean": 0.0,
+          "fronthaul_drop_ratio_mean": 0.0
+        },
+        "15": {
+          "scenes": 16,
+          "system_mbps_mean": 1114.1664582644912,
+          "action_share_mean": {
+            "JT_L2": 0.0,
+            "JT_L3": 0.0,
+            "JT_L4": 0.0,
+            "JT_L5": 0.0,
+            "CB_L2": 0.5,
+            "CB_L3": 0.0,
+            "CB_L4": 0.5,
+            "CB_L5": 0.0,
+            "NC": 0.0
+          },
+          "csi_age_p95_ms_mean": 1.0,
+          "air_sum_rate_mbps_mean": 1270.8553157763502,
+          "data_fronthaul_mbps_mean": 1114.1664582644912,
+          "fronthaul_queue_delay_ms_mean": 0.0,
+          "fronthaul_service_utilization_mean": 0.2976064509682561,
+          "fronthaul_queue_ratio_mean": 0.0,
+          "fronthaul_drop_ratio_mean": 0.0
+        },
+        "30": {
+          "scenes": 16,
+          "system_mbps_mean": 896.9501285612737,
+          "action_share_mean": {
+            "JT_L2": 0.0,
+            "JT_L3": 0.0,
+            "JT_L4": 0.0,
+            "JT_L5": 0.0,
+            "CB_L2": 0.0,
+            "CB_L3": 0.0,
+            "CB_L4": 0.0,
+            "CB_L5": 0.0,
+            "NC": 1.0
+          },
+          "csi_age_p95_ms_mean": 1.0,
+          "air_sum_rate_mbps_mean": 985.8551525794569,
+          "data_fronthaul_mbps_mean": 896.9501285612737,
+          "fronthaul_queue_delay_ms_mean": 0.0,
+          "fronthaul_service_utilization_mean": 0.23945049410148178,
+          "fronthaul_queue_ratio_mean": 0.0,
+          "fronthaul_drop_ratio_mean": 0.0
+        }
+      }
+    }
+  },
+  "verification": {
+    "cells": 32,
+    "scenes": 256,
+    "seeds": [
+      137,
+      251
+    ],
+    "speeds": [
+      0,
+      5,
+      15,
+      30
+    ],
+    "steps": 9600,
+    "horizon": 200,
+    "objective_seconds": 100
+  }
+}

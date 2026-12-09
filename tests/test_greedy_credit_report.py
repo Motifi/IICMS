@@ -95,5 +95,34 @@ class PairingRejectionTests(unittest.TestCase):
             report.validate_registration(candidate, sampling)
 
 
+class SplitCreditModeTests(unittest.TestCase):
+    def test_original_mode_still_requires_greedy_credit(self):
+        self.assertEqual(report.validate_credit_mode({"greedy_credit": True}, False),
+                         "greedy_credit")
+        with self.assertRaisesRegex(report.ReportError, "greedy_credit=true"):
+            report.validate_credit_mode({"greedy_credit": False}, False)
+
+    def test_split_mode_requires_split_and_no_greedy(self):
+        self.assertEqual(report.validate_credit_mode(
+            {"greedy_credit": False, "split_credit": True}, True), "split_credit")
+        with self.assertRaisesRegex(report.ReportError, "split_credit=true"):
+            report.validate_credit_mode({"greedy_credit": False}, True)
+        with self.assertRaisesRegex(report.ReportError, "greedy_credit=false"):
+            report.validate_credit_mode({"greedy_credit": True, "split_credit": True}, True)
+
+    def test_original_mode_rejects_ambiguous_split_registration(self):
+        with self.assertRaisesRegex(report.ReportError, "non-split"):
+            report.validate_credit_mode(
+                {"greedy_credit": True, "split_credit": True}, False)
+
+    def test_split_metadata_states_same_peers_and_only_change(self):
+        metadata = report.experiment_metadata("split_credit")
+        self.assertEqual(metadata["credit_mode"], "split_credit")
+        self.assertTrue(metadata["same_random_sampled_peers"])
+        self.assertIn("mode and within-mode size", metadata["only_changed"])
+        self.assertEqual(report.experiment_metadata("greedy_credit")["credit_mode"],
+                         "greedy_credit")
+
+
 if __name__ == "__main__":
     unittest.main()

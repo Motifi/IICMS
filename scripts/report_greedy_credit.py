@@ -20,11 +20,18 @@ the difference-in-differences interaction
 
     (candidate TF - sampling TF) - (candidate MLP - sampling MLP)
 
-with a seed/scene-paired bootstrap interval.  Only the supplied ``--out``
-directory is written.  No training, blind-test access, or Git operations.
+with a seed/scene-paired bootstrap interval.  ``--split-credit`` selects the
+split-credit candidate registration (``split_credit=true``,
+``greedy_credit=false``); without it the original greedy-credit registration
+continues to require ``greedy_credit=true``.  Both modes share exactly the same
+contrasts, scenes, pairing and interaction calculation.  Only the supplied
+``--out`` directory is written.  No training, blind-test access, or Git
+operations.
 
-Run:
+Run (original mode):
     .\.venv\Scripts\python.exe .\scripts\report_greedy_credit.py --run analysis_outputs/paper_mobile/greedy_prefix_credit_v1 --out reports/paper-mobile/development/greedy-prefix-credit
+Run (split-credit mode):
+    .\.venv\Scripts\python.exe .\scripts\report_greedy_credit.py --split-credit --run analysis_outputs/paper_mobile/mode_size_credit_v1 --out reports/paper-mobile/development/mode-size-credit
 """
 from __future__ import annotations
 
@@ -91,6 +98,39 @@ def parse_rate(value, label: str) -> float:
         raise ReportError(f"{label}: malformed rate {value!r}") from error
     require(math.isfinite(rate) and rate >= 0.0, f"{label}: rate must be finite non-negative")
     return rate
+
+
+def validate_credit_mode(candidate: dict, split_credit: bool) -> str:
+    """Validate the opt-in split-credit registration without breaking old runs."""
+    if split_credit:
+        require(candidate.get("split_credit") is True,
+                "split-credit mode requires candidate registration split_credit=true")
+        require(candidate.get("greedy_credit") is False,
+                "split-credit mode requires candidate registration greedy_credit=false")
+        return "split_credit"
+    require(candidate.get("greedy_credit") is True,
+            "greedy-credit mode requires candidate registration greedy_credit=true")
+    require(candidate.get("split_credit") is not True,
+            "greedy-credit mode requires a non-split candidate registration")
+    return "greedy_credit"
+
+
+def experiment_metadata(credit_mode: str) -> dict:
+    if credit_mode == "split_credit":
+        return {
+            "credit_mode": "split_credit",
+            "comparison_scope": "identical contrasts, scenes, seeds, pairing and interaction as greedy-credit",
+            "same_random_sampled_peers": True,
+            "only_changed": "PPO clipping/advantage for mode and within-mode size",
+            "peers": "same random sampled peers (common uniforms)",
+        }
+    return {
+        "credit_mode": "greedy_credit",
+        "comparison_scope": "greedy-prefix paired report",
+        "same_random_sampled_peers": False,
+        "only_changed": "not applicable to the original greedy-credit mode",
+        "peers": "greedy behavior and downstream reactions",
+    }
 
 
 def validate_registration(candidate: dict, sampling: dict) -> dict:
@@ -307,7 +347,7 @@ def verify_candidate_paired(candidate_paired: dict, summaries: dict) -> dict:
 
 
 def write_outputs(out: Path, summaries: dict, interaction: dict, verification: dict,
-                  budget: dict, candidate_paired: dict) -> None:
+                  budget: dict, candidate_paired: dict, credit_mode: str) -> None:
     out.mkdir(parents=True, exist_ok=True)
     fields = ("contrast", "speed", "reference_mbps", "treatment_mbps", "absolute_gain_mbps",
               "abs_ci95_low", "abs_ci95_high", "relative_gain_percent",
@@ -352,23 +392,42 @@ def write_outputs(out: Path, summaries: dict, interaction: dict, verification: d
                              "interaction_ci95_high": f"{item['ci95'][1]:+.6f}"})
     summary_payload = {
         "budget": budget, "verification": verification,
+        "experiment": experiment_metadata(credit_mode),
         "candidate_paired": candidate_paired,
         "contrasts": summaries, "interaction": interaction,
     }
     (out / "summary.json").write_text(json.dumps(summary_payload, indent=2, ensure_ascii=False) + "\n",
                                       encoding="utf8")
+    title = ("# Split-credit 候选配对报告" if credit_mode == "split_credit"
+             else "# Greedy-prefix 候选配对报告")
+    method_text = (
+        "两种 Actor 均从已登记的 9,600 步 MAPPO 策略继续训练。每个时隙对两个 UE 各自枚举九个动作；"
+        "其他 UE 与后续响应使用**相同随机采样 peers（共同均匀随机数）**，"
+        "训练更新**仅更改 mode 与 within-mode size 的 PPO clipping/advantage**。"
+        if credit_mode == "split_credit" else
+        "两种 Actor 均从已登记的 9,600 步 MAPPO 策略继续训练。每个时隙对两个 UE 各自枚举九个动作，"
+        "其他 UE 与后续响应使用部署时的贪心规则。更新仍采用基于全部动作价值的裁剪目标。")
     lines = [
-        "# Greedy-prefix 候选配对报告", "",
-        "两种 Actor 均从已登记的 9,600 步 MAPPO 策略继续训练。每个时隙对两个 UE 各自枚举九个动作，其他 UE 与后续响应使用部署时的贪心规则。更新仍采用基于全部动作价值的裁剪目标。"
-        f"注册预算 new_steps={budget['new_steps']}，训练种子 {budget['seeds']}，"
+        title, "",
+        method_text
+        + f"注册预算 new_steps={budget['new_steps']}，训练种子 {budget['seeds']}，"
         f"评估场景 90500–90507，每条轨迹 200 步（100 秒）。", "",
         "所有对照按速度/训练种子/场景/digest 精确配对；区间按训练种子与场景配对重抽样 10000 次，"
         "不以决策步为独立重复。候选 paired.json 的均值核对最大绝对差："
         f"{verification['max_abs_error']:.3e} Mbps。", "",
+    ]
+    if credit_mode == "split_credit":
+        lines.extend([
+            "## Split-credit 解释边界", "",
+            "本实验与 greedy-credit 使用**相同的随机采样 peers（共同均匀随机数）**；"
+            "训练中**仅更改 mode 与 within-mode size 的 PPO clipping/advantage**。"
+            "报告沿用相同的对照、场景、种子、配对与 interaction 计算，因此结果差异应结合这一唯一改动解释。", "",
+        ])
+    lines.extend([
         "## 主对照（Mbps [95% CI]）", "",
         "| 对照 | 速度 | 参考 | 处理 | 绝对差 | 相对差 % | 相邻方向 | 斜率 [95% CI] |",
         "|---|---:|---:|---:|---|---:|---|---|",
-    ]
+    ])
     for contrast, _, _ in CONTRASTS:
         summary = summaries[contrast]
         adjacent = summary["adjacent_mbps"]
@@ -401,6 +460,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--split-credit", action="store_true",
+                        help="candidate uses split_credit=true and greedy_credit=false")
     args = parser.parse_args(argv)
     try:
         run = args.run.resolve()
@@ -410,9 +471,10 @@ def main(argv: list[str] | None = None) -> int:
         candidate_paired = read_json(candidate_dir / "paired.json")
         candidate_registration = read_json(candidate_dir / "registration.json")
         sampling_registration = read_json(SAMPLING_DIR / "registration.json")
-        require(candidate_registration.get("greedy_credit") is True
-                and not sampling_registration.get("greedy_credit"),
-                "expected greedy behavior for candidate and sampled behavior for reference")
+        credit_mode = validate_credit_mode(candidate_registration, args.split_credit)
+        require(not sampling_registration.get("greedy_credit")
+                and not sampling_registration.get("split_credit"),
+                "expected non-greedy, non-split sampled behavior for reference")
         for k in ("train_backbone","center_updates","centering_bank_size","new_parameters"):
             require(candidate_registration[k] == sampling_registration[k], f"architecture differs on {k}")
         budget = validate_registration(candidate_registration, sampling_registration)
@@ -434,7 +496,8 @@ def main(argv: list[str] | None = None) -> int:
         summaries = {name: compute(treatment, reference)[0] for name, (treatment, reference) in pairs.items()}
         verification = verify_candidate_paired(candidate_paired, summaries)
         interaction = interaction_summary(rates_by_speed(candidate, sampling, initial))
-        write_outputs(out, summaries, interaction, verification, budget, candidate_paired)
+        write_outputs(out, summaries, interaction, verification, budget, candidate_paired,
+                      credit_mode)
         print(f"wrote {out}")
         return 0
     except ReportError as error:

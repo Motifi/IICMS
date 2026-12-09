@@ -40,7 +40,7 @@ def shared_network(env, evaluation):
 
 
 @torch.inference_mode()
-def trajectory(network, evaluation, scene, intervene=False):
+def trajectory(network, evaluation, scene, intervene=False, *, confidence=None):
     env = IICMSMobileDiscreteActionEnv()
     env.configure(argparse.Namespace(**(evaluation["config"] | {"seed": scene["scenario_seed"]})))
     obs = env.reset()
@@ -60,6 +60,12 @@ def trajectory(network, evaluation, scene, intervene=False):
             inputs = torch.from_numpy(np.concatenate([original, replacement]))
             full, repeated = network(inputs).softmax(-1).chunk(2)
             indices = full.argmax(-1).numpy()
+            if confidence is not None:
+                best=full.topk(2,dim=-1).values
+                confidence["max_probability_sum"]+=float(best[:,0].sum())
+                confidence["probability_margin_sum"]+=float((best[:,0]-best[:,1]).sum())
+                confidence["entropy_sum"]-=float(torch.xlogy(full,full).sum())
+                confidence["decisions"]+=len(full)
             changes += np.count_nonzero(indices != repeated.argmax(-1).numpy())
             distances.append(0.5 * (full - repeated).abs().sum(-1).mean().item())
         counts.update(names[i] for i in indices)
