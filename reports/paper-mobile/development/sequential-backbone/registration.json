@@ -1,0 +1,47 @@
+{
+  "new_steps": 1600,
+  "training_pool": [
+    450000,
+    450001,
+    450002,
+    450003,
+    450004,
+    450005,
+    450006,
+    450007,
+    450008,
+    450009,
+    450010,
+    450011,
+    450012,
+    450013,
+    450014,
+    450015
+  ],
+  "eval_scenes": [
+    90500,
+    90501,
+    90502,
+    90503,
+    90504,
+    90505,
+    90506,
+    90507
+  ],
+  "seeds": [
+    137,
+    251
+  ],
+  "new_parameters": 180,
+  "train_backbone": true,
+  "backbone_lr": 0.0001,
+  "lr": 0.001,
+  "clip": 0.2,
+  "entropy": 0.01,
+  "epochs": 5,
+  "rollout": 400,
+  "minibatches": 4,
+  "focal_users": 2,
+  "profiles_per_training_step": 18,
+  "rule": "train the zero-initialized common peer-context linear correction; optionally update the 9600-step PPO encoder and action head; keep fitted causal radio scores and the original center fixed; enumerate each focal action and resample later UEs with common uniforms; gamma zero conditional baseline"
+}

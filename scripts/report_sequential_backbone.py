@@ -84,6 +84,8 @@ def main(stages):
         references = {name:panel_from_rows(folder,who) for name,folder,who in (
             ("matched_mlp",stage,"track_mlp"), ("frozen_encoder","sequential-credit","transformer"),
             ("initial","sequential-decoder","transformer"))}
+        paper_cells = json.loads((BASE/"paper-validation-reference.json").read_text())
+        references["paper"] = {(e["config"]["ue_speed"],e["config"]["seed"]):e for e in paper_cells}
         if stage != "sequential-backbone":
             references["original_center"] = panel_from_rows("sequential-backbone","transformer")
         results = {label:compute(tf,other)[0] for label,other in references.items()}
@@ -95,7 +97,7 @@ def main(stages):
         if stage == "sequential-centered-updates":
             lines.extend(["从每个教师训练场景固定抽取 16 个观测，合计 256 个。在每次梯度更新中，扣除模型在这些训练观测上的平均动作分数变化，并在部署和下一次采样时使用相应的中心。两种 Actor 使用同一个样本集合。", ""])
         lines.extend(["| 对照，Transformer 减去参考（Mbps） | 0 m/s | 5 m/s | 15 m/s | 30 m/s |", "|---|---:|---:|---:|---:|"])
-        labels = dict(matched_mlp="同组 MLP", frozen_encoder="仅更新顺序解码器的 Transformer", initial="追加训练前的 Transformer", original_center="沿用初始分数中心的 Transformer")
+        labels = dict(paper="论文 MAPPO（9,600 步）", matched_mlp="同组 MLP", frozen_encoder="仅更新顺序解码器的 Transformer", initial="追加训练前的 Transformer", original_center="沿用初始分数中心的 Transformer")
         for label,r in results.items():
             values = [f"{x:+.2f} [{lo:+.2f}, {hi:+.2f}]" for x,(lo,hi) in zip(r["gain_mbps"],r["gain_ci95"])]
             lines.append("| " + " | ".join([labels[label]] + values) + " |")
