@@ -30,3 +30,16 @@ Generate the baseline choices from a paper development panel with the original a
 .\.venv\Scripts\python.exe scripts/confirm_matched_backbones.py freeze $calibrationDirectory
 .\.venv\Scripts\python.exe scripts/confirm_matched_backbones.py final $calibrationDirectory --jobs 3
 ```
+
+After the final command completes, render the paired report and export each scenario's delivered rate, decisions, mode and cluster-size shares, transport usage and reported CSI age. Here `$finalPanel` is the directory containing the final run's `freeze.json`.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/report_matched_confirmation.py $finalPanel
+.\.venv\Scripts\python.exe scripts/export_paper_diagnostics.py --panel $finalPanel --heuristic-panel $finalPanel --output "$finalPanel/diagnostics" --strict
+```
+
+To time a particular allocation, run the following with the desired actor and pair of policy/radio devices. The short benchmark processes three updates of 400 steps and reports the median rollout and update times over the last two. The simulator's NumPy RNG and mobility logic still execute on the CPU with the CUDA radio backend.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/benchmark_paper_execution.py --matched-actor transformer --device cuda --radio cuda --workers 2 --horizon 200
+```
