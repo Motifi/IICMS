@@ -26,6 +26,11 @@ def main():
                 raise ValueError("Unpaired inputs")
             for speed in (0, 5, 15, 30):
                 keys = sorted(key for key in full if key[0] == speed and key[-1] == "transformer")
+                seeds = sorted({key[1] for key in keys})
+                scenes = sorted({key[2] for key in keys})
+                if len(seeds) != 2 or len(scenes) != 8 or keys != [
+                        (speed, seed, scene, "transformer") for seed in seeds for scene in scenes]:
+                    raise ValueError("Expected a complete crossed seed and scene grid")
                 changes = []
                 for v, seed, scene, _ in keys:
                     pair = []
@@ -37,8 +42,8 @@ def main():
                     if len(digests) != 1:
                         raise ValueError("Initial scenario differs")
                     changes.append(pair)
-                tf, mlp = np.asarray(changes).reshape(2, 8, 2).T
-                diff = (tf - mlp).T
+                tf, mlp = np.moveaxis(np.asarray(changes).reshape(2, 8, 2), -1, 0)
+                diff = tf - mlp
                 rng = np.random.default_rng(811)
                 sampled = diff[rng.integers(2, size=(10000, 2, 1)), rng.integers(8, size=(10000, 1, 8))]
                 low, high = np.percentile(sampled.mean(axis=(1, 2)), [2.5, 97.5])

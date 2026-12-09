@@ -49,18 +49,37 @@ def branches(menu,order,ap,anchor,sequence,base,peer,adapter,uniforms=None,focal
     return actions,context,conditional
 
 
+@torch.no_grad()
 def base_scores(net,center,w,b,obs,ap):
     x=static_features(obs,ap)
     return x@w[:x.shape[1]]+b+5*(net(torch.from_numpy(obs)).detach().numpy()-center)
 
 
-def cell(v,seed,actor,w,b,teacher,steps,*,train_backbone=False):
+def centered_score(net,observations,bank,offset=0):
+    return (offset+net(observations))-net(bank).mean(0)
+
+
+def centering_bank(teacher,v):
+    # Fix the same sixteen observations per training scene for every model and update.
+    samples=[]
+    for sid in range(410000,410016):
+        with np.load(teacher/f"v{v}/s{sid}.npz",allow_pickle=False) as data:
+            obs=data["obs"].reshape(-1,64)
+            samples.append(obs[np.linspace(0,len(obs)-1,16,dtype=int)])
+    return torch.from_numpy(np.concatenate(samples))
+
+
+def cell(v,seed,actor,w,b,teacher,steps,*,train_backbone=False,center_updates=False):
     e=read(PANEL/f"v{v}/{actor}_s{seed}/evaluation.json")
     assert e["evaluation_phase"]=="validation" and e["evaluation_seeds"]==list(range(90500,90508))
     env,_=configure(e,seed)
     net=shared_network(env,e)
     with torch.no_grad():
         center=teacher_center(net,teacher,v)
+        if center_updates:
+            bank=centering_bank(teacher,v)
+            initial_center=center.copy()
+            initial_bank_mean=net(bank).mean(0)
     n=env.num_agent
     peer=w[-20:]
     matrix=torch.nn.Parameter(torch.zeros((len(peer),9)))
@@ -116,19 +135,25 @@ def cell(v,seed,actor,w,b,teacher,steps,*,train_backbone=False):
             actor_input=torch.from_numpy(np.concatenate(focal_observations))
             with torch.no_grad():
                 fixed=fixed-net(actor_input)
+                if center_updates:
+                    fixed=fixed+net(bank).mean(0)
         for _ in range(5):
             for ids in torch.randperm(len(ctx),generator=generator).tensor_split(4):
                 scores=fixed[ids]+ctx[ids]@matrix
                 if train_backbone:
-                    scores=scores+net(actor_input[ids])
+                    scores=(centered_score(net,actor_input[ids],bank,scores) if center_updates
+                            else scores+net(actor_input[ids]))
                 loss=conditional_loss(scores,old_log[ids],q[ids],.2,.01)
                 optim.zero_grad()
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(parameters,10)
                 optim.step()
+        if center_updates:
+            with torch.no_grad():
+                center=initial_center+(net(bank).mean(0)-initial_bank_mean).numpy()
         curve.append(dict(steps=(update+1)*400,rollout_mbps=np.mean(rewards),weight_norm=matrix.norm().item()))
     fitted=matrix.detach().numpy()
-    return evaluate(e,v,seed,actor,net,center,w,b,fitted),curve,fitted,net
+    return evaluate(e,v,seed,actor,net,center,w,b,fitted),curve,fitted,net,center
 
 
 @torch.inference_mode()
@@ -162,15 +187,18 @@ def main():
     p.add_argument("--out",required=True,type=Path)
     p.add_argument("--steps",type=int,default=1600,choices=(400,800,1600,3200))
     p.add_argument("--train-backbone",action="store_true")
+    p.add_argument("--center-updates",action="store_true")
     a=p.parse_args()
+    if a.center_updates and not a.train_backbone:
+        p.error("--center-updates requires --train-backbone")
     torch.set_num_threads(1)
     teacher=ROOT/"analysis_outputs/paper_mobile/causal_teacher_training_v1"
     reg=read(teacher/"registration.json")
     assert reg["training_scenarios"]==list(range(410000,410016))
     write(a.out/"registration.json",dict(new_steps=a.steps,training_pool=list(range(450000,450016)),
-          eval_scenes=list(range(90500,90508)),seeds=[137,251],new_parameters=180,train_backbone=a.train_backbone,backbone_lr=.0001 if a.train_backbone else 0,lr=.001,
+          eval_scenes=list(range(90500,90508)),seeds=[137,251],new_parameters=180,train_backbone=a.train_backbone,center_updates=a.center_updates,centering_bank_size=256 if a.center_updates else 0,backbone_lr=.0001 if a.train_backbone else 0,lr=.001,
           clip=.2,entropy=.01,epochs=5,rollout=400,minibatches=4,focal_users=2,profiles_per_training_step=18,
-          rule="train the zero-initialized common peer-context linear correction; optionally update the 9600-step PPO encoder and action head; keep fitted causal radio scores and the original center fixed; enumerate each focal action and resample later UEs with common uniforms; gamma zero conditional baseline"))
+          rule="train the zero-initialized common peer-context linear correction; optionally update the 9600-step PPO encoder and action head; keep fitted causal radio scores fixed; if center_updates is set, project out changes in the average backbone logits on 256 training observations; enumerate each focal action and resample later UEs with common uniforms; gamma zero conditional baseline"))
     previous=ROOT/"reports/paper-mobile/development/sequential-decoder/scenes.csv"
     with previous.open() as f:
         reference={(r["actor"],int(r["speed"]),int(r["train_seed"]),int(r["scenario"])):r for r in csv.DictReader(f) if r["sequential"]=="1"}
@@ -182,7 +210,10 @@ def main():
         w,b=fit(x.astype(float),y.astype(float),3.)
         for seed in (137,251):
             for actor in ("transformer","track_mlp"):
-                results,curve,matrix,net=cell(v,seed,actor,w,b,teacher,a.steps,train_backbone=a.train_backbone)
+                results,curve,matrix,net,center=cell(v,seed,actor,w,b,teacher,a.steps,
+                                                    train_backbone=a.train_backbone,center_updates=a.center_updates)
+                if a.center_updates:
+                    np.save(a.out/f"center_v{v}_{actor}_s{seed}.npy",center)
                 if a.train_backbone:
                     torch.save(net.state_dict(),a.out/f"backbone_v{v}_{actor}_s{seed}.pt")
                 rows.extend(results)

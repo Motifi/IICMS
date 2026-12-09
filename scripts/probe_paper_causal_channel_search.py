@@ -30,11 +30,18 @@ def draw_channels(report, antennas, count, rng):
 
 
 def action_menu(core):
-    menu=[]
-    for i,(m,_) in enumerate(core.joint_actions):
-        clusters=core._clusters_for_actions(np.full(core.agent_num,i))
-        menu.append(Schedule.from_clusters(np.full(core.agent_num,m),clusters,core.ap_num))
-    return tuple(np.stack([getattr(s,key) for s in menu]) for key in ("mode","serving","protect"))
+    """Build all candidate schedules from one ranking of the arrived AP gains."""
+    order=core._candidate_ap_order()
+    modes=np.array([mode for mode,_ in core.joint_actions])
+    users=np.arange(core.agent_num)[:,None]
+    serving=np.zeros((len(modes),core.agent_num,core.ap_num),dtype=bool)
+    protect=np.zeros_like(serving)
+    for index,(mode,ranks) in enumerate(zip(modes,core.joint_action_cluster_ranks,strict=True)):
+        cluster=order[:,ranks]
+        serving[index,users,cluster if mode==0 else cluster[:,:1]]=True
+        if mode==1:
+            protect[index,users,cluster[:,1:]]=True
+    return np.broadcast_to(modes[:,None],serving.shape[:2]).copy(),serving,protect
 
 
 def probe(e,scene,device,count):

@@ -23,3 +23,18 @@ class SequentialCreditTests(unittest.TestCase):
         self.assertEqual(profiles[2,2],1)
         self.assertEqual(profiles[4,0],profiles[0,0])
         self.assertEqual(profiles[4,2],1)
+
+    def test_centered_action_scores_remove_only_common_intercepts(self):
+        import torch
+        from scripts.train_sequential_credit import centered_score
+        model = torch.nn.Linear(2, 3, dtype=torch.float64)
+        obs = torch.tensor([[2., 1.], [0., 3.]], dtype=torch.float64)
+        bank = torch.tensor([[1., 2.], [3., 4.], [2., 2.]], dtype=torch.float64)
+        before = centered_score(model, obs, bank)
+        with torch.no_grad():
+            model.bias.add_(torch.tensor([5., -8., 20.]))
+        after = centered_score(model, obs, bank)
+        torch.testing.assert_close(before, after)
+        after.square().sum().backward()
+        torch.testing.assert_close(model.bias.grad, torch.zeros_like(model.bias.grad))
+        self.assertGreater(model.weight.grad.norm().item(), 0)

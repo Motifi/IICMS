@@ -50,6 +50,8 @@ def pack(path,run):
                     buf=io.BytesIO()
                     torch.save(dict(model=net.state_dict(),center=torch.from_numpy(center)),buf)
                     z.writestr(f"actors/{tag}.pt",buf.getvalue())
+                    if registration.get("center_updates"):
+                        z.write(run/f"center_{tag}.npy",f"centers/{tag}.npy")
                     if registration.get("train_backbone"):
                         z.write(run/f"backbone_{tag}.pt",f"updated/{tag}.pt")
                     z.write(run/f"adapter_{tag}.npy",f"adapters/{tag}.npy")
@@ -82,7 +84,10 @@ def verify(path,initial):
                     adapter=np.load(io.BytesIO(z.read(f"adapters/{tag}.npy")),allow_pickle=False)
                     if initial:
                         adapter=np.zeros_like(adapter)
-                    for r in evaluate(e,v,seed,actor,net,state["center"].numpy(),w,b,adapter):
+                    center=state["center"].numpy()
+                    if not initial and f"centers/{tag}.npy" in z.namelist():
+                        center=np.load(io.BytesIO(z.read(f"centers/{tag}.npy")),allow_pickle=False)
+                    for r in evaluate(e,v,seed,actor,net,center,w,b,adapter):
                         ref=rows[v,seed,actor,r["scenario"]]
                         assert ref["digest"]==r["digest"] and int(ref["nonanchor_decisions"])==r["nonanchor_decisions"]
                         errors.append(abs(r["rate_mbps"]-float(ref["rate_mbps"])))

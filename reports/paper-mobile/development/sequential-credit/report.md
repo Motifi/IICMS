@@ -16,3 +16,5 @@
 .\.venv\Scripts\python.exe scripts/replay_sequential_credit.py reports/paper-mobile/development/sequential-credit/policies.zip
 .\.venv\Scripts\python.exe scripts/replay_sequential_credit.py reports/paper-mobile/development/sequential-credit/policies.zip --initial
 ```
+
+The trained and initial policies each reproduced all 128 archived trajectories exactly, including the total number of choices that departed from the fixed anchor. The maximum absolute rate difference was zero for both replays. The [failure table](failures.md) identifies the seed and scenario behind each negative difference.
