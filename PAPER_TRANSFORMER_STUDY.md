@@ -22,8 +22,11 @@ The matched calibration gives each backbone two settings and uses the average ra
 
 The confirmation entry point takes the calibration directory produced above. Its freeze command binds the calibration cell hashes, selected settings, scenario and training seed panels, calibrated heuristic choices, and source hashes. The final command claims the shared test panel before any evaluation. Both commands run from the project root.
 
+Generate the baseline choices from a paper development panel with the original actor and training seed 137. Each speed has nine fixed actions, twelve RSSI configurations and two coordinate-search budgets. Selection uses the eight calibration trajectories. The selected member of each family is evaluated once on the eight development trajectories.
+
 ```powershell
 .\.venv\Scripts\python.exe scripts/extend_paper_credit_budget.py $fourFrameStudy --jobs 2
+.\.venv\Scripts\python.exe scripts/calibrate_paper_heuristics.py $referenceDevelopmentPanel
 .\.venv\Scripts\python.exe scripts/confirm_matched_backbones.py freeze $calibrationDirectory
 .\.venv\Scripts\python.exe scripts/confirm_matched_backbones.py final $calibrationDirectory --jobs 3
 ```
