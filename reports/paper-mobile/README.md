@@ -4,6 +4,8 @@
 
 The Transformer beats the paper-reference MAPPO in all 400 registered seed/scenario pairs. Its absolute advantage decreases with speed. Matching the training objective, observation and model capacity yields equal Transformer and MLP throughput at 15 and 30 m/s. The validation-selected heuristic has the highest sample mean at every speed.
 
+All 20 trained Transformer policies (five seeds at each of four speeds) chose a single mode and size throughout all 20 held-out scenes. Each policy made 120,000 UE decisions. At 0, 5 and 15 m/s every seed chose CB, with cluster size varying across seeds. At 30 m/s every seed chose NC. The identities of APs in a Top-L cluster still follow the time-varying gain ranking. The deployment evidence therefore supports learning a speed-specific default action and provides no evidence of per-UE adaptation in mode or size on the held-out panel.
+
 ## Reproducing a registered cell
 
 The frozen run used native Windows, Python 3.11.16, NumPy 1.26.4 and PyTorch 2.9.1+cu130, with CPU policy updates and NumPy radio calculations. The [source archive](confirmation-source.zip) holds the exact 78 source/configuration files recorded in the freeze, including their original line endings. Its SHA-256 is `911885f3aa1a7529449faea72e8a23a7479c0b85f3a2320e70430b902299c2c1`. The reproduction command verifies each source against the published freeze, trains with the locked seed and settings, evaluates the original 20 trajectories and compares each rate with the published result. It requires a new output directory for its copy of the frozen code, logs and models.
