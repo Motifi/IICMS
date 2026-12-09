@@ -19,19 +19,26 @@ COMMON = dict(env_name='IICMSMobility', scenario_name='PaperMobile', algorithm_n
               n_training_threads=1, log_interval=1, vec_env='dummy')
 
 
-def run_cell(folder, stage, speed, actor, seed, steps):
+def run_cell(folder, stage, speed, actor, seed, steps, execution):
     cell = folder / f'v{speed}' / f'{actor}_s{seed}'
     if (cell / 'evaluation.json').exists():
         return read(cell / 'evaluation.json')
     name = f'{folder.name}_v{speed}_{actor}_s{seed}'
-    settings = COMMON | dict(experiment_name=name, paper_actor=actor, seed=seed, ue_speed=speed,
+    settings = COMMON | execution | dict(experiment_name=name, paper_actor=actor, seed=seed, ue_speed=speed,
                              num_env_steps=steps, episode_length=4 if stage == 'smoke' else 200,
                              n_rollout_threads=1 if stage == 'smoke' else 2,
                              num_mini_batch=1 if stage == 'smoke' else 4)
     parent = ROOT / 'results/IICMSMobility/PaperMobile/mappo' / name
     completed = list(parent.glob('run*/train_completed.json'))
     if not completed:
-        execute('train_main.py', settings, ['cuda', 'no_training_validation'], cell / 'train.log')
+        flags = ['no_training_validation']
+        if stage == 'dev':
+            flags.append('save_training_state')
+            states = sorted(parent.glob('run*/models/training_state.pt'),
+                            key=lambda path: int(path.parents[1].name[3:]))
+            if states:
+                settings['resume_training_state'] = states[-1]
+        execute('train_main.py', settings, flags, cell / 'train.log')
         completed = list(parent.glob('run*/train_completed.json'))
     run = max(completed, key=lambda p: int(p.parent.name[3:])).parent
     execute('evaluate_iicms.py', dict(run_dir=run, seed_start=90450 if stage == 'smoke' else 90500,
@@ -85,20 +92,29 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('stage', choices=('smoke', 'dev'))
     parser.add_argument('--steps', type=int, choices=(9600, 19200), default=9600)
+    parser.add_argument('--device', choices=('cpu', 'cuda', 'auto'), default='auto')
+    parser.add_argument('--paper_radio_device', choices=('numpy', 'cpu', 'cuda'), default='numpy')
+    parser.add_argument('--jobs', type=int, help='concurrent experiment cells; defaults to one on GPU, three on CPU')
     args = parser.parse_args()
+    from utils.execution import resolve_device
+    execution = dict(device=resolve_device(args).type, paper_radio_device=args.paper_radio_device)
+    uses_gpu = 'cuda' in execution.values()
+    jobs = args.jobs if args.jobs is not None else (1 if uses_gpu else 3)
+    if jobs < 1:
+        parser.error('--jobs must be positive')
     steps = 4 if args.stage == 'smoke' else args.steps
     seeds = (137,) if args.stage == 'smoke' else (137, 251)
     sources = manifest()
     revision = hashlib.sha256(json.dumps(sources, sort_keys=True).encode()).hexdigest()[:12]
-    folder = OUT / f'paper_{args.stage}_{steps}_{revision}'
+    folder = OUT / f'paper_{args.stage}_{steps}_{revision}_{execution["device"]}_{args.paper_radio_device}'
     write(folder / 'sources.json', sources)
     keys = [(v, s, a) for s in seeds for v in SPEEDS for a in ACTORS]
     def run(key):
         if manifest() != sources:
             raise RuntimeError('Sources changed during this panel')
         v, s, a = key
-        return run_cell(folder, args.stage, v, a, s, steps)
-    with ThreadPoolExecutor(max_workers=3) as pool:
+        return run_cell(folder, args.stage, v, a, s, steps, execution)
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
         pairs = dict(zip(keys, pool.map(run, keys)))
     if manifest() != sources:
         raise RuntimeError('Discard panel with changed sources')

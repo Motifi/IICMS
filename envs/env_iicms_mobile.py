@@ -24,6 +24,17 @@ class RadioReport:
     clusters: list[np.ndarray]
     metrics: dict
 
+
+@dataclass
+class MobileStep:
+    modes: np.ndarray
+    sizes: np.ndarray
+    indices: np.ndarray
+    clusters: list[np.ndarray]
+    previous_xy: np.ndarray
+    beta_before: np.ndarray | None
+    schedule: Schedule | None
+
 def encode_iicms_action(env: 'IICMSMobileEnvCore', mode: int, cluster_size: int, subset_index: int=0) -> np.ndarray:
     target = (int(mode), 1 if int(mode) == 2 else int(cluster_size))
     matches = [index for (index, action) in enumerate(env.joint_actions) if action == target]
@@ -898,18 +909,29 @@ class IICMSMobileEnvCore(EnvCore):
             self._obs_history[:, -1, :] = current
         return [row.reshape(-1).copy() for row in self._obs_history]
 
-    def step(self, actions: List[np.ndarray], collect_infos: bool=True):
+    def prepare_step(self, actions):
         self._t += 1
         (mode_idx, cluster_size, action_idx) = self._decode_iicms_actions(actions)
         clusters = self._clusters_for_actions(action_idx)
+        if self._radio is None:
+            return MobileStep(mode_idx, cluster_size, action_idx, clusters, self.users_xy, None, None)
+        previous_xy = self.users_xy.copy()
+        beta_before = self.mu
+        self._advance_positions()
+        self._update_channels()
+        schedule = Schedule.from_clusters(mode_idx, clusters, self.ap_num)
+        return MobileStep(mode_idx, cluster_size, action_idx, clusters, previous_xy, beta_before, schedule)
+
+    def step(self, actions: List[np.ndarray], collect_infos: bool=True):
+        slot = self.prepare_step(actions)
+        metrics = self._radio.advance(slot.schedule, slot.beta_before, self.mu) if self._radio is not None else None
+        return self.finish_step(slot, metrics, collect_infos)
+
+    def finish_step(self, slot, metrics, collect_infos):
+        mode_idx, cluster_size, action_idx, clusters = slot.modes, slot.sizes, slot.indices, slot.clusters
+        previous_xy = slot.previous_xy
         physical = self._radio is not None
         if physical:
-            previous_xy = self.users_xy.copy()
-            beta_before = self.mu
-            self._advance_positions()
-            self._update_channels()
-            schedule = Schedule.from_clusters(mode_idx, clusters, self.ap_num)
-            metrics = self._radio.advance(schedule, beta_before, self.mu)
             applied = self._radio.schedule
             actual_clusters = [np.flatnonzero(row) for row in (applied.serving | applied.protect)]
             reported_cluster_changed = self._update_cluster_changes(actual_clusters)
@@ -927,7 +949,6 @@ class IICMSMobileEnvCore(EnvCore):
                 self._radio_report = ready[-1]
                 self._pending_reports = [item for item in self._pending_reports if item.measured_at > ready[-1].measured_at]
         else:
-            previous_xy = self.users_xy
             changed = self._update_cluster_changes(clusters)
             reported_cluster_changed = np.zeros_like(changed) if self.cluster_policy == 'static' else changed
             metrics = self._compute_metrics(mode_idx, cluster_size, clusters, advance_fronthaul_queue=True)
@@ -1023,6 +1044,28 @@ class IICMSMobileEnvCore(EnvCore):
         return {'radio_model': self.radio_model, 'steps': self._t, 'mobility': self.mobility, 'ue_speed_mps': self.ue_speed, 'speed_mean_mps': float(np.mean(self._speed)), 'speed_min_mps': float(np.min(self._speed)), 'speed_max_mps': float(np.max(self._speed)), 'slot_dt_s': self.slot_dt, 'displacement_per_step_m': self.ue_speed * self.slot_dt, 'pathloss_model': self.pathloss_model, 'csi_aging': self.csi_aging, 'rho2_mean': float(np.mean(self._rho2)), 'size_options': list(self.size_options), 'cluster_action_mode': self.cluster_action_mode, 'cluster_policy': self.cluster_policy, 'obs_include_xy': self.obs_include_xy, 'obs_frames': self.obs_frames, 'obs_neighbor_ues': self.obs_neighbor_ues, 'obs_ap_competition': int(self.obs_ap_competition), 'obs_token_dim': self.obs_token_dim, 'obs_tokens_per_frame': self.obs_tokens_per_frame, 'obs_frame_dim': self.obs_frame_dim, 'joint_num_cluster_choices': self.joint_num_cluster_choices, 'reward_mode': self.reward_mode, 'objective_horizon': self.objective_horizon, 'objective_horizon_seconds': self.objective_horizon * self.slot_dt, 'reward_phi1': self.reward_phi1, 'reward_phi2': self.reward_phi2, 'min_rate_requirement_mbps': float(np.mean(self._rate_req_mbps)), 'min_ue_se_bps_hz': self.min_ue_se_bps_hz, 'qos_penalty_weight': self.qos_penalty_weight, 'backhaul_jt_model': self.backhaul_jt_model, 'fronthaul_queue': int(self.fronthaul_queue), 'fronthaul_buffer_s': self.fronthaul_buffer_s, 'ap_min_distance_m': self.ap_min_distance, 'cluster_changes_per_ue_step': float(self.cluster_changes.sum() / (steps * self.agent_num)), 'overload_events_per_ue_step': float(self.overload_events.sum() / (steps * self.agent_num)), 'per_ue_cluster_changes': self.cluster_changes.tolist()}
 
 class IICMSMobileDiscreteActionEnv:
+
+    @staticmethod
+    def try_batch_step(envs, actions, compact):
+        """Return None before changing any state if these radios cannot share a solve."""
+        radios = [env.env._radio for env in envs]
+        if not all(isinstance(radio, PaperDownlink) for radio in radios):
+            return None
+        signature = radios[0].batch_signature
+        if signature[0] == 'numpy' or any(radio.batch_signature != signature for radio in radios[1:]):
+            return None
+        if len(actions) != len(envs):
+            raise ValueError('One action array is required for each batched environment')
+        cores = [env.env for env in envs]
+        slots = [core.prepare_step(action) for core, action in zip(cores, actions)]
+        metrics = PaperDownlink.advance_many(radios, [s.schedule for s in slots], [s.beta_before for s in slots],
+                                             [core.mu for core in cores])
+        results = []
+        for core, slot, data in zip(cores, slots, metrics):
+            obs, rewards, dones, infos = core.finish_step(slot, data, collect_infos=not compact)
+            results.append((np.stack(obs), np.stack(rewards), np.stack(dones),
+                            core._last_step_summary if compact else infos))
+        return results
 
     def __init__(self):
         self.env = IICMSMobileEnvCore()

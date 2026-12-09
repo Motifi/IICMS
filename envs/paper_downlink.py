@@ -12,12 +12,19 @@ class PaperParameters:
     paper_markov_keep: float = 0.9
     paper_csi_age_ms: float = 1.0
     paper_xi: float = 1.0
+    paper_radio_device: str = 'numpy'
 
     @classmethod
     def from_args(cls, args):
         return cls(**{f.name: getattr(args, f.name, f.default) for f in fields(cls)})
 
     def __post_init__(self):
+        if self.paper_radio_device not in ('numpy', 'cpu', 'cuda'):
+            raise ValueError('paper_radio_device must be numpy, cpu, or cuda')
+        if self.paper_radio_device == 'cuda':
+            import torch
+            if not torch.cuda.is_available():
+                raise RuntimeError('CUDA was requested for the paper radio but is unavailable')
         if not isinstance(self.paper_states, (int, np.integer)) or self.paper_states < 1:
             raise ValueError('paper_states must be a positive integer')
         if not 0 <= self.paper_markov_keep <= 1:
@@ -105,13 +112,37 @@ class PaperDownlink:
         estimate = np.sqrt(beta_start[..., None]) * g if self.aging else actual
         return estimate, actual
 
+    @property
+    def batch_signature(self):
+        return (self.params.paper_radio_device, self.state.shape, self.codebook.shape[-1],
+                self.power, self.noise, self.bandwidth, self.params.paper_xi)
+
+    @staticmethod
+    def advance_many(radios, schedules, beta_starts, beta_ends):
+        """One torch solve for all compatible environments, with independent RNGs."""
+        from envs.paper_torch import paper_radio_slots
+        first = radios[0]
+        pairs = [radio.channel_pair(start, end) for radio, start, end in zip(radios, beta_starts, beta_ends)]
+        estimate, actual = map(np.stack, zip(*pairs))
+        outputs = paper_radio_slots(estimate, actual, np.stack([s.mode for s in schedules]),
+                                    np.stack([s.serving for s in schedules]), np.stack([s.protect for s in schedules]),
+                                    np.stack([r.capacity for r in radios]), first.power, first.noise, first.bandwidth,
+                                    first.params.paper_xi, first.params.paper_radio_device)
+        return [radio._settle(schedule, *values) for radio, schedule, values in zip(radios, schedules, zip(*outputs))]
+
     def advance(self, schedule, beta_start, beta_end):
+        if self.params.paper_radio_device != 'numpy':
+            return self.advance_many([self], [schedule], [beta_start], [beta_end])[0]
         estimate, actual = self.channel_pair(beta_start, beta_end)
         beams = paper_beams(estimate, schedule, self.power, self.noise)
         signal, interference, sinr, leakage = downlink_links(actual, beams, self.noise, 'power')
         air = self.bandwidth * np.log2(1 + sinr)
         rates, offered, ap_scale, ue_scale = feasible_rates(air, schedule.serving, self.capacity, self.params.paper_xi)
         carried = rates @ schedule.serving
+        power = (abs(beams) ** 2).sum(axis=(0, 2))
+        return self._settle(schedule, signal, interference, sinr, leakage, air, rates, offered, ap_scale, ue_scale, carried, power)
+
+    def _settle(self, schedule, signal, interference, sinr, leakage, air, rates, offered, ap_scale, ue_scale, carried, power):
         age = self.age_s * 1000 if self.aging else np.zeros(len(rates))
         self.time += self.step_s
         self.schedule = schedule
@@ -120,7 +151,6 @@ class PaperDownlink:
         zeros = np.zeros_like(self.capacity)
         capacity_bits = self.capacity / self.params.paper_xi * self.step_s
         modes = np.eye(3)[schedule.mode]
-        power = (abs(beams) ** 2).sum(axis=(0, 2))
         return {
             'rate': rates, 'rate_bh': rates, 'rate_pre': air, 'signal': signal,
             'interference': interference, 'sinr': sinr, 'ap_interference': leakage,

@@ -8,6 +8,49 @@ def _flatten(T, N, x):
 def _cast(x):
     return x.transpose(1, 2, 0, 3).reshape(-1, *x.shape[3:])
 
+class FeedForwardRollout:
+    """Flatten one PPO rollout once; keep its fields resident across optimization epochs."""
+
+    def __init__(self, buffer, advantages, batch_dims, device=None):
+        data = (buffer.share_obs[:-1], buffer.obs[:-1], buffer.rnn_states[:-1],
+                buffer.rnn_states_critic[:-1], buffer.actions, buffer.value_preds[:-1],
+                buffer.returns[:-1], buffer.masks[:-1], buffer.active_masks[:-1],
+                buffer.action_log_probs, advantages,
+                None if buffer.available_actions is None else buffer.available_actions[:-1])
+        self.fields = tuple(None if x is None else x.reshape(-1, *x.shape[batch_dims:]) for x in data)
+        self.deduplicated = getattr(buffer, 'critic_dedup', False)
+        self.group_size = buffer.num_agents if self.deduplicated else 1
+        self.groups = len(self.fields[0])
+        self.device = None
+        if device is not None and torch.device(device).type == 'cuda':
+            # A non-deduplicated centralized observation can be larger than GPU memory.
+            # Leave room for model activations; stream individual minibatches in that case.
+            nbytes = sum(x.nbytes for x in self.fields if x is not None)
+            if nbytes < 32 * 1024**2 or nbytes < torch.cuda.mem_get_info(device)[0] // 2:
+                try:
+                    self.fields = tuple(None if x is None else torch.as_tensor(x, device=device)
+                                        for x in self.fields)
+                    self.device = device
+                except torch.cuda.OutOfMemoryError:
+                    pass
+
+    def batches(self, num_mini_batch, mini_batch_size=None):
+        if self.deduplicated or mini_batch_size is None:
+            if self.groups < num_mini_batch:
+                raise ValueError('PPO requires at least one state per minibatch')
+            mini_batch_size = self.groups // num_mini_batch
+        # Use the CPU RNG for both paths, preserving seed and checkpoint replay.
+        order = torch.randperm(self.groups, device='cpu')[:num_mini_batch * mini_batch_size]
+        order = order.numpy() if self.device is None else order.to(self.device)
+        agents = None
+        if self.group_size > 1:
+            agents = np.arange(self.group_size) if self.device is None else torch.arange(self.group_size, device=self.device)
+        for batch in range(num_mini_batch):
+            groups = order[batch * mini_batch_size:(batch + 1) * mini_batch_size]
+            indices = groups if agents is None else (groups[:, None] * self.group_size + agents).reshape(-1)
+            yield (self.fields[0][groups], *(None if x is None else x[indices] for x in self.fields[1:]))
+
+
 class SharedReplayBuffer(object):
 
     def __init__(self, args, num_agents, obs_space, cent_obs_space, act_space):
@@ -128,55 +171,11 @@ class SharedReplayBuffer(object):
                 discounted = discounted * good + (1 - good) * values[step]
             self.returns[step] = discounted
 
+    def prepare_feed_forward(self, advantages, device=None):
+        return FeedForwardRollout(self, advantages, batch_dims=3, device=device)
+
     def feed_forward_generator(self, advantages, num_mini_batch=None, mini_batch_size=None):
-        (episode_length, n_rollout_threads, num_agents) = self.rewards.shape[0:3]
-        unique_batch_size = n_rollout_threads * episode_length
-        batch_size = unique_batch_size * num_agents
-        if self.critic_dedup:
-            assert unique_batch_size >= num_mini_batch, 'PPO requires at least one unique environment state per minibatch when centralized critic deduplication is enabled.'
-            unique_batch_size_per_mini = unique_batch_size // num_mini_batch
-            rand = torch.randperm(unique_batch_size).numpy()
-            group_sampler = [rand[i * unique_batch_size_per_mini:(i + 1) * unique_batch_size_per_mini] for i in range(num_mini_batch)]
-        else:
-            if mini_batch_size is None:
-                assert batch_size >= num_mini_batch, 'PPO requires the number of processes ({}) * number of steps ({}) * number of agents ({}) = {} to be greater than or equal to the number of PPO mini batches ({}).'.format(n_rollout_threads, episode_length, num_agents, n_rollout_threads * episode_length * num_agents, num_mini_batch)
-                mini_batch_size = batch_size // num_mini_batch
-            rand = torch.randperm(batch_size).numpy()
-            sampler = [rand[i * mini_batch_size:(i + 1) * mini_batch_size] for i in range(num_mini_batch)]
-        share_obs = self.share_obs[:-1].reshape(-1, *self.share_obs.shape[3:])
-        obs = self.obs[:-1].reshape(-1, *self.obs.shape[3:])
-        rnn_states = self.rnn_states[:-1].reshape(-1, *self.rnn_states.shape[3:])
-        rnn_states_critic = self.rnn_states_critic[:-1].reshape(-1, *self.rnn_states_critic.shape[3:])
-        actions = self.actions.reshape(-1, self.actions.shape[-1])
-        if self.available_actions is not None:
-            available_actions = self.available_actions[:-1].reshape(-1, self.available_actions.shape[-1])
-        value_preds = self.value_preds[:-1].reshape(-1, 1)
-        returns = self.returns[:-1].reshape(-1, 1)
-        masks = self.masks[:-1].reshape(-1, 1)
-        active_masks = self.active_masks[:-1].reshape(-1, 1)
-        action_log_probs = self.action_log_probs.reshape(-1, self.action_log_probs.shape[-1])
-        advantages = advantages.reshape(-1, 1)
-        iterator = (((groups[:, None] * num_agents + np.arange(num_agents)).reshape(-1), groups) for groups in group_sampler) if self.critic_dedup else ((indices, indices) for indices in sampler)
-        for (indices, central_indices) in iterator:
-            share_obs_batch = share_obs[central_indices]
-            obs_batch = obs[indices]
-            rnn_states_batch = rnn_states[indices]
-            rnn_states_critic_batch = rnn_states_critic[indices]
-            actions_batch = actions[indices]
-            if self.available_actions is not None:
-                available_actions_batch = available_actions[indices]
-            else:
-                available_actions_batch = None
-            value_preds_batch = value_preds[indices]
-            return_batch = returns[indices]
-            masks_batch = masks[indices]
-            active_masks_batch = active_masks[indices]
-            old_action_log_probs_batch = action_log_probs[indices]
-            if advantages is None:
-                adv_targ = None
-            else:
-                adv_targ = advantages[indices]
-            yield (share_obs_batch, obs_batch, rnn_states_batch, rnn_states_critic_batch, actions_batch, value_preds_batch, return_batch, masks_batch, active_masks_batch, old_action_log_probs_batch, adv_targ, available_actions_batch)
+        yield from self.prepare_feed_forward(advantages).batches(num_mini_batch, mini_batch_size)
 
     def naive_recurrent_generator(self, advantages, num_mini_batch):
         (episode_length, n_rollout_threads, num_agents) = self.rewards.shape[0:3]

@@ -1,3 +1,7 @@
+# IICMS
+
+移动场景的论文对照使用 `run_paper_mobile.py`。无线模型与论文的逐式对应见 [PAPER_ALIGNMENT.md](PAPER_ALIGNMENT.md)。CPU/GPU 分工、本机计时和复现命令见 [EXECUTION.md](EXECUTION.md)。下文同时保留较早物理协议的运行入口。
+
 ## 文件说明
 
 | 文件或目录 | 作用 |

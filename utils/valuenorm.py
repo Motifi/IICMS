@@ -53,6 +53,11 @@ class ValueNorm(nn.Module):
         return out
 
     def denormalize(self, input_vector):
+        if isinstance(input_vector, np.ndarray) and self.running_mean.is_cuda:
+            # GAE lives in the NumPy rollout buffer. Transfer only the frozen moments.
+            mean, var = self.running_mean_var()
+            mean_cpu, std_cpu = torch.stack((mean, var.sqrt())).detach().cpu().numpy()
+            return input_vector.astype(np.float32, copy=False) * std_cpu + mean_cpu
         input_vector = as_tensor(input_vector)
         input_vector = input_vector.to(self.running_mean)
         (mean, var) = self.running_mean_var()

@@ -16,6 +16,15 @@ from utils.policy_evaluation import SharedPolicyActor, evaluate_episodes
 
 def _t2n(x):
     return x.detach().cpu().numpy()
+
+
+def _flatten_agents(array):
+    return array.reshape(-1, *array.shape[2:])
+
+
+def _unflatten_workers(tensor, workers):
+    return _t2n(tensor).reshape(workers, -1, *tensor.shape[1:])
+
 _OBJECTIVE_METRIC_SPECS = {'mean_se': ('MeanSE', 'mean_ue_se_bps_hz', 'bps/Hz'), 'mean_rate': ('MeanRate', 'team_rate_mbps', 'Mbps'), 'team_rate': ('SysRate', 'sum_rate_mbps', 'Mbps'), 'team_sum': ('SysSE', 'system_sum_se_bps_hz', 'bps/Hz'), 'paper': ('SysSE', 'system_sum_se_bps_hz', 'bps/Hz'), 'per_ue': ('MeanSE', 'mean_ue_se_bps_hz', 'bps/Hz')}
 
 def _objective_metric(reward_mode, metrics):
@@ -174,12 +183,12 @@ class EnvRunner(Runner):
         critic_rnn_states = self.buffer.rnn_states_critic[step]
         if self.critic_dedup:
             critic_rnn_states = critic_rnn_states[:, :1]
-        (value, action, action_log_prob, rnn_states, rnn_states_critic) = self.trainer.policy.get_actions(np.concatenate(self.buffer.share_obs[step]), np.concatenate(self.buffer.obs[step]), np.concatenate(self.buffer.rnn_states[step]), np.concatenate(critic_rnn_states), np.concatenate(self.buffer.masks[step]))
-        values = np.array(np.split(_t2n(value), self.n_rollout_threads))
-        actions = np.array(np.split(_t2n(action), self.n_rollout_threads))
-        action_log_probs = np.array(np.split(_t2n(action_log_prob), self.n_rollout_threads))
-        rnn_states = np.array(np.split(_t2n(rnn_states), self.n_rollout_threads))
-        rnn_states_critic = np.array(np.split(_t2n(rnn_states_critic), self.n_rollout_threads))
+        outputs = self.trainer.policy.get_actions(
+            _flatten_agents(self.buffer.share_obs[step]), _flatten_agents(self.buffer.obs[step]),
+            _flatten_agents(self.buffer.rnn_states[step]), _flatten_agents(critic_rnn_states),
+            _flatten_agents(self.buffer.masks[step]))
+        values, actions, action_log_probs, rnn_states, rnn_states_critic = (
+            _unflatten_workers(t, self.n_rollout_threads) for t in outputs)
         if self.critic_dedup:
             values = np.repeat(values, self.num_agents, axis=1)
             rnn_states_critic = np.repeat(rnn_states_critic, self.num_agents, axis=1)
@@ -199,8 +208,13 @@ class EnvRunner(Runner):
 
     def insert(self, data):
         (obs, rewards, dones, infos, values, actions, action_log_probs, rnn_states, rnn_states_critic) = data
-        rnn_states[dones == True] = np.zeros(((dones == True).sum(), self.recurrent_N, self.hidden_size), dtype=np.float32)
-        rnn_states_critic[dones == True] = np.zeros(((dones == True).sum(), *self.buffer.rnn_states_critic.shape[3:]), dtype=np.float32)
+        # Feed-forward CPU policies can return a view of the preceding buffer
+        # entry. Copy terminal rows before resetting the next recurrent state.
+        if np.any(dones):
+            rnn_states = rnn_states.copy()
+            rnn_states_critic = rnn_states_critic.copy()
+            rnn_states[dones] = 0
+            rnn_states_critic[dones] = 0
         masks = np.ones((self.n_rollout_threads, self.num_agents, 1), dtype=np.float32)
         masks[dones == True] = np.zeros(((dones == True).sum(), 1), dtype=np.float32)
         if self.use_centralized_V:

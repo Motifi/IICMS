@@ -67,8 +67,18 @@ class DummyVecEnv:
     def step_async(self, actions):
         self.actions = actions
 
+    def _step_envs(self, actions, compact):
+        env_type = type(self.envs[0])
+        batch_step = getattr(env_type, 'try_batch_step', None)
+        if batch_step is not None and self.num_envs > 1 and all(type(env) is env_type for env in self.envs):
+            results = batch_step(self.envs, actions, compact)
+            if results is not None:
+                return results
+        return [env.step_compact(a) if compact and hasattr(env, 'step_compact') else env.step(a)
+                for env, a in zip(self.envs, actions)]
+
     def step_wait(self):
-        results = [env.step(a) for (a, env) in zip(self.actions, self.envs)]
+        results = self._step_envs(self.actions, compact=False)
         (obs, rews, dones, infos) = map(np.array, zip(*results))
         for (i, done) in enumerate(dones):
             if 'bool' in done.__class__.__name__:
@@ -80,12 +90,7 @@ class DummyVecEnv:
         return (obs, rews, dones, infos)
 
     def step_compact(self, actions, *, per_env=False):
-        results = []
-        for (action, env) in zip(actions, self.envs):
-            if hasattr(env, 'step_compact'):
-                results.append(env.step_compact(action))
-            else:
-                results.append(env.step(action))
+        results = self._step_envs(actions, compact=True)
         (obs, rews, dones, details) = map(np.array, zip(*results))
         summaries = []
         for (i, detail) in enumerate(details):
