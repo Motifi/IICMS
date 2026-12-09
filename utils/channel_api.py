@@ -64,6 +64,53 @@ def generate_channel(cfg: ChannelConfig) -> Dict[str, Any]:
     mu = _shadow_and_pathloss(rng, dist)
     return {'M': cfg.M, 'N': cfg.N, 'map_size': cfg.map_size, 'ap_min_distance': cfg.ap_min_distance, 'seed': cfg.seed, 'users': users, 'aps': aps, 'caps': caps, 'mu': mu}
 
+
+def three_slope_gain(distance_m: np.ndarray, carrier_ghz: float) -> np.ndarray:
+    """Continuous COST-Hata power gain with 10 m and 50 m breakpoints."""
+    frequency = np.log10(carrier_ghz * 1000.0)
+    loss_constant = 46.3 + 33.9 * frequency - 13.82 * np.log10(15.0) - (1.11 * frequency - 0.7) * 1.65 + 1.56 * frequency - 0.8
+    distance_km = np.maximum(np.asarray(distance_m) / 1000.0, 0.01)
+    far = 35.0 * np.log10(distance_km)
+    near = 15.0 * np.log10(0.05) + 20.0 * np.log10(distance_km)
+    return np.power(10.0, (-loss_constant - np.where(distance_km > 0.05, far, near)) / 10.0)
+
+
+class SpatialShadow:
+    """A stationary per-AP Gaussian shadow field over UE coordinates."""
+
+    def __init__(self, rng, aps: int, sigma_db: float, decorrelation_m: float):
+        waves = 32
+        self.frequencies = rng.normal(size=(2, waves)) * np.sqrt(2 * np.log(2)) / decorrelation_m
+        self.cos_weights = rng.normal(size=(waves, aps)) * sigma_db / np.sqrt(waves)
+        self.sin_weights = rng.normal(size=(waves, aps)) * sigma_db / np.sqrt(waves)
+
+    def gain(self, users_xy: np.ndarray) -> np.ndarray:
+        phase = users_xy @ self.frequencies
+        shadow_db = np.cos(phase) @ self.cos_weights + np.sin(phase) @ self.sin_weights
+        return np.power(10.0, shadow_db / 10.0)
+
+
+class DopplerFading:
+    """Continuous Gaussian fading with a sampled isotropic Doppler spectrum."""
+
+    def __init__(self, rng, shape: tuple[int, int, int], speed: np.ndarray, carrier_ghz: float, waves: int = 24):
+        angles = rng.uniform(0.0, 2 * np.pi, (shape[0], 1)) + 2 * np.pi * np.arange(waves) / waves
+        self.doppler = carrier_ghz * 1e9 * np.asarray(speed) / 299792458.0
+        self.frequency = self.doppler[:, None] * np.cos(angles)
+        self.coefficients = (
+            (rng.normal(size=(*shape, waves)) + 1j * rng.normal(size=(*shape, waves))) / np.sqrt(2 * waves)
+        ).astype(np.complex64)
+
+    def sample(self, times: np.ndarray) -> np.ndarray:
+        phase = np.exp(2j * np.pi * np.asarray(times)[:, None, None] * self.frequency).astype(np.complex64)
+        return np.einsum('tkw,kmnw->tkmn', phase, self.coefficients)
+
+    def correlation(self, ages_s: np.ndarray) -> np.ndarray:
+        """Link-wise correlation for this same discrete Doppler spectrum."""
+        phase = np.exp(2j * np.pi * np.asarray(ages_s)[..., None] * self.frequency[:, None, :])
+        return phase.mean(axis=-1)
+
+
 def save_channel(scn: Dict[str, Any], path: str) -> str:
     os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
     np.savez_compressed(path, **scn)

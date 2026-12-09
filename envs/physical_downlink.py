@@ -1,0 +1,377 @@
+"""Two-timescale downlink with local CB, cluster CSI sharing and finite fronthaul."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, fields
+
+import numpy as np
+
+from envs.fronthaul import ControlLink, PayloadQueues
+from utils.channel_api import DopplerFading
+
+
+@dataclass(frozen=True)
+class PhysicalParameters:
+    radio_block_ms: float = 5.0
+    pilot_symbols: int = 10
+    pilot_symbol_us: float = 35.7
+    pilot_power_w: float = 0.1
+    noise_figure_db: float = 7.0
+    shadow_sigma_db: float = 8.0
+    shadow_decorrelation_m: float = 50.0
+    fronthaul_latency_ms: float = 0.25
+    processing_ms: float = 0.15
+    coordination_bytes: int = 64
+    telemetry_bytes: int = 128
+    traffic_mbps: float = 200.0
+    csi_max_age_ms: float = 30.0
+    csi_precoder: str = 'predict'
+    jt_combining: str = 'coherent'
+    ap_phase_std_deg: float = 5.0
+
+    @classmethod
+    def from_args(cls, args) -> PhysicalParameters:
+        return cls(**{field.name: getattr(args, field.name, field.default) for field in fields(cls)})
+
+    def __post_init__(self):
+        positive = (
+            self.radio_block_ms, self.pilot_symbols, self.pilot_symbol_us, self.pilot_power_w,
+            self.shadow_decorrelation_m, self.csi_max_age_ms,
+        )
+        nonnegative = (
+            self.shadow_sigma_db, self.fronthaul_latency_ms, self.processing_ms,
+            self.coordination_bytes, self.telemetry_bytes, self.traffic_mbps, self.ap_phase_std_deg,
+        )
+        if not all(np.isfinite(value) and value > 0 for value in positive):
+            raise ValueError('Radio, pilot, shadow correlation and CSI lifetime parameters must be positive')
+        if not all(np.isfinite(value) and value >= 0 for value in nonnegative) or not np.isfinite(self.noise_figure_db):
+            raise ValueError('Physical radio and transport parameters must be finite and nonnegative where applicable')
+        if self.csi_precoder not in ('stale', 'predict') or self.jt_combining not in ('coherent', 'power'):
+            raise ValueError('Unknown CSI precoder or JT combination rule')
+
+
+@dataclass
+class Schedule:
+    mode: np.ndarray
+    serving: np.ndarray
+    protect: np.ndarray
+
+    @classmethod
+    def from_clusters(cls, mode, clusters, ap_count):
+        serving = np.zeros((len(mode), ap_count), dtype=bool)
+        protect = np.zeros_like(serving)
+        for ue, (kind, cluster) in enumerate(zip(mode, clusters)):
+            serving[ue, cluster if kind == 0 else cluster[:1]] = True
+            if kind == 1:
+                protect[ue, cluster[1:]] = True
+        return cls(np.asarray(mode).copy(), serving, protect)
+
+    def with_updates(self, requested: Schedule, ready: np.ndarray) -> Schedule:
+        return Schedule(
+            np.where(ready, requested.mode, self.mode),
+            np.where(ready[:, None], requested.serving, self.serving),
+            np.where(ready[:, None], requested.protect, self.protect),
+        )
+
+
+def unit_vector(array: np.ndarray) -> np.ndarray:
+    norm = np.linalg.norm(array, axis=-1, keepdims=True)
+    return np.divide(array, norm, out=np.zeros_like(array), where=norm > 0.0)
+
+
+def downlink_beams(
+    local_csi: np.ndarray, local_error: np.ndarray, serving: np.ndarray,
+    protection: np.ndarray, joint: dict[int, tuple[np.ndarray, np.ndarray]],
+    power_w: float, noise_w: float,
+) -> np.ndarray:
+    """Local MRT/SLNR and joint SLNR, normalized to a shared per-AP budget."""
+    antennas = local_csi.shape[-1]
+    regularization = noise_w / power_w
+    identity = np.eye(antennas, dtype=local_csi.dtype)
+    if protection.any():
+        leakage = np.einsum('ka,kan,kal->anl', protection, local_csi, local_csi.conj())
+        diagonal = regularization + (protection * local_error).sum(axis=0)
+        directions = np.linalg.solve(
+            leakage + diagonal[:, None, None] * identity,
+            local_csi.transpose(1, 2, 0),
+        ).transpose(2, 0, 1)
+    else:
+        directions = local_csi
+    beams = unit_vector(directions) * serving[..., None]
+    for ue, (estimate, error) in joint.items():
+        aps = np.flatnonzero(serving[ue])
+        stacked = estimate[:, aps].reshape(estimate.shape[0], -1)
+        interfered = serving.any(axis=1)
+        interfered[ue] = False
+        leakage = stacked[interfered].T @ stacked[interfered].conj()
+        leakage.flat[::leakage.shape[0] + 1] += regularization + np.repeat(error[interfered][:, aps].sum(axis=0), antennas)
+        joint_direction = np.linalg.solve(leakage, stacked[ue])
+        beams[ue, aps] = unit_vector(joint_direction).reshape(-1, antennas)
+    demand = np.sum(np.abs(beams) ** 2, axis=(0, 2))
+    scale = np.sqrt(np.divide(power_w, demand, out=np.zeros_like(demand), where=demand > 0.0))
+    return beams * scale[None, :, None]
+
+
+def downlink_links(channel: np.ndarray, beams: np.ndarray, noise_w: float, combining: str):
+    links = channel.transpose(1, 0, 2).conj() @ beams.transpose(1, 2, 0)
+    ap_powers = np.abs(links) ** 2
+    powers = np.abs(links.sum(axis=0)) ** 2 if combining == 'coherent' else ap_powers.sum(axis=0)
+    desired = np.diag(powers).copy()
+    interference = np.maximum(powers.sum(axis=1) - desired, 0.0)
+    ap_interference = np.maximum(ap_powers.sum(axis=2).T - np.einsum('akk->ka', ap_powers), 0.0)
+    return desired, interference, desired / (interference + noise_w), ap_interference
+
+
+@dataclass
+class JointCSI:
+    sample_time: float
+    ready: np.ndarray
+    serving: np.ndarray
+    estimate: np.ndarray
+    error: np.ndarray
+    beta: np.ndarray
+
+
+class PhysicalDownlink:
+    """A slow coordination step composed of pilot and downlink data blocks."""
+
+    def __init__(self, parameters, capacities, antennas, speed, carrier, bandwidth, power,
+                 step_s, retain_payload, buffer_s, aging, initial_schedule, rng):
+        self.parameters = parameters
+        self.capacity = np.asarray(capacities, dtype=float).copy()
+        if not np.all(np.isfinite(self.capacity) & (self.capacity >= 0.0)) or not np.all(np.isfinite(speed) & (speed >= 0.0)):
+            raise ValueError('Backhaul capacities and UE speeds must be finite and nonnegative')
+        if not all(np.isfinite(value) and value > 0.0 for value in (antennas, carrier, bandwidth, power, step_s)):
+            raise ValueError('Radio dimensions, power, carrier, bandwidth and step durations must be positive')
+        if not np.isfinite(buffer_s) or buffer_s < 0.0 or (retain_payload and buffer_s == 0.0):
+            raise ValueError('Retaining payload requires a positive buffer duration')
+        self.bandwidth = bandwidth
+        self.power = power
+        self.step_s = step_s
+        self.aging = aging
+        self.noise = 1.380649e-23 * 290.0 * bandwidth * 10.0 ** (parameters.noise_figure_db / 10)
+        self.blocks = max(1, int(np.ceil(step_s * 1000 / parameters.radio_block_ms - 1e-10)))
+        self.block_s = step_s / self.blocks
+        self.pilot_s = parameters.pilot_symbols * parameters.pilot_symbol_us * 1e-6
+        self.data_s = self.block_s - self.pilot_s
+        if self.data_s <= 0.0:
+            raise ValueError('Pilot duration must fit inside a physical radio block')
+        self.latency = parameters.fronthaul_latency_ms * 1e-3
+        self.processing = parameters.processing_ms * 1e-3
+        self.max_age = parameters.csi_max_age_ms * 1e-3
+        self.time = 0.0
+        self.payload_until = 0.0
+        self.uplink = ControlLink(self.capacity)
+        self.downlink = ControlLink(self.capacity)
+        self.schedule = initial_schedule
+        self.payload = PayloadQueues(len(speed), self.capacity, buffer_s, retain_payload)
+        self.payload.reconfigure(initial_schedule.serving)
+        self.rng = rng
+        self.fading = DopplerFading(rng, (len(speed), len(capacities), antennas), speed, carrier)
+        self.joint_csi: list[JointCSI] = []
+        self.pilot_assignment = np.eye(min(len(speed), parameters.pilot_symbols))[np.arange(len(speed)) % parameters.pilot_symbols]
+
+    def _pilots(self, channel: np.ndarray, beta: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        group_count = self.pilot_assignment.shape[1]
+        noise_variance = self.noise / (self.parameters.pilot_symbols * self.parameters.pilot_power_w)
+        noise_shape = (channel.shape[0], group_count, *channel.shape[2:])
+        noise = (self.rng.standard_normal(noise_shape) + 1j * self.rng.standard_normal(noise_shape)) * np.sqrt(noise_variance / 2)
+        pilot_signal = np.einsum('kg,tkma->tgma', self.pilot_assignment, channel) + noise
+        pilot_variance = np.einsum('kg,tkm->tgm', self.pilot_assignment, beta) + noise_variance
+        groups = np.argmax(self.pilot_assignment, axis=1)
+        weight = beta / pilot_variance[:, groups]
+        estimate = (weight[..., None] * pilot_signal[:, groups]).astype(np.complex64)
+        return estimate, beta * (1.0 - weight)
+
+    def _predict(self, estimate, error, beta_pilot, age):
+        if self.parameters.csi_precoder == 'stale':
+            return estimate, error
+        rho = self.fading.correlation(np.full((estimate.shape[0], 1), age))
+        variance = np.abs(rho) ** 2
+        mean = estimate * rho.astype(np.complex64)[..., None]
+        return mean, variance * error + (1.0 - variance) * beta_pilot
+
+    def _coordination_ready(self, requested: Schedule, end: float) -> np.ndarray:
+        old = self.schedule
+        changed = (old.serving != requested.serving) | (old.protect != requested.protect)
+        changed |= (old.mode != requested.mode)[:, None] & (old.serving | requested.serving | old.protect | requested.protect)
+        bits = changed.sum(axis=0) * (8 * self.parameters.coordination_bytes)
+        finish = self.downlink.send(bits, self.time, end - self.latency - self.processing, 'coordination')
+        return np.where(changed, finish + self.latency + self.processing, self.time).max(axis=1)
+
+    def _send_joint_csi(self, schedule: Schedule, pilot_time, estimate, error, beta) -> None:
+        joint = (schedule.mode == 0)[:, None] & schedule.serving
+        active_aps = joint.any(axis=0)
+        if not active_aps.any():
+            return
+        bits_per_ap = estimate.shape[0] * estimate.shape[-1] * np.dtype(np.complex64).itemsize * 8
+        deadline = pilot_time + self.max_age
+        uploaded = self.uplink.send(active_aps * bits_per_ap, pilot_time, deadline - self.latency, 'csi')
+        cpu_ready = np.where(joint, uploaded[None, :], pilot_time).max(axis=1) + self.latency + self.processing
+        eligible = joint & np.isfinite(cpu_ready)[:, None]
+        sharing = eligible.T @ eligible
+        np.fill_diagonal(sharing, False)
+        remote_aps = sharing.sum(axis=0)
+        earliest = np.where(eligible, cpu_ready[:, None], pilot_time).max(axis=0)
+        downloaded = self.downlink.send(remote_aps * bits_per_ap, earliest, deadline - self.latency, 'csi')
+        ready = np.where(joint, downloaded[None, :] + self.latency, pilot_time).max(axis=1)
+        ready = np.where(eligible.any(axis=1) & (ready <= deadline), ready, np.inf)
+        if np.isfinite(ready).any():
+            self.joint_csi.append(JointCSI(pilot_time, ready, joint, estimate, error, beta))
+
+    def _joint_estimates(self, schedule, active, tx, channel, beta) -> tuple[dict, np.ndarray]:
+        selected = {}
+        ages = np.zeros(len(active))
+        pending = active & (schedule.mode == 0)
+        for report in reversed(self.joint_csi):
+            if not pending.any() or tx - report.sample_time > self.max_age:
+                break
+            if report.sample_time > tx:
+                continue
+            same_cluster = np.all(schedule.serving == report.serving, axis=1)
+            usable = pending & same_cluster & (report.ready <= tx)
+            if usable.any():
+                age = tx - report.sample_time
+                estimate = self._predict(report.estimate, report.error, report.beta, age) if self.aging else (channel, np.zeros_like(beta))
+                for ue in np.flatnonzero(usable):
+                    ages[ue] = age
+                    selected[ue] = estimate
+                pending[usable] = False
+        active[pending] = False
+        return selected, ages
+
+    def advance(self, requested: Schedule, beta_before: np.ndarray, beta_after: np.ndarray) -> dict:
+        start = self.time
+        end = start + self.step_s
+        block_starts = start + self.block_s * np.arange(self.blocks)
+        pilot_times = block_starts + self.pilot_s
+        tx_times = pilot_times + 0.5 * self.data_s
+        cutoffs = np.maximum.accumulate(np.r_[self.payload_until, np.maximum(tx_times - self.latency, 0.0)])
+        activation = self._coordination_ready(requested, end)
+        original = self.schedule
+        schedules = [original.with_updates(requested, activation <= cutoff + 1e-12) for cutoff in cutoffs[:-1]]
+        fractions = (np.r_[pilot_times, tx_times] - start) / self.step_s
+        beta = beta_before * np.power(beta_after / np.maximum(beta_before, 1e-30), fractions[:, None, None])
+        channels = self.fading.sample(np.r_[pilot_times, tx_times]) * np.sqrt(beta[..., None]).astype(np.float32)
+        tx_channel = channels[self.blocks:]
+        residual_phase = self.rng.normal(0.0, np.deg2rad(self.parameters.ap_phase_std_deg), (self.blocks, self.capacity.size))
+        tx_channel *= np.exp(1j * residual_phase).astype(np.complex64)[:, None, :, None]
+        tx_beta = beta[self.blocks:]
+        estimate, error = self._pilots(channels[:self.blocks], beta[:self.blocks])
+        for index, schedule in enumerate(schedules):
+            self._send_joint_csi(schedule, pilot_times[index], estimate[index], error[index], beta[index])
+
+        control_bits = self.downlink.usage(cutoffs)
+        service_bits = np.diff(cutoffs)[:, None] * self.capacity
+        payload_bits = np.maximum(service_bits - control_bits, 0.0)
+        ue_count, ap_count = requested.serving.shape
+        delivered = np.zeros(ue_count)
+        air_bits = np.zeros(ue_count)
+        signal = np.zeros(ue_count)
+        interference = np.zeros(ue_count)
+        sinr = np.zeros(ue_count)
+        leakage = np.zeros((ue_count, ap_count))
+        offered = np.zeros(ap_count)
+        sent = np.zeros(ap_count)
+        delivered_copies = np.zeros(ap_count)
+        ap_streams = np.zeros(ap_count)
+        ap_power = np.zeros(ap_count)
+        max_ap_power = np.zeros(ap_count)
+        active_cb = np.zeros(ue_count)
+        used_modes = np.zeros((ue_count, 3))
+        transmitting_modes = np.zeros((ue_count, 3))
+        measured_ages = []
+        age_sum = np.zeros(ue_count)
+        age_count = np.zeros(ue_count)
+        previous_discard = self.payload.discarded.copy()
+        previous_buffer = self.payload.buffered_by_ap
+        traffic = np.full(ue_count, self.parameters.traffic_mbps * 1e6 * self.block_s)
+        for index, schedule in enumerate(schedules):
+            offered += self.payload.reconfigure(schedule.serving)
+            block_offered, block_sent = self.payload.send(traffic, payload_bits[index])
+            offered += block_offered
+            sent += block_sent
+            active = self.payload.ready_bits() > 1e-9
+            joint, age = self._joint_estimates(schedule, active, tx_times[index], tx_channel[index], tx_beta[index])
+            local_age = tx_times[index] - pilot_times[index]
+            age[schedule.mode != 0] = local_age
+            if not self.aging:
+                age.fill(0.0)
+            measured_ages.extend(age[active].tolist())
+            age_sum += np.where(active, age, 0.0)
+            age_count += active
+            if self.aging:
+                local, local_error = self._predict(estimate[index], error[index], beta[index], local_age)
+            else:
+                local, local_error = tx_channel[index], np.zeros_like(tx_beta[index])
+            serving = schedule.serving & active[:, None]
+            local_transmissions = serving & (schedule.mode != 0)[:, None]
+            protection = schedule.protect & active[:, None] & local_transmissions.any(axis=0)
+            beams = downlink_beams(local, local_error, serving, protection, joint, self.power, self.noise)
+            block_signal, block_interference, block_sinr, block_leakage = downlink_links(
+                tx_channel[index], beams, self.noise, self.parameters.jt_combining,
+            )
+            block_air = self.bandwidth * self.data_s * np.log2(1.0 + block_sinr)
+            block_delivered = self.payload.deliver(block_air)
+            delivered += block_delivered
+            delivered_copies += block_delivered @ schedule.serving
+            air_bits += block_air
+            signal += block_signal
+            interference += block_interference
+            sinr += block_sinr
+            leakage += block_leakage
+            ap_streams += serving.sum(axis=0)
+            block_power = (np.abs(beams) ** 2).sum(axis=(0, 2))
+            ap_power += block_power
+            max_ap_power = np.maximum(max_ap_power, block_power)
+            active_cb += protection.any(axis=1)
+            used_modes[np.arange(ue_count), schedule.mode] += 1.0
+            transmitting_modes[np.arange(ue_count), schedule.mode] += active
+
+        self.schedule = schedules[-1]
+        self.payload_until = cutoffs[-1]
+        self.time = end
+        telemetry = np.full(ap_count, 8 * self.parameters.telemetry_bytes)
+        telemetry[self.capacity <= 0.0] = 0.0
+        report_time = self.uplink.send(telemetry, end, end + self.step_s - self.latency, 'telemetry').max() + self.latency
+        ul_bits = self.uplink.usage(cutoffs).sum(axis=0)
+        step_window = cutoffs[[0, -1]]
+        coordination = self.downlink.usage(step_window, 'coordination')[0]
+        telemetry_sent = self.uplink.usage(step_window, 'telemetry')[0]
+        self.downlink.prune(self.payload_until)
+        self.uplink.prune(self.payload_until)
+        self.joint_csi = [report for report in self.joint_csi if report.sample_time + self.max_age > tx_times[-1]]
+        discarded = self.payload.discarded - previous_discard
+        service = service_bits.sum(axis=0)
+        waiting = self.payload.buffered_by_ap
+        age_per_ue = np.divide(age_sum, age_count, out=np.zeros_like(age_sum), where=age_count > 0)
+        rho2 = np.clip(np.abs(self.fading.correlation(age_per_ue[:, None])[:, 0]) ** 2, 0.0, 1.0)
+        ap_scale = np.minimum(1.0, np.divide(sent, offered, out=np.ones_like(sent), where=offered > 0))
+        rates = delivered / self.step_s
+        return {
+            'rate': rates, 'rate_bh': rates, 'rate_pre': air_bits / self.step_s,
+            'signal': signal / self.blocks, 'interference': interference / self.blocks,
+            'sinr': sinr / self.blocks,
+            'offered_load': offered / self.step_s, 'effective_load': sent / self.step_s,
+            'ap_scale': ap_scale, 'backhaul_scale': np.divide(delivered, air_bits, out=np.ones_like(delivered), where=air_bits > 0),
+            'served_by_ap': self.schedule.serving, 'overloaded': offered > payload_bits.sum(axis=0) + 1e-6,
+            'fronthaul_queue_bits': waiting, 'fronthaul_queue_capacity_bits': self.payload.capacity,
+            'fronthaul_queue_ratio': np.divide(waiting, self.payload.capacity, out=np.zeros_like(waiting), where=self.payload.capacity > 0),
+            'fronthaul_arrival_bits': offered, 'fronthaul_served_bits': sent,
+            'fronthaul_delivered_copies_bits': delivered_copies,
+            'fronthaul_current_drop_bits': discarded,
+            'fronthaul_buffered_before_bits': previous_buffer,
+            'fronthaul_drop_ratio': np.divide(discarded, offered + previous_buffer, out=np.zeros_like(discarded), where=offered + previous_buffer > 0),
+            'fronthaul_queue_delay_ms': np.divide(self.payload.pending.sum(axis=0), self.capacity, out=np.zeros_like(waiting), where=self.capacity > 0) * 1000.0,
+            'fronthaul_service_capacity_bits': service, 'fronthaul_dl_control_bits': control_bits.sum(axis=0),
+            'fronthaul_ul_control_bits': ul_bits, 'fronthaul_ul_service_capacity_bits': service.copy(),
+            'fronthaul_coordination_bits': coordination, 'fronthaul_telemetry_bits': telemetry_sent,
+            'fronthaul_csi_dl_bits': np.maximum(control_bits.sum(axis=0) - coordination, 0.0),
+            'fronthaul_csi_ul_bits': np.maximum(ul_bits - telemetry_sent, 0.0),
+            'cb_active_fraction': active_cb / self.blocks, 'ap_streams': ap_streams / self.blocks,
+            'ap_power': ap_power / self.blocks, 'max_ap_power': max_ap_power, 'ap_interference': leakage / self.blocks,
+            'applied_mode_shares': used_modes / self.blocks, 'applied_mode': self.schedule.mode.copy(),
+            'transmitting_mode_shares': transmitting_modes / self.blocks,
+            'csi_age_ms': 1000 * age_per_ue, 'csi_age_samples_ms': 1000 * np.asarray(measured_ages),
+            'rho2': rho2 if self.aging else np.ones_like(rho2), 'report_time': report_time,
+        }

@@ -14,8 +14,8 @@ if [[ ! "$TRAIN_SEED" =~ ^[0-9]+$ || ! "$TRAIN_STEPS" =~ ^[1-9][0-9]*$ ]]; then
   exit 2
 fi
 
-TAG="rate_contention_neighbor3_${TRAIN_STEPS}"
-LOG_DIR="logs_iicms_contention3"
+TAG="${TAG:-rate_physical_iicms_${TRAIN_STEPS}}"
+LOG_DIR="${LOG_DIR:-logs_iicms_physical}"
 mkdir -p "$LOG_DIR"
 
 echo "[contention experiment]"
@@ -27,19 +27,20 @@ echo "  observations=1 self UE + 3 neighbor UEs + 5 candidate APs"
 SEEDS="$TRAIN_SEED" \
 STEPS="$TRAIN_STEPS" \
 EPISODE_LENGTH=100 \
-NENV=16 \
-VEC_ENV=subproc \
+NENV="${NENV:-16}" \
+VEC_ENV="${VEC_ENV:-subproc}" \
 ALGOS="$CONTENTION_ALGOS" \
-ARCH_PROFILE=main \
-JOINT_ACTION_HEAD=subset_conditional \
+ARCH_PROFILE=controlled \
+RADIO_MODEL=physical \
+JOINT_ACTION_HEAD=flat \
 CLUSTER_SIZES=2,3,4,5 \
-CLUSTER_ACTION_MODE=subset \
+CLUSTER_ACTION_MODE=topk \
 OBS_INCLUDE_XY=1 \
 OBS_FRAMES=4 \
 OBS_NEIGHBOR_UES=3 \
 OBS_AP_COMPETITION=1 \
-MLP_HIDDEN=192 \
-MLP_LR=2e-4 \
+MLP_HIDDEN=128 \
+MLP_LR=1e-4 \
 MLP_CRITIC_LR=1e-4 \
 MLP_ENTROPY_COEF=0.005 \
 MLP_CRITIC_BACKBONE=mlp \

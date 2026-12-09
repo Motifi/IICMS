@@ -1,7 +1,16 @@
 import argparse
+from dataclasses import fields
+
+from envs.physical_downlink import PhysicalParameters
 
 def get_config():
     parser = argparse.ArgumentParser(description='onpolicy', formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--radio_model', choices=('physical', 'legacy'), default='physical',
+                        help='Complex-channel downlink for discrete actions, or historical scalar reference')
+    physical = parser.add_argument_group('physical downlink and fronthaul')
+    for option in fields(PhysicalParameters):
+        choices = {'csi_precoder': ('stale', 'predict'), 'jt_combining': ('coherent', 'power')}.get(option.name)
+        physical.add_argument(f'--{option.name}', type=type(option.default), default=option.default, choices=choices)
     parser.add_argument('--action_space', type=str, default='discrete', choices=['discrete', 'continuous'], help='动作空间：discrete 或 continuous')
     parser.add_argument('--num_aps', type=int, default=30, help='AP 数量')
     parser.add_argument('--antennas_per_ap', type=int, default=4, help='每个 AP 的天线数（论文取 4）')
@@ -27,7 +36,8 @@ def get_config():
     parser.add_argument('--slot_dt', type=float, default=0.5, help='每个决策时隙的时长 (s)')
     parser.add_argument('--reset_ues', type=int, default=1, choices=[0, 1], help='每个 episode 是否重新采样 UE 位置')
     parser.add_argument('--pathloss_model', type=str, default='legacy', choices=['legacy', 'classic'], help='legacy=原始代码（用于逐位复现）；classic=连续单调标准三段模型')
-    parser.add_argument('--csi_aging', type=int, default=0, choices=[0, 1], help='1=启用 Jakes 信道老化；0=关闭')
+    parser.add_argument('--csi_aging', type=int, default=1, choices=[0, 1],
+                        help='1=causal pilot CSI; 0=perfect transmit-time CSI reference (physical model)')
     parser.add_argument('--carrier_ghz', type=float, default=1.9, help='载频 (GHz)')
     parser.add_argument('--csi_block_slots', type=int, default=200, help='一个通信块的 slot 数')
     parser.add_argument('--csi_pilot_slots', type=int, default=10, help='每个通信块的导频 slot 数')

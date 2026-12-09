@@ -41,6 +41,20 @@ def build_policy(index: int=0) -> tuple[RMAPPOPolicy, object]:
 
 class OriginalMAPPOTest(unittest.TestCase):
 
+    def test_nc_rollout_and_ppo_agree_on_marginal_log_probability(self):
+        (policy, env) = build_policy()
+        head = policy.actor.act
+        with torch.no_grad():
+            head.mode_head.bias.copy_(torch.tensor([-2.0, -1.0, 2.0]))
+            head.size_head.bias.copy_(torch.tensor([-1.0, 0.0, 3.0]))
+        obs = torch.zeros(64, env.signal_obs_dim)
+        rnn = torch.zeros(64, 1, 1)
+        masks = torch.ones(64, 1)
+        action, rollout, _ = policy.actor(obs, rnn, masks)
+        evaluated, _ = policy.actor.evaluate_actions(obs, rnn, action, masks)
+        self.assertTrue((action == env.joint_action_names.index('NC')).any().item())
+        torch.testing.assert_close(rollout, evaluated)
+
     def test_agents_have_independent_actor_and_critic_parameters(self):
         (first, _env) = build_policy(0)
         (second, _env2) = build_policy(1)

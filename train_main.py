@@ -2,6 +2,8 @@ import sys
 import os
 import socket
 import hashlib
+from argparse import Namespace
+from itertools import count
 from utils.runtime_env import normalize_thread_environment
 normalize_thread_environment()
 try:
@@ -25,9 +27,14 @@ def make_train_env(all_args):
             else:
                 from envs.env_iicms_mobile import IICMSMobileDiscreteActionEnv as EnvCls
             env = EnvCls()
+            physical = all_args.action_space != 'continuous' and getattr(all_args, 'radio_model', 'legacy') == 'physical'
             if hasattr(env, 'configure'):
-                env.configure(all_args)
-            if getattr(all_args, 'channel_file', None) and hasattr(env, 'load_channel'):
+                worker_args = Namespace(**(vars(all_args) | {'seed': all_args.seed + rank * 1000})) if physical else all_args
+                env.configure(worker_args)
+            if physical:
+                env.env.resample_layout = True
+                env.env.episode_limit = all_args.episode_length
+            elif getattr(all_args, 'channel_file', None) and hasattr(env, 'load_channel'):
                 try:
                     env.load_channel(all_args.channel_file)
                 except Exception as e:
@@ -80,8 +87,13 @@ def main(args):
         all_args.use_recurrent_policy = False
         all_args.use_naive_recurrent_policy = False
         print('[algorithm] original_mappo: independent UE actors, concatenated-state critics, factorized mode x cluster-size', flush=True)
+    if all_args.action_space == 'discrete' and all_args.radio_model == 'physical':
+        all_args.pathloss_model = 'classic'
     if not 0.0 <= all_args.backhaul_lo <= all_args.backhaul_hi:
         raise ValueError(f'Require 0 <= backhaul_lo <= backhaul_hi, got {all_args.backhaul_lo} and {all_args.backhaul_hi}')
+    rollout_size = all_args.episode_length * all_args.n_rollout_threads
+    if all_args.episode_length <= 0 or all_args.n_rollout_threads <= 0 or all_args.num_env_steps < rollout_size:
+        raise ValueError('Training must permit at least one complete rollout across all workers')
     if int(all_args.validation_interval_steps) <= 0:
         raise ValueError('validation_interval_steps must be positive')
     if int(all_args.validation_episodes) <= 0:
@@ -115,13 +127,20 @@ def main(args):
     results_root = project_root / 'results'
     run_dir = results_root / all_args.env_name / all_args.scenario_name / all_args.algorithm_name / all_args.experiment_name
     os.makedirs(run_dir, exist_ok=True)
-    exst_run_nums = [int(f.name.split('run')[1]) for f in run_dir.iterdir() if f.name.startswith('run')]
-    curr_run = 'run1' if len(exst_run_nums) == 0 else f'run{max(exst_run_nums) + 1}'
-    run_dir = run_dir / curr_run
-    os.makedirs(str(run_dir), exist_ok=True)
+    existing = [int(path.name[3:]) for path in run_dir.glob('run*') if path.name[3:].isdigit()]
+    for number in count(max(existing, default=0) + 1):
+        candidate = run_dir / f'run{number}'
+        try:
+            candidate.mkdir()
+        except FileExistsError:
+            continue
+        run_dir = candidate
+        break
+    print(f'[run_dir] {run_dir.as_posix()}', flush=True)
     project_root_path = Path(__file__).resolve().parent
     tracked_sources = ['config.py', 'evaluate_iicms.py', 'envs/env_core.py', 'envs/env_iicms_mobile.py', 'envs/env_wrappers.py', 'algorithms/algorithm/r_actor_critic.py', 'algorithms/algorithm/r_mappo.py', 'algorithms/algorithm/rMAPPOPolicy.py', 'algorithms/utils/transformer.py', 'algorithms/utils/act.py', 'algorithms/utils/popart.py', 'utils/numpy_torch.py', 'utils/runtime_env.py', 'utils/valuenorm.py', 'utils/shared_buffer.py', 'utils/separated_buffer.py', 'utils/policy_evaluation.py', 'utils/util.py', 'algorithms/utils/mlp.py', 'runner/shared/env_runner.py', 'runner/shared/base_runner.py', 'runner/separated/env_runner.py', 'runner/separated/base_runner.py']
     source_hashes = {}
+    tracked_sources.extend(('envs/physical_downlink.py', 'envs/fronthaul.py', 'utils/channel_api.py'))
     for rel in tracked_sources:
         path = project_root_path / rel
         if path.exists():
@@ -167,6 +186,10 @@ def main(args):
     runner = Runner(config)
     try:
         runner.run()
+        trained_steps = int(all_args.num_env_steps) // rollout_size * rollout_size
+        (run_dir / 'train_completed.json').write_text(
+            json.dumps({'environment_steps': trained_steps}, indent=2), encoding='utf-8',
+        )
     finally:
         try:
             envs.close()

@@ -5,6 +5,7 @@ param(
     [string]$Algos = "both",
     [int]$Envs = 4,
     [string]$Python = "python",
+    [double]$FronthaulLatencyMs = 0.25,
     [switch]$Cpu,
     [switch]$Smoke
 )
@@ -23,6 +24,7 @@ $selectionMode = if ($Smoke) { 0 } else { 1 }
 $evaluationMode = if ($Smoke) { 0 } else { 1 }
 $plotMode = if ($Smoke) { 0 } else { 1 }
 
+$experimentTag = if ($Smoke) { "rate_physical_iicms_smoke_$Steps" } else { "rate_physical_iicms_$Steps" }
 $arguments = @{
     Seeds = @($Seed)
     Steps = $Steps
@@ -34,10 +36,11 @@ $arguments = @{
     RewardMode = "team_rate"
     QosPenaltyWeight = 0.0
     MinUeSeBpsHz = 0.0
-    Tag = "rate_contention_neighbor3_600000"
-    ArchitectureProfile = "main"
-    JointActionHead = "subset_conditional"
-    ClusterActionMode = "subset"
+    Tag = $experimentTag
+    ArchitectureProfile = "controlled"
+    JointActionHead = "flat"
+    ClusterActionMode = "topk"
+    FronthaulLatencyMs = $FronthaulLatencyMs
     ObsIncludeXy = 1
     ObsFrames = 4
     ObsNeighborUes = 3
@@ -45,8 +48,8 @@ $arguments = @{
     Speed = 15.0
     FronthaulQueue = 1
     FronthaulBufferS = 0.5
-    MlpHidden = 192
-    MlpLr = 2e-4
+    MlpHidden = 128
+    MlpLr = 1e-4
     MlpCriticLr = 1e-4
     MlpEntropyCoef = 0.005
     MlpCriticBackbone = "mlp"

@@ -10,7 +10,9 @@ STEPS="${STEPS:-100000}"
 EPISODE_LENGTH="${EPISODE_LENGTH:-100}"
 NENV="${NENV:-4}"
 VEC_ENV="${VEC_ENV:-subproc}"
-TAG="${TAG:-iicms_mobility}"
+TAG="${TAG:-iicms_physical}"
+RADIO_MODEL="${RADIO_MODEL:-physical}"
+MOBILITY="${MOBILITY:-rwp}"
 SPEED="${SPEED:-15}"
 QOS_PENALTY_WEIGHT="${QOS_PENALTY_WEIGHT:-20}"
 MIN_UE_SE_BPS_HZ="${MIN_UE_SE_BPS_HZ:-0.0}"
@@ -20,8 +22,12 @@ BACKHAUL_HI="${BACKHAUL_HI:-6.5e8}"
 FRONTHAUL_QUEUE="${FRONTHAUL_QUEUE:-1}"
 FRONTHAUL_BUFFER_S="${FRONTHAUL_BUFFER_S:-0.5}"
 CLUSTER_SIZES="${CLUSTER_SIZES:-2,3,4,5}"
-CLUSTER_ACTION_MODE="${CLUSTER_ACTION_MODE:-subset}"
-CSI_AGING="${CSI_AGING:-0}"
+CLUSTER_ACTION_MODE="${CLUSTER_ACTION_MODE:-topk}"
+CSI_AGING="${CSI_AGING:-1}"
+CSI_PRECODER="${CSI_PRECODER:-predict}"
+JT_COMBINING="${JT_COMBINING:-coherent}"
+RADIO_BLOCK_MS="${RADIO_BLOCK_MS:-5}"
+FRONTHAUL_LATENCY_MS="${FRONTHAUL_LATENCY_MS:-0.25}"
 OBS_INCLUDE_XY="${OBS_INCLUDE_XY:-1}"
 OBS_FRAMES="${OBS_FRAMES:-4}"
 OBS_NEIGHBOR_UES="${OBS_NEIGHBOR_UES:-0}"
@@ -29,11 +35,11 @@ OBS_AP_COMPETITION="${OBS_AP_COMPETITION:-0}"
 REWARD_MODE="${REWARD_MODE:-mean_se}"
 SHARED_LR="${LR:-1e-4}"
 SHARED_CRITIC_LR="${CRITIC_LR:-1e-4}"
-SHARED_ENTROPY_COEF="${ENTROPY_COEF:-0.01}"
-MLP_LR="${MLP_LR:-2e-4}"
-MLP_CRITIC_LR="${MLP_CRITIC_LR:-1e-4}"
-MLP_ENTROPY_COEF="${MLP_ENTROPY_COEF:-0.005}"
-MLP_HIDDEN="${MLP_HIDDEN:-192}"
+SHARED_ENTROPY_COEF="${ENTROPY_COEF:-0.005}"
+MLP_LR="${MLP_LR:-$SHARED_LR}"
+MLP_CRITIC_LR="${MLP_CRITIC_LR:-$SHARED_CRITIC_LR}"
+MLP_ENTROPY_COEF="${MLP_ENTROPY_COEF:-$SHARED_ENTROPY_COEF}"
+MLP_HIDDEN="${MLP_HIDDEN:-128}"
 MLP_CRITIC_BACKBONE="${MLP_CRITIC_BACKBONE:-mlp}"
 MLP_ACTOR_TEMPORAL_CONTEXT="${MLP_ACTOR_TEMPORAL_CONTEXT:-history_mean}"
 TF_LR="${TF_LR:-$SHARED_LR}"
@@ -41,7 +47,7 @@ TF_CRITIC_LR="${TF_CRITIC_LR:-$SHARED_CRITIC_LR}"
 TF_ENTROPY_COEF="${TF_ENTROPY_COEF:-$SHARED_ENTROPY_COEF}"
 TF_HIDDEN="${TF_HIDDEN:-128}"
 TF_D_MODEL="${TF_D_MODEL:-64}"
-TF_CRITIC_BACKBONE="${TF_CRITIC_BACKBONE:-transformer}"
+TF_CRITIC_BACKBONE="${TF_CRITIC_BACKBONE:-mlp}"
 TF_POOL="${TF_POOL:-mean}"
 TF_USE_CLS="${TF_USE_CLS:-0}"
 TF_ACTOR_TEMPORAL_CONTEXT="${TF_ACTOR_TEMPORAL_CONTEXT:-history_mean}"
@@ -51,7 +57,7 @@ PAPER_ENTROPY_COEF="${PAPER_ENTROPY_COEF:-0.01}"
 PAPER_HIDDEN="${PAPER_HIDDEN:-64}"
 PAPER_PPO_EPOCH="${PAPER_PPO_EPOCH:-15}"
 BACKHAUL_JT_MODEL="${BACKHAUL_JT_MODEL:-bottleneck}"
-JOINT_ACTION_HEAD="${JOINT_ACTION_HEAD:-subset_conditional}"
+JOINT_ACTION_HEAD="${JOINT_ACTION_HEAD:-flat}"
 ARCH_PROFILE="${ARCH_PROFILE:-controlled}"
 TF_RELATION_DIM="${TF_RELATION_DIM:-32}"
 USE_GPU="${USE_GPU:-1}"
@@ -153,6 +159,17 @@ trap package_on_exit EXIT
 
 mkdir -p "$LOG_DIR"
 
+train_run() {
+  local log_path=$1
+  shift
+  "$PYTHON_BIN" -u train_main.py "$@" 2>&1 | tee "$log_path"
+  TRAIN_RUN_DIR="$(sed -n 's/^\[run_dir\] //p' "$log_path" | tr -d '\r')"
+  if [[ -z "$TRAIN_RUN_DIR" ]]; then
+    echo "Training did not report its output directory" >&2
+    return 1
+  fi
+}
+
 evaluate_run() {
   local run_dir=$1
   local label=$2
@@ -207,14 +224,21 @@ evaluate_run() {
   fi
 }
 
+pathloss=classic
+if [[ "$RADIO_MODEL" == "legacy" ]]; then pathloss=legacy; fi
 common=(
   --env_name IICMSMobility
   --scenario_name PureMobility
-  --mobility rwp
+  --mobility "$MOBILITY"
   --ue_speed "$SPEED"
   --slot_dt "$SLOT_DT"
-  --pathloss_model legacy
+  --radio_model "$RADIO_MODEL"
+  --pathloss_model "$pathloss"
   --csi_aging "$CSI_AGING"
+  --csi_precoder "$CSI_PRECODER"
+  --jt_combining "$JT_COMBINING"
+  --radio_block_ms "$RADIO_BLOCK_MS"
+  --fronthaul_latency_ms "$FRONTHAUL_LATENCY_MS"
   --obs_include_xy "$OBS_INCLUDE_XY"
   --obs_frames "$OBS_FRAMES"
   --obs_neighbor_ues "$OBS_NEIGHBOR_UES"
@@ -252,6 +276,9 @@ common=(
   --tf_ff_mult 4
   --tf_grad_checkpoint 1
 )
+if [[ "$ARCH_PROFILE" == "controlled" && "$JOINT_ACTION_HEAD" == "flat" ]]; then
+  common+=(--use_feature_normalization)
+fi
 if [[ "$TRAINING_VALIDATION" == "1" ]]; then
   common+=(
     --use_eval
@@ -301,12 +328,10 @@ for seed in $SEEDS; do
     if [[ "$USE_GPU" == "0" ]]; then
       mlp+=(--cuda)
     fi
-    "$PYTHON_BIN" train_main.py "${mlp[@]}" \
-      2>&1 | tee "${LOG_DIR}/${TAG}_mlp_s${seed}.log"
+    train_run "${LOG_DIR}/${TAG}_mlp_s${seed}.log" "${mlp[@]}"
 
     if [[ "$AUTO_EVAL" == "1" ]]; then
-      mlp_run_dir="results/IICMSMobility/PureMobility/mappo/${TAG}_mlp_s${seed}/run1"
-      evaluate_run "$mlp_run_dir" "MAPPO-MLP seed ${seed}"
+      evaluate_run "$TRAIN_RUN_DIR" "MAPPO-MLP seed ${seed}"
     fi
   fi
 
@@ -341,12 +366,10 @@ for seed in $SEEDS; do
     if [[ "$USE_GPU" == "0" ]]; then
       tf+=(--cuda)
     fi
-    "$PYTHON_BIN" train_main.py "${tf[@]}" \
-      2>&1 | tee "${LOG_DIR}/${TAG}_tf_actor_s${seed}.log"
+    train_run "${LOG_DIR}/${TAG}_tf_actor_s${seed}.log" "${tf[@]}"
 
     if [[ "$AUTO_EVAL" == "1" ]]; then
-      tf_run_dir="results/IICMSMobility/PureMobility/mappo/${TAG}_tf_actor_s${seed}/run1"
-      evaluate_run "$tf_run_dir" "MAPPO-Transformer seed ${seed}"
+      evaluate_run "$TRAIN_RUN_DIR" "MAPPO-Transformer seed ${seed}"
     fi
   fi
 
@@ -374,13 +397,11 @@ for seed in $SEEDS; do
     if [[ "$USE_GPU" == "0" ]]; then
       orig+=(--cuda)
     fi
-    "$PYTHON_BIN" train_main.py "${orig[@]}" \
-      2>&1 | tee "${LOG_DIR}/${TAG}_orig_mappo_s${seed}.log"
+    train_run "${LOG_DIR}/${TAG}_orig_mappo_s${seed}.log" "${orig[@]}"
 
     if [[ "$AUTO_EVAL" == "1" ]]; then
-      orig_run_dir="results/IICMSMobility/PureMobility/mappo/${TAG}_orig_mappo_s${seed}/run1"
       evaluate_run \
-        "$orig_run_dir" \
+        "$TRAIN_RUN_DIR" \
         "Original-paper MAPPO seed ${seed}" \
         0
     fi

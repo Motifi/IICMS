@@ -40,27 +40,42 @@ param(
     [double]$QosPenaltyWeight = 20.0,
     [double]$MinUeSeBpsHz = 0.0,
     [double]$Speed = 15.0,
+    [ValidateSet("static", "rwp", "random_walk")]
+    [string]$Mobility = "rwp",
+    [ValidateSet("physical", "legacy")]
+    [string]$RadioModel = "physical",
+    [ValidateSet(0, 1)]
+    [int]$CsiAging = 1,
+    [ValidateSet("predict", "stale")]
+    [string]$CsiPrecoder = "predict",
+    [ValidateSet("coherent", "power")]
+    [string]$JtCombining = "coherent",
+    [double]$SlotDt = 0.5,
+    [double]$RadioBlockMs = 5.0,
+    [double]$FronthaulLatencyMs = 0.25,
+    [double]$BackhaulLo = 550000000,
+    [double]$BackhaulHi = 650000000,
     [int]$FronthaulQueue = 1,
     [double]$FronthaulBufferS = 0.5,
     [string]$Python = "D:\Anaconda\envs\DL\python.exe",
-    [string]$Tag = "iicms_mobility",
-    [string]$JointActionHead = "subset_conditional",
+    [string]$Tag = "iicms_physical",
+    [string]$JointActionHead = "flat",
     [ValidateSet("controlled", "native", "direct", "main")]
     [string]$ArchitectureProfile = "controlled",
     [int]$TfRelationDim = 32,
-    [string]$ClusterActionMode = "subset",
-    [double]$MlpLr = 2e-4,
+    [string]$ClusterActionMode = "topk",
+    [double]$MlpLr = 1e-4,
     [double]$MlpCriticLr = 1e-4,
     [double]$MlpEntropyCoef = 0.005,
-    [int]$MlpHidden = 192,
+    [int]$MlpHidden = 128,
     [string]$MlpActorTemporalContext = "history_mean",
     [double]$TfLr = 1e-4,
     [double]$TfCriticLr = 1e-4,
-    [double]$TfEntropyCoef = 0.01,
+    [double]$TfEntropyCoef = 0.005,
     [int]$TfHidden = 128,
     [int]$TfDModel = 64,
     [string]$MlpCriticBackbone = "mlp",
-    [string]$TfCriticBackbone = "transformer",
+    [string]$TfCriticBackbone = "mlp",
     [string]$TfPool = "mean",
     [string]$TfActorTemporalContext = "history_mean",
     [int]$TfUseCls = 0,
@@ -98,15 +113,31 @@ if (
     throw "Checkpoint-selection seeds $BestCheckpointSeed..$selectionEnd overlap evaluation seeds $EvalSeed..$evaluationEnd"
 }
 $checkpointRole = if ($SelectBestCheckpoint -eq 1) { "best" } else { "actor" }
+$pathloss = if ($RadioModel -eq "physical") { "classic" } else { "legacy" }
+
+function Invoke-IicmsTraining([string[]]$TrainArguments) {
+    $runPath = $null
+    & $Python -u train_main.py @TrainArguments | ForEach-Object {
+        if ($_ -is [string] -and $_.StartsWith("[run_dir] ")) { $runPath = $_.Substring(10) }
+        Write-Host $_
+    }
+    if ($LASTEXITCODE -ne 0 -or -not $runPath) { throw "IICMS training failed or did not report its output directory" }
+    return $runPath
+}
 
 $common = @(
     "--env_name", "IICMSMobility",
     "--scenario_name", "PureMobility",
-    "--mobility", "rwp",
+    "--mobility", $Mobility,
     "--ue_speed", "$Speed",
-    "--slot_dt", "0.5",
-    "--pathloss_model", "legacy",
-    "--csi_aging", "0",
+    "--slot_dt", "$SlotDt",
+    "--radio_model", $RadioModel,
+    "--pathloss_model", $pathloss,
+    "--csi_aging", "$CsiAging",
+    "--csi_precoder", $CsiPrecoder,
+    "--jt_combining", $JtCombining,
+    "--radio_block_ms", "$RadioBlockMs",
+    "--fronthaul_latency_ms", "$FronthaulLatencyMs",
     "--obs_include_xy", "$ObsIncludeXy",
     "--obs_frames", "$ObsFrames",
     "--obs_neighbor_ues", "$ObsNeighborUes",
@@ -127,8 +158,8 @@ $common = @(
     "--antennas_per_ap", "4",
     "--map_size", "1000",
     "--ap_min_distance", "50",
-    "--backhaul_lo", "550000000",
-    "--backhaul_hi", "650000000",
+    "--backhaul_lo", "$BackhaulLo",
+    "--backhaul_hi", "$BackhaulHi",
     "--fronthaul_queue", "$FronthaulQueue",
     "--fronthaul_buffer_s", "$FronthaulBufferS",
     "--episode_length", "$Episodes",
@@ -143,6 +174,9 @@ $common = @(
     "--tf_n_layers", "2",
     "--tf_ff_mult", "4"
 )
+if ($ArchitectureProfile -eq "controlled" -and $JointActionHead -eq "flat") {
+    $common += "--use_feature_normalization"
+}
 if ($TrainingValidation -eq 1) {
     $common += @(
         "--use_eval",
@@ -188,9 +222,7 @@ foreach ($seed in $Seeds) {
         }
         if ($Cuda -eq 0) { $mlp += "--cuda" }
         Write-Host "===== seed $seed : MAPPO-MLP ====="
-        & $Python train_main.py @mlp
-        if ($LASTEXITCODE -ne 0) { throw "MLP training failed for seed $seed" }
-        $mlpRunDir = "results/IICMSMobility/PureMobility/mappo/${Tag}_mlp_s${seed}/run1"
+        $mlpRunDir = Invoke-IicmsTraining $mlp
     }
     if ($Algos -eq "both" -or $Algos -eq "tf") {
         $tf = $common + @(
@@ -218,9 +250,7 @@ foreach ($seed in $Seeds) {
         if ($TfUseCls -eq 1) { $tf += "--tf_use_cls" }
         if ($Cuda -eq 0) { $tf += "--cuda" }
         Write-Host "===== seed $seed : MAPPO-Transformer Actor ====="
-        & $Python train_main.py @tf
-        if ($LASTEXITCODE -ne 0) { throw "Transformer training failed for seed $seed" }
-        $tfRunDir = "results/IICMSMobility/PureMobility/mappo/${Tag}_tf_actor_s${seed}/run1"
+        $tfRunDir = Invoke-IicmsTraining $tf
     }
     if ($Algos -in @("orig", "original", "all")) {
         $orig = $common + @(
@@ -241,20 +271,9 @@ foreach ($seed in $Seeds) {
         )
         if ($Cuda -eq 0) { $orig += "--cuda" }
         Write-Host "===== seed $seed : Original-paper MAPPO ====="
-        & $Python train_main.py @orig
-        if ($LASTEXITCODE -ne 0) { throw "Original MAPPO training failed for seed $seed" }
-        $origRunDir = "results/IICMSMobility/PureMobility/mappo/${Tag}_orig_mappo_s${seed}/run1"
+        $origRunDir = Invoke-IicmsTraining $orig
     }
     if ($AutoEval -eq 1) {
-        if ($Algos -eq "both" -or $Algos -eq "mlp") {
-            $mlpRunDir = "results/IICMSMobility/PureMobility/mappo/${Tag}_mlp_s${seed}/run1"
-        }
-        if ($Algos -eq "both" -or $Algos -eq "tf") {
-            $tfRunDir = "results/IICMSMobility/PureMobility/mappo/${Tag}_tf_actor_s${seed}/run1"
-        }
-        if ($Algos -in @("orig", "original", "all")) {
-            $origRunDir = "results/IICMSMobility/PureMobility/mappo/${Tag}_orig_mappo_s${seed}/run1"
-        }
         if ($SelectBestCheckpoint -eq 1) {
             if ($Algos -eq "both" -or $Algos -eq "mlp") {
                 Write-Host "===== select best checkpoint: MLP seed $seed ====="

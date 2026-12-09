@@ -3,8 +3,8 @@
 ## Purpose
 
 Train and evaluate interference-coordination mode selection in a clustered
-cell-free network. Each UE selects JT, CB, or NC and an AP subset. MAPPO is the
-core algorithm.
+cell-free network. Each UE selects JT, CB, or NC and a Top-L cluster size.
+MAPPO is the core algorithm.
 
 Public repository:
 
@@ -45,8 +45,11 @@ https://github.com/xxlpylsd/project1
 | `algorithms/utils/act.py` | Joint-action distributions and masks |
 | `algorithms/utils/mlp.py` | MLP backbone |
 | `algorithms/utils/transformer.py` | Transformer backbone |
-| `envs/env_iicms_mobile.py` | Main mobility and radio environment |
-| `envs/env_core.py` | Channel and rate model |
+| `envs/env_iicms_mobile.py` | Mobility, actions, and delayed observations |
+| `envs/physical_downlink.py` | Fast radio blocks, CSI, and per-AP precoding |
+| `envs/fronthaul.py` | Control serialization and per-UE payload accounting |
+| `utils/channel_api.py` | Deployment, path loss, shadowing and Doppler fading |
+| `envs/env_core.py` | Deployment and the historical scalar radio model |
 | `runner/shared/` | Shared-policy MAPPO loop |
 | `runner/separated/` | Independent-policy MAPPO loop |
 | `utils/policy_evaluation.py` | Validation evaluator |
@@ -66,14 +69,20 @@ https://github.com/xxlpylsd/project1
 - 30 APs, 30 UEs, 4 antennas per AP, 20 MHz bandwidth, 1.9 GHz carrier.
 - APs are placed in 1 km x 1 km with at least 50 m spacing.
 - RWP mobility uses 15 m/s and a 0.5 s decision interval.
-- Shadowing is enabled; CSI aging is disabled in the main experiment.
-- Backhaul is 550-650 Mbps per AP with bottleneck JT accounting.
-- The finite fronthaul queue is 0.5 s at the AP service rate.
-- The action space has 53 valid joint actions over JT/CB/NC and L=2..5.
+- The physical experiment uses continuous path loss, spatial shadowing,
+  finite reused pilots, and causal CSI at 5 ms radio blocks.
+- Each AP's upstream and downstream fronthaul is 550-650 Mbps per direction.
+  Track signaling and payload separately. JT counts all transmitted copies
+  toward link capacities and counts each UE delivery once.
+- The physical fronthaul buffer is 0.5 s at the AP service rate and tracks
+  pending and available payload per UE/AP pair.
+- The main action space has nine valid actions over JT/CB and L=2..5, plus NC.
 - Main observations contain four frames of 1 self UE, 3 competing neighbors,
   and 5 candidate AP tokens.
-- Each token is 9-dimensional, so actor input is 324 and centralized critic
-  input is 30 x 324 = 9720.
+- Each token is 12-dimensional in the physical experiment, so actor input is
+  432 and centralized critic input is 30 x 432 = 12960.
+- Keep the observation, flat action head, critic and training budget matched
+  when comparing MLP and Transformer encoders.
 - The main reward is `team_rate` in Mbps.
 - QoS weight is zero in pure-rate training; P05 and QoS are diagnostics.
 
@@ -90,6 +99,8 @@ https://github.com/xxlpylsd/project1
   reported separately.
 - Never compare runs from different seed panels or environment settings as the
   same experiment.
+- Check the step-level AP power, fronthaul bit budget, and JT delivery
+  accounting before using a physical-layer result.
 
 ## Artifact Rules
 

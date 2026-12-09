@@ -4,6 +4,7 @@ import hashlib
 import json
 import time
 from argparse import Namespace
+from dataclasses import fields
 from pathlib import Path
 from utils.runtime_env import normalize_thread_environment
 normalize_thread_environment()
@@ -11,7 +12,11 @@ import numpy as np
 import torch
 from algorithms.algorithm.rMAPPOPolicy import RMAPPOPolicy
 from envs.env_iicms_mobile import IICMSMobileDiscreteActionEnv
+from envs.physical_downlink import PhysicalParameters
+from utils.policy_evaluation import PhysicalEvaluation
 ENV_PROTOCOL_KEYS = ('env_name', 'scenario_name', 'num_agents', 'num_aps', 'antennas_per_ap', 'map_size', 'ap_min_distance', 'backhaul_lo', 'backhaul_hi', 'backhaul_jt_model', 'fronthaul_queue', 'fronthaul_buffer_s', 'cluster_sizes', 'cluster_action_mode', 'cluster_policy', 'mobility', 'ue_speed', 'slot_dt', 'csi_aging', 'carrier_ghz', 'csi_block_slots', 'csi_pilot_slots', 'csi_slot_ms', 'pathloss_model', 'obs_include_xy', 'obs_frames', 'obs_neighbor_ues', 'obs_ap_competition', 'objective_horizon', 'rate_req_lo_mbps', 'rate_req_hi_mbps', 'min_ue_se_bps_hz', 'qos_penalty_weight', 'reward_mode', 'reward_phi1', 'reward_phi2', 'joint_action_head')
+
+ENV_PROTOCOL_KEYS += ('radio_model', 'reset_ues') + tuple(field.name for field in fields(PhysicalParameters))
 
 def encode_action(env, action: np.ndarray) -> np.ndarray:
     action_index = int(np.asarray(action).reshape(-1)[0])
@@ -45,25 +50,23 @@ def ranges_overlap(first: tuple[int, int], second: tuple[int, int]) -> bool:
 
 def resolve_fixed_action(env, requested: str) -> tuple[str, int]:
     normalized = requested.strip().upper().replace('-', '_')
-    aliases = {'CB_L5': 'CB_L5_S00', 'CB_L5_TOP': 'CB_L5_S00', 'JT_L2': 'JT_L2_S00', 'JT_L3': 'JT_L3_S00', 'JT_L5': 'JT_L5_S00'}
-    wanted = aliases.get(normalized, normalized)
     names = [str(name).upper() for name in env.joint_action_names]
-    if wanted in names:
-        index = names.index(wanted)
-        return (env.joint_action_names[index], index)
-    matches = [(name, index) for (index, name) in enumerate(names) if name == wanted or name.startswith(f'{wanted}_')]
-    if len(matches) == 1:
-        return (env.joint_action_names[matches[0][1]], matches[0][1])
+    prefix = normalized.removesuffix('_TOP').removesuffix('_S00')
+    for name in (normalized, prefix, f'{prefix}_S00'):
+        if name in names:
+            index = names.index(name)
+            return (env.joint_action_names[index], index)
     available = ', '.join(env.joint_action_names)
-    raise ValueError(f'Unknown fixed action {requested!r}; normalized={wanted!r}. Available actions: {available}')
+    raise ValueError(f'Unknown fixed action {requested!r}. Available actions: {available}')
 
 def rssi_modes(env, threshold_hi: float, threshold_lo: float) -> np.ndarray:
     if threshold_lo <= 0.0 or threshold_hi < threshold_lo:
         raise ValueError('RSSI thresholds must satisfy 0 < low <= high')
     order = env.env._candidate_ap_order()
     primary = order[:, 0]
-    best = env.env.mu[np.arange(env.num_agent), primary]
-    other = np.maximum(np.sum(env.env.mu, axis=1) - best, 1e-30)
+    link_gain = getattr(env.env, 'decision_link_gain', env.env.mu)
+    best = link_gain[np.arange(env.num_agent), primary]
+    other = np.maximum(np.sum(link_gain, axis=1) - best, 1e-30)
     ratio = best / other
     modes = np.full(env.num_agent, 2, dtype=np.int64)
     modes[ratio <= threshold_hi] = 1
@@ -115,6 +118,9 @@ def initial_state_digest(env) -> str:
         value = getattr(core, name)
         digest.update(name.encode('ascii'))
         digest.update(np.asarray(value, dtype=np.float64).tobytes(order='C'))
+    radio = getattr(core, '_radio', None)
+    if radio is not None:
+        digest.update(radio.fading.coefficients.tobytes(order='C'))
     return digest.hexdigest()
 
 def protocol_id(config: dict, seeds: list[int], horizon: int, phase: str, state_digests: list[str]) -> str:
@@ -142,6 +148,10 @@ def main() -> None:
     parser.add_argument('--num_aps_override', type=int, default=None, help='evaluate the same trained model with a different number of APs; policy input must remain shape-compatible')
     parser.add_argument('--backhaul_lo_override', type=float, default=None, help='override the lower per-AP backhaul capacity in bit/s')
     parser.add_argument('--backhaul_hi_override', type=float, default=None, help='override the upper per-AP backhaul capacity in bit/s')
+    parser.add_argument('--ue_speed_override', type=float, help='UE speed in m/s for a matched evaluation scenario')
+    parser.add_argument('--fronthaul_latency_ms_override', type=float, help='one-way physical fronthaul latency in ms')
+    parser.add_argument('--csi_aging_override', type=int, choices=(0, 1), help='switch between ideal and causal CSI')
+    parser.add_argument('--csi_precoder_override', choices=('stale', 'predict'), help='compare aged and predicted CSI')
     parser.add_argument('--out', default='results_eval_iicms')
     args = parser.parse_args()
     run_dir = Path(args.run_dir)
@@ -149,15 +159,23 @@ def main() -> None:
     config = json.loads(config_path.read_text(encoding='utf-8'))
     config.setdefault('cluster_sizes', '2,3,5')
     config.setdefault('cluster_policy', 'dynamic')
+    for key in ('ue_speed', 'fronthaul_latency_ms', 'csi_aging', 'csi_precoder'):
+        override = getattr(args, f'{key}_override')
+        if override is not None:
+            config[key] = override
     if args.num_aps_override is not None:
-        if int(args.num_aps_override) < 2:
-            parser.error('--num_aps_override must be at least 2')
+        if int(args.num_aps_override) < max(int(size) for size in config['cluster_sizes'].split(',')):
+            parser.error('--num_aps_override must accommodate the largest trained cluster')
+        if config.get('channel_file'):
+            parser.error('AP count overrides require a generated scenario')
         config['num_aps'] = int(args.num_aps_override)
     if (args.backhaul_lo_override is None) != (args.backhaul_hi_override is None):
         parser.error('pass both --backhaul_lo_override and --backhaul_hi_override')
     if args.backhaul_lo_override is not None:
         if float(args.backhaul_lo_override) < 0.0 or float(args.backhaul_hi_override) < float(args.backhaul_lo_override):
             parser.error('Require 0 <= backhaul lower bound <= upper bound')
+        if config.get('channel_file'):
+            parser.error('Capacity overrides require a generated scenario')
         config['backhaul_lo'] = float(args.backhaul_lo_override)
         config['backhaul_hi'] = float(args.backhaul_hi_override)
     if args.cluster_policy is not None:
@@ -249,6 +267,7 @@ def main() -> None:
     (qos_violation, qos_shortfall) = ([], [])
     mean_ue_speed = []
     scene_digests = []
+    radio = PhysicalEvaluation()
     total_decisions = 0
     evaluation_started = time.monotonic()
     for episode in range(args.episodes):
@@ -283,6 +302,7 @@ def main() -> None:
                 action = action.detach().cpu().numpy().astype(int)
                 env_actions = [encode_action(env, row) for row in action]
             (obs, _, _, infos) = env.step(env_actions)
+            radio.append(env)
             rates = np.asarray([item['inst_rate'] for item in infos]) / 1000000.0
             sum_rate = float(rates.sum())
             system_se = sum_rate * 1000000.0 / float(env.env.bandwidth_hz)
@@ -329,7 +349,15 @@ def main() -> None:
         checkpoint_info = {'selection_seed_start': selection['selection_seed_start'], 'selection_episodes': selection['selection_episodes'], 'selection_horizon': selection.get('selection_horizon'), 'selection_metric': selection.get('selection_metric'), 'selected_step': selection.get('selected_step'), 'evaluation_overlaps_selection': selection_overlap}
     independent_test = args.phase == 'test' and (not selection_overlap) and (selection is not None)
     is_learned_policy = policy is not None or policies is not None
-    result = {'run_dir': str(run_dir), 'config_source_run_dir': str(run_dir), 'policy_label': policy_label, 'policy_type': 'rssi_threshold' if args.baseline_policy == 'rssi' else 'learned' if is_learned_policy else 'fixed_action', 'checkpoint_role': args.checkpoint if is_learned_policy else None, 'checkpoint_file': None if actor_path is None else actor_path.name, 'checkpoint_files': None if actor_paths is None else [path.name for path in actor_paths], 'fixed_action': fixed_action_name, 'fixed_action_index': fixed_action_index, 'baseline_policy': effective_baseline_policy, 'cluster_policy': config['cluster_policy'], 'num_aps_override': args.num_aps_override, 'backhaul_lo_override': args.backhaul_lo_override, 'backhaul_hi_override': args.backhaul_hi_override, 'rssi_cluster_size': rssi_size, 'rssi_threshold_hi': args.rssi_threshold_hi if args.baseline_policy == 'rssi' else None, 'rssi_threshold_lo': args.rssi_threshold_lo if args.baseline_policy == 'rssi' else None, 'actor_backbone': ('rssi' if args.baseline_policy == 'rssi' else 'fixed') if not is_learned_policy else getattr(all_args, 'actor_backbone', 'mlp'), 'critic_backbone': 'none' if not is_learned_policy else getattr(all_args, 'critic_backbone', 'mlp'), 'episodes': args.episodes, 'horizon': args.horizon, 'objective_horizon': int(env.env.objective_horizon), 'objective_seconds': args.horizon * float(env.env.slot_dt), 'evaluation_seed_start': args.seed_start, 'deterministic': execution_mode != 'stochastic', 'execution_mode': execution_mode, 'evaluation_phase': args.phase, 'independent_test': independent_test, 'checkpoint_selection': checkpoint_info, 'evaluation_protocol': evaluation_protocol, 'evaluation_seeds': seeds, 'time_averaged_system_se_bps_hz': float(np.mean(step_sum_se)), 'time_averaged_mean_ue_se_bps_hz': float(np.mean(step_sum_se) / env.num_agent), 'system_se_std_bps_hz': float(np.std(step_sum_se)), 'sum_rate_mbps': float(np.mean(step_sum_rates)), 'sum_rate_std_mbps': float(np.std(step_sum_rates)), 'per_ue_rate_p05_mbps': float(np.percentile(per_ue_rates, 5)), 'per_ue_rate_p50_mbps': float(np.percentile(per_ue_rates, 50)), 'per_ue_rate_p95_mbps': float(np.percentile(per_ue_rates, 95)), 'rate_requirement_se_bps_hz': rate_requirement_se, 'min_ue_se_bps_hz': min_ue_se_floor, 'min_ue_rate_mbps': min_ue_rate_floor, 'minimum_observed_ue_se_bps_hz': float(np.min(per_ue_se_samples)), 'se_floor_violation_rate': float(np.mean(per_ue_se_samples < min_ue_se_floor)) if min_ue_se_floor > 0.0 else 0.0, 'per_ue_se_cdf_file': cdf_filename, 'per_ue_se_cdf': {'samples': int(per_ue_se_samples.size)}, 'overload_ratio': float(np.mean(overload)), 'backhaul_scale': float(np.mean(backhaul_scale)), 'fronthaul_queue_ratio': float(np.mean(fronthaul_queue)), 'fronthaul_drop_ratio': float(np.mean(fronthaul_drop)), 'fronthaul_queue_delay_ms': float(np.mean(fronthaul_delay)), 'min_rate_requirement_mbps': float(env.env.rate_req_lo_mbps), 'qos_violation_rate': float(np.mean(qos_violation)), 'qos_shortfall_mbps': float(np.mean(qos_shortfall)), 'mean_ue_speed_mps': float(np.mean(mean_ue_speed)), 'cluster_change_rate': float(np.mean(cluster_change)), 'rho2': float(np.mean(rho2)), 'mode_share': {'JT': float(mode_share[0]), 'CB': float(mode_share[1]), 'NC': float(mode_share[2])}, 'cluster_size_share_cb_jt': {size: count / size_total for (size, count) in size_counts.items()}, 'joint_action_share': {name: count / max(1, total_decisions) for (name, count) in joint_action_counts.items()}, 'config': config, 'source_sha256': {name: hashlib.sha256((Path(__file__).resolve().parent / name).read_bytes()).hexdigest() for name in ('envs/env_core.py', 'envs/env_iicms_mobile.py', 'evaluate_iicms.py', 'algorithms/algorithm/r_actor_critic.py', 'algorithms/utils/act.py')}}
+    result = {'run_dir': str(run_dir), 'config_source_run_dir': str(run_dir), 'policy_label': policy_label, 'policy_type': 'rssi_threshold' if args.baseline_policy == 'rssi' else 'learned' if is_learned_policy else 'fixed_action', 'checkpoint_role': args.checkpoint if is_learned_policy else None, 'checkpoint_file': None if actor_path is None else actor_path.name, 'checkpoint_files': None if actor_paths is None else [path.name for path in actor_paths], 'fixed_action': fixed_action_name, 'fixed_action_index': fixed_action_index, 'baseline_policy': effective_baseline_policy, 'cluster_policy': config['cluster_policy'], 'num_aps_override': args.num_aps_override, 'backhaul_lo_override': args.backhaul_lo_override, 'backhaul_hi_override': args.backhaul_hi_override, 'rssi_cluster_size': rssi_size, 'rssi_threshold_hi': args.rssi_threshold_hi if args.baseline_policy == 'rssi' else None, 'rssi_threshold_lo': args.rssi_threshold_lo if args.baseline_policy == 'rssi' else None, 'actor_backbone': ('rssi' if args.baseline_policy == 'rssi' else 'fixed') if not is_learned_policy else getattr(all_args, 'actor_backbone', 'mlp'), 'critic_backbone': 'none' if not is_learned_policy else getattr(all_args, 'critic_backbone', 'mlp'), 'episodes': args.episodes, 'horizon': args.horizon, 'objective_horizon': int(env.env.objective_horizon), 'objective_seconds': args.horizon * float(env.env.slot_dt), 'evaluation_seed_start': args.seed_start, 'deterministic': execution_mode != 'stochastic', 'execution_mode': execution_mode, 'evaluation_phase': args.phase, 'independent_test': independent_test, 'checkpoint_selection': checkpoint_info, 'evaluation_protocol': evaluation_protocol, 'evaluation_seeds': seeds, 'time_averaged_system_se_bps_hz': float(np.mean(step_sum_se)), 'time_averaged_mean_ue_se_bps_hz': float(np.mean(step_sum_se) / env.num_agent), 'system_se_std_bps_hz': float(np.std(step_sum_se)), 'sum_rate_mbps': float(np.mean(step_sum_rates)), 'sum_rate_std_mbps': float(np.std(step_sum_rates)), 'per_ue_rate_p05_mbps': float(np.percentile(per_ue_rates, 5)), 'per_ue_rate_p50_mbps': float(np.percentile(per_ue_rates, 50)), 'per_ue_rate_p95_mbps': float(np.percentile(per_ue_rates, 95)), 'rate_requirement_se_bps_hz': rate_requirement_se, 'min_ue_se_bps_hz': min_ue_se_floor, 'min_ue_rate_mbps': min_ue_rate_floor, 'minimum_observed_ue_se_bps_hz': float(np.min(per_ue_se_samples)), 'se_floor_violation_rate': float(np.mean(per_ue_se_samples < min_ue_se_floor)) if min_ue_se_floor > 0.0 else 0.0, 'per_ue_se_cdf_file': cdf_filename, 'per_ue_se_cdf': {'samples': int(per_ue_se_samples.size)}, 'overload_ratio': float(np.mean(overload)), 'backhaul_scale': float(np.mean(backhaul_scale)), 'fronthaul_queue_ratio': float(np.mean(fronthaul_queue)), 'fronthaul_drop_ratio': float(np.mean(fronthaul_drop)), 'fronthaul_queue_delay_ms': float(np.mean(fronthaul_delay)), 'min_rate_requirement_mbps': float(env.env.rate_req_lo_mbps), 'qos_violation_rate': float(np.mean(qos_violation)), 'qos_shortfall_mbps': float(np.mean(qos_shortfall)), 'mean_ue_speed_mps': float(np.mean(mean_ue_speed)), 'cluster_change_rate': float(np.mean(cluster_change)), 'rho2': float(np.mean(rho2)), 'mode_share': {'JT': float(mode_share[0]), 'CB': float(mode_share[1]), 'NC': float(mode_share[2])}, 'cluster_size_share_cb_jt': {size: count / size_total for (size, count) in size_counts.items()}, 'joint_action_share': {name: count / max(1, total_decisions) for (name, count) in joint_action_counts.items()}, 'config': config}
+    source_files = (
+        'envs/env_core.py', 'envs/env_iicms_mobile.py', 'envs/physical_downlink.py',
+        'envs/fronthaul.py', 'utils/channel_api.py', 'evaluate_iicms.py',
+        'algorithms/algorithm/r_actor_critic.py', 'algorithms/utils/act.py',
+    )
+    source_root = Path(__file__).resolve().parent
+    result['source_sha256'] = {name: hashlib.sha256((source_root / name).read_bytes()).hexdigest() for name in source_files}
+    result.update(radio.summary())
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(out / cdf_filename, rate_mbps=rate_grid, rate_cdf=rate_cdf, se_bps_hz=se_grid, cdf=se_cdf, samples=np.asarray([per_ue_se_samples.size], dtype=np.int64))

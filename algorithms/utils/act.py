@@ -52,7 +52,7 @@ class PaperFactorizedACTLayer(nn.Module):
         mode = mode_dist.mode() if deterministic else mode_dist.sample()
         size = size_dist.mode() if deterministic else size_dist.sample()
         action = self._map_branches(mode, size)
-        log_prob = mode_dist.log_probs(mode) + size_dist.log_probs(size)
+        log_prob = mode_dist.log_probs(mode) + (mode != 2) * size_dist.log_probs(size)
         return (action, log_prob)
 
     def evaluate_actions(self, x, action, available_actions=None, active_masks=None, tokens=None):
@@ -64,8 +64,8 @@ class PaperFactorizedACTLayer(nn.Module):
             raise ValueError('Compact joint action is out of range')
         mode = self.mode_by_action[action_index].view(-1, 1)
         size = self.size_by_action[action_index].view(-1, 1)
-        log_prob = mode_dist.log_probs(mode) + size_dist.log_probs(size)
-        entropy = 0.5 * (mode_dist.entropy() + size_dist.entropy())
+        log_prob = mode_dist.log_probs(mode) + (mode != 2) * size_dist.log_probs(size)
+        entropy = mode_dist.entropy() + (1.0 - mode_dist.probs[:, 2]) * size_dist.entropy()
         if active_masks is not None:
             entropy = (entropy * active_masks.squeeze(-1)).sum() / active_masks.sum()
         else:

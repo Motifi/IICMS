@@ -60,6 +60,44 @@ def _std(values: Sequence[float]) -> float:
         return 0.0
     return float(np.std(values, ddof=1))
 
+
+class PhysicalEvaluation:
+    """Aggregate radio and transport measurements across complete decision steps."""
+
+    scalar_keys = (
+        'air_sum_rate_mbps', 'data_fronthaul_mbps', 'downlink_control_mbps', 'uplink_control_mbps',
+        'coordination_mbps', 'telemetry_mbps', 'downlink_csi_mbps', 'uplink_csi_mbps',
+        'cb_protected_ue_fraction', 'fronthaul_service_utilization',
+    )
+
+    def __init__(self):
+        self.rows: list[dict] = []
+        self.ages: list[np.ndarray] = []
+        self.mode_share = np.zeros(3)
+        self.tx_share = np.zeros(3)
+
+    def append(self, env) -> None:
+        core = env.env
+        metrics = getattr(core, '_last_physical_metrics', None)
+        if metrics is None:
+            return
+        step = core._last_step_summary
+        self.rows.append({key: step[key] for key in self.scalar_keys})
+        self.mode_share += metrics['applied_mode_shares'].mean(axis=0)
+        self.tx_share += metrics['transmitting_mode_shares'].mean(axis=0)
+        self.ages.append(metrics['csi_age_samples_ms'].astype(np.float32))
+
+    def summary(self) -> dict:
+        if not self.rows:
+            return {}
+        metrics = {key: _mean([row[key] for row in self.rows]) for key in self.rows[0]}
+        ages = np.concatenate(self.ages)
+        metrics['csi_age_p95_ms'] = float(np.percentile(ages, 95.0)) if ages.size else None
+        metrics['applied_mode_share'] = dict(zip(('JT', 'CB', 'NC'), (self.mode_share / len(self.rows)).tolist()))
+        metrics['transmitting_mode_share'] = dict(zip(('JT', 'CB', 'NC'), (self.tx_share / len(self.rows)).tolist()))
+        return metrics
+
+
 @torch.no_grad()
 def evaluate_episodes(env, all_args: Namespace, seeds: Sequence[int], horizon: int, actor: Callable[[np.ndarray], np.ndarray] | object) -> dict:
     """Evaluate deterministic episodes on fixed seeds with shared metrics."""
@@ -83,6 +121,7 @@ def evaluate_episodes(env, all_args: Namespace, seeds: Sequence[int], horizon: i
     episode_p05_rates = []
     episode_qos_violation = []
     total_decisions = 0
+    radio = PhysicalEvaluation()
     for seed in seeds:
         episode_args = Namespace(**vars(all_args))
         episode_args.seed = int(seed)
@@ -97,6 +136,7 @@ def evaluate_episodes(env, all_args: Namespace, seeds: Sequence[int], horizon: i
             action = actor.act(obs)
             env_actions = [encode_action(env, row) for row in action]
             (obs, _rewards, _dones, infos) = env.step(env_actions)
+            radio.append(env)
             rates = np.asarray([item['inst_rate'] for item in infos], dtype=float) / 1000000.0
             current_rates.extend(rates.tolist())
             per_ue_rates.extend(rates.tolist())
@@ -128,8 +168,9 @@ def evaluate_episodes(env, all_args: Namespace, seeds: Sequence[int], horizon: i
     system_se = float(np.mean(step_system_se))
     mean_ue_se = system_se / max(1, int(env.num_agent))
     mode_share = mode_counts / max(1.0, total_decisions)
-    return {'episodes': int(len(seeds)), 'horizon': int(horizon), 'seeds': [int(seed) for seed in seeds], 'system_se_bps_hz': system_se, 'mean_ue_se_bps_hz': mean_ue_se, 'sum_rate_mbps': float(np.mean(episode_sum_rates)), 'sum_rate_std_mbps': _std(episode_sum_rates), 'system_se_std_bps_hz': _std(episode_system_se), 'p05_rate_mbps': float(np.percentile(per_ue_rates, 5)), 'p50_rate_mbps': float(np.percentile(per_ue_rates, 50)), 'qos_violation_rate': _mean(qos_violation), 'qos_shortfall_mbps': _mean(qos_shortfall), 'overload_ratio': _mean(overload), 'backhaul_scale': _mean(backhaul_scale), 'fronthaul_drop_ratio': _mean(fronthaul_drop), 'fronthaul_queue_ratio': _mean(fronthaul_queue), 'cluster_change_rate': _mean(cluster_change), 'cluster_size_mean': _mean(size_values), 'mode_jt': float(mode_share[0]), 'mode_cb': float(mode_share[1]), 'mode_nc': float(mode_share[2]), 'episode_sum_rate_mbps': episode_sum_rates, 'episode_system_se_bps_hz': episode_system_se, 'episode_p05_rate_mbps': episode_p05_rates, 'episode_qos_violation_rate': episode_qos_violation}
+    return {'episodes': int(len(seeds)), 'horizon': int(horizon), 'seeds': [int(seed) for seed in seeds], 'system_se_bps_hz': system_se, 'mean_ue_se_bps_hz': mean_ue_se, 'sum_rate_mbps': float(np.mean(episode_sum_rates)), 'sum_rate_std_mbps': _std(episode_sum_rates), 'system_se_std_bps_hz': _std(episode_system_se), 'p05_rate_mbps': float(np.percentile(per_ue_rates, 5)), 'p50_rate_mbps': float(np.percentile(per_ue_rates, 50)), 'qos_violation_rate': _mean(qos_violation), 'qos_shortfall_mbps': _mean(qos_shortfall), 'overload_ratio': _mean(overload), 'backhaul_scale': _mean(backhaul_scale), 'fronthaul_drop_ratio': _mean(fronthaul_drop), 'fronthaul_queue_ratio': _mean(fronthaul_queue), 'cluster_change_rate': _mean(cluster_change), 'cluster_size_mean': _mean(size_values), 'mode_jt': float(mode_share[0]), 'mode_cb': float(mode_share[1]), 'mode_nc': float(mode_share[2]), 'episode_sum_rate_mbps': episode_sum_rates, 'episode_system_se_bps_hz': episode_system_se, 'episode_p05_rate_mbps': episode_p05_rates, 'episode_qos_violation_rate': episode_qos_violation, **radio.summary()}
 VALIDATION_SCALAR_FIELDS = ('validation_index', 'environment_steps', 'episodes', 'horizon', 'system_se_bps_hz', 'sum_rate_mbps', 'sum_rate_std_mbps', 'system_se_std_bps_hz', 'p05_rate_mbps', 'p50_rate_mbps', 'qos_violation_rate', 'qos_shortfall_mbps', 'overload_ratio', 'backhaul_scale', 'fronthaul_drop_ratio', 'fronthaul_queue_ratio', 'cluster_change_rate', 'cluster_size_mean', 'mode_jt', 'mode_cb', 'mode_nc')
+VALIDATION_SCALAR_FIELDS += PhysicalEvaluation.scalar_keys + ('csi_age_p95_ms',)
 
 def validation_plateau_report(history: Sequence[dict], relative_gain_tolerance: float=0.005, window_points: int=3) -> dict:
     """Estimate recent validation slope with fixed scenario effects."""
@@ -187,10 +228,14 @@ class ValidationRecorder:
         row = {'validation_index': len(self.history) + 1, 'environment_steps': int(environment_steps), **metrics}
         self.history.append(row)
         self.history_path.write_text(json.dumps(self.history, ensure_ascii=False, indent=2), encoding='utf-8')
-        scalar_row = {key: row.get(key) for key in VALIDATION_SCALAR_FIELDS}
         write_header = not self.csv_path.exists()
+        fieldnames = VALIDATION_SCALAR_FIELDS
+        if not write_header:
+            with self.csv_path.open('r', newline='', encoding='utf-8-sig') as stream:
+                fieldnames = next(csv.reader(stream), VALIDATION_SCALAR_FIELDS)
+        scalar_row = {key: row.get(key) for key in fieldnames}
         with self.csv_path.open('a', newline='', encoding='utf-8-sig') as stream:
-            writer = csv.DictWriter(stream, fieldnames=list(VALIDATION_SCALAR_FIELDS))
+            writer = csv.DictWriter(stream, fieldnames=list(fieldnames))
             if write_header:
                 writer.writeheader()
             writer.writerow(scalar_row)

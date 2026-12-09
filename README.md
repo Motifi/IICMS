@@ -21,7 +21,7 @@
 | `package_results.py` | 打包实验结果 |
 | `channel.npz` | 默认信道与场景数据 |
 | `requirements.txt` | Python 依赖 |
-| `figures/` | 最终 AP、前传、CDF 和训练曲线展示图 |
+| `figures/` | 固定增益参考模型的历史结果 |
 | `AGENTS.md` | 数据流、建模不变量、测试和协作规则 |
 
 ## 核心代码
@@ -29,7 +29,10 @@
 | 路径 | 作用 |
 |---|---|
 | `envs/env_iicms_mobile.py` | 移动性环境、观测、SINR、速率、回程、队列和 QoS |
-| `envs/env_core.py` | 信道、部署与基础速率模型 |
+| `envs/physical_downlink.py` | 快速收发块、因果 CSI、MRT/SLNR 与下行多用户 SINR |
+| `envs/fronthaul.py` | 逐 AP 信令序列化、用户数据队列和 JT 数据去重 |
+| `utils/channel_api.py` | 连续三段路径损耗、空间阴影场、复快衰落和场景文件 |
+| `envs/env_core.py` | 场景部署与历史固定增益参考 |
 | `envs/env_wrappers.py` | Dummy/Subprocess 向量环境 |
 | `algorithms/algorithm/r_mappo.py` | GAE 与 PPO 更新 |
 | `algorithms/algorithm/r_actor_critic.py` | Actor/Critic 构造 |
@@ -59,35 +62,40 @@
 | 移动模型 | Random Waypoint |
 | UE 速度 | 15 m/s |
 | 决策时隙 | 0.5 s |
-| Shadowing | 启用 |
-| CSI aging | 主实验关闭 |
+| 阴影衰落 | 独立于路径损耗生成的空间相关阴影场 |
+| 快尺度 | 默认 5 ms 无线块，0.5 s 更新一次簇和模式 |
+| CSI | 默认使用有限、可复用的 TDD 导频和带时间戳的 CSI，支持过期或预测预编码 |
 
 ### 动作空间
 
 | 模式 | 含义 | 候选簇大小 |
 |---|---|---|
-| JT | 多 AP 联合传输 | 2、3、4、5 |
-| CB | 主 AP 服务，其他 AP 协同抑制干扰 | 2、3、4、5 |
-| NC | 不协作 | 1 |
+| JT | 服务 AP 复制用户数据，共享 CSI 后做联合 SLNR | 2、3、4、5 |
+| CB | 只有主 AP 发送该 UE 的数据，簇内同频 AP 用本地 CSI 调整单 AP 流的波束以抑制向该 UE 的泄漏 | 2、3、4、5 |
+| NC | 单 AP 服务，UE 无跨 AP 保护请求 | 1 |
 
-AP 从每个 UE 当前最强的 5 个候选中选择。完整动作空间为
-`26 (JT) + 26 (CB) + 1 (NC) = 53` 个合法联合动作。
+按已送达的大尺度增益报告选 Top-`L`，主实验共有 9 个动作。没有跨 AP 保护任务的单 AP 流采用 MRT。NC 用户的服务 AP 可以响应其他用户的 CB 请求，实际波束决定它的信号和对所有 UE 的干扰。
+
+主实验的 JT 对同一路数据流做复振幅合并，默认加入每 AP 每无线块 5° 标准差的相位残差。`--jt_combining power` 可使用 WCL 式 (5) 的功率相加口径。`--radio_model legacy` 运行历史固定增益模型，缺少 `radio_model` 的旧 checkpoint 配置也按历史模型加载。
 
 ### 回程、前传与奖励
 
 | 参数 | 设置 |
 |---|---|
-| 每 AP 回程容量 | 550–650 Mbps 随机 |
-| JT 回程模型 | bottleneck |
-| 前传队列 | 有限队列，容量 0.5 s × 服务速率 |
-| 队列溢出 | 计入有效速率、丢包和 QoS 指标 |
-| 奖励 | `team_rate`，系统总速率 |
+| 每 AP 前传容量 | 上下行各按同一随机容量 550–650 Mbps 独立记账 |
+| 默认时延和信令 | 单程 0.25 ms，处理 0.15 ms，每条簇变更命令 64 字节，每 AP 每决策步 128 字节遥测 |
+| JT 数据和 CSI | 每个服务 AP 传相同数据流；CSI 按实际发出的 complex64 系数记录上下行字节 |
+| 前传队列 | 每 UE/AP 流体队列与 AP 数据缓存合计容量为 0.5 s × 服务速率 |
+| 到达与交付 | 数据按传输截止时间可用，JT 的相同数据只交付一次。切簇时仍在服务集合内的 AP 保留缓存，CPU 向新 AP 补发待交付数据 |
+| 奖励 | `team_rate`，系统交付总速率 |
 | 单位 | Mbps |
 | QoS 惩罚权重 | 0 |
 | QoS 最低速率要求 | 40 Mbps |
 | 折扣因子 / GAE λ | 0.99 / 0.95 |
 
-主实验为纯速率训练，QoS 与 P05 仅作为评价指标。
+主实验采用每 UE 200 Mbps 的设定输入流量。QoS 与 P05 用于评价。观测使用已经送达的遥测，训练环境每回合重新生成拓扑，评价使用独立场景种子。结果包含空口速率、交付速率、前传数据与信令分项、实际 CB 保护率和发射所用 CSI 年龄。队列积压除以服务速率给出排空时间估计。
+
+默认前传参数是可配置的模拟假设。快衰落采用离散 Doppler 谱，数据块以内的速率用代表发射时刻计算。模型假设接收端可估计等效信道，交付量以该块的可达比特数为限。
 
 ### 策略
 
@@ -96,10 +104,11 @@ AP 从每个 UE 当前最强的 5 个候选中选择。完整动作空间为
 | 策略共享 | 是 | 是 |
 | Actor | MLP | Transformer |
 | Critic | MLP | MLP |
-| Actor 学习率 | `2e-4` | `1e-4` |
+| Actor 学习率 | `1e-4` | `1e-4` |
 | Critic 学习率 | `1e-4` | `1e-4` |
 | 熵系数 | `0.005` | `0.005` |
-| Actor hidden | 192 | 128 |
+| Actor hidden | 128 | 128 |
+| 动作头 | 9 类平坦分类 | 9 类平坦分类 |
 | Critic hidden | 128 | 128 |
 | Transformer d_model | — | 64 |
 | Attention heads / layers | — | 4 / 2 |
@@ -233,7 +242,7 @@ CPU 回退：
 .\run_contention_600k.ps1 -Seed 1 -Python "C:\path\to\python.exe"
 ```
 
-Windows 的 `dummy` 环境会顺序执行多个 rollout 环境，速度慢于 Linux。
+Windows 的 `dummy` 环境会顺序执行多个 rollout 环境。复信道与前传模拟在 CPU 执行，GPU 用于策略计算。
 需要与服务器接近的并行速度时，建议在 VS Code 中连接 WSL。
 
 ### 6. Linux、macOS 或 WSL 正式训练
@@ -263,14 +272,14 @@ bash resume_contention_600k.sh 1 600000
 训练完成后，默认最佳 checkpoint 位于：
 
 ```text
-results/IICMSMobility/PureMobility/mappo/<实验名>_s<种子>/run1/models/
+results/IICMSMobility/PureMobility/mappo/<实验名>_s<种子>/runN/models/
 ```
 
 确定性测试示例：
 
 ```bash
 python evaluate_iicms.py \
-  --run_dir results/IICMSMobility/PureMobility/mappo/rate_contention_neighbor3_600000_tf_actor_s1/run1 \
+  --run_dir results/IICMSMobility/PureMobility/mappo/rate_physical_iicms_600000_tf_actor_s1/run1 \
   --seed_start 93000 \
   --episodes 20 \
   --horizon 100 \
@@ -281,6 +290,8 @@ python evaluate_iicms.py \
 
 随机执行测试需要在同一命令中加入 `--stochastic`。测试种子必须与
 validation/checkpoint 选择种子保持独立。
+
+要比较固定策略，可对同一个运行目录和同一组诊断种子依次使用 `--fixed_action NC`、`CB_L2`、`CB_L5`、`JT_L2` 和 `JT_L5`。`--fronthaul_latency_ms_override`、`--ue_speed_override`、`--csi_aging_override` 和 `--csi_precoder_override` 支持单因素对照。
 
 ## 参数与结果位置
 
@@ -294,7 +305,7 @@ python evaluate_iicms.py --help
 默认结果目录：
 
 ```text
-results/IICMSMobility/PureMobility/mappo/<实验名>_s<种子>/run1/
+results/IICMSMobility/PureMobility/mappo/<实验名>_s<种子>/runN/
 ```
 
 
