@@ -1,4 +1,4 @@
-"""Exercise exact shared MAPPO resume through the normal CPU training CLI."""
+"""Exercise exact shared MAPPO resume through the normal training CLI."""
 
 import argparse
 import csv
@@ -32,10 +32,10 @@ def assert_equal(a, b, key):
         raise AssertionError(f'{key}: {a!r} != {b!r}')
 
 
-def train(root, workers, updates, name, resume=None):
+def train(root, workers, updates, name, resume=None, gpu=False):
     horizon = 3
     stride = horizon * workers
-    cmd = [sys.executable, 'train_main.py', '--cuda', '--algorithm_name', 'mappo',
+    cmd = [sys.executable, 'train_main.py', '--algorithm_name', 'mappo',
            '--env_name', 'resume_audit', '--experiment_name', f'w{workers}_{name}',
            '--n_training_threads', '1', '--n_rollout_threads', str(workers),
            '--vec_env', 'subproc' if workers > 1 else 'dummy', '--hidden_size', '32',
@@ -48,6 +48,8 @@ def train(root, workers, updates, name, resume=None):
            '--num_env_steps', str(stride * updates), '--validation_interval_steps', str(stride),
            '--validation_episodes', '1', '--validation_horizon', '3', '--validation_seed_start', '87504',
            '--log_interval', '1', '--save_training_state', '--save_checkpoint_snapshots']
+    if not gpu:
+        cmd += ['--cuda']  # Historical CLI uses this flag to force CPU.
     if resume:
         cmd += ['--resume_training_state', str(resume / 'models/training_state.pt')]
     result = subprocess.run(cmd, capture_output=True, text=True, cwd=root,
@@ -78,14 +80,16 @@ def raw_rewards(run):
     return loadmat(run / 'reward_proposed.mat')['reward_proposed']
 
 
-def compare(root, workers):
-    full = train(root, workers, 2, 'full')
-    prefix = train(root, workers, 1, 'prefix')
-    resumed = train(root, workers, 2, 'resumed', prefix)
+def compare(root, workers, gpu=False):
+    full = train(root, workers, 2, 'full', gpu=gpu)
+    prefix = train(root, workers, 1, 'prefix', gpu=gpu)
+    resumed = train(root, workers, 2, 'resumed', prefix, gpu=gpu)
     states = [torch.load(run / 'models/training_state.pt', map_location='cpu', weights_only=False)
               for run in (full, resumed)]
     fields = ['steps', 'actor', 'critic', 'actor_optimizer', 'critic_optimizer', 'normalizer',
               'buffer', 'python', 'numpy', 'torch', 'cuda', 'next_validation_step', 'raw_rewards']
+    if gpu and (not states[0]['cuda'] or not states[0]['normalizer']):
+        raise AssertionError('GPU RNG and value normalization moments are required')
     for field in fields:
         assert_equal(states[0][field], states[1][field], field)
     full_rewards = raw_rewards(full)
@@ -105,7 +109,7 @@ def compare(root, workers):
     rewards = [compare_trajectory(a, b) for a, b in zip(states[0]['envs'], states[1]['envs'])]
     if len(rewards) != workers:
         raise AssertionError('worker count')
-    return dict(workers=workers, steps=states[0]['steps'], compared_fields=fields,
+    return dict(workers=workers, device='cuda' if gpu else 'cpu', steps=states[0]['steps'], compared_fields=fields,
                 future_steps_per_worker=4, future_rewards=rewards,
                 runs={name: str(path.relative_to(root)) for name, path in
                       [('full', full), ('prefix', prefix), ('resumed', resumed)]})
@@ -113,13 +117,14 @@ def compare(root, workers):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--gpu', action='store_true')
     parser.add_argument('--workers', nargs='+', type=int, default=[1, 2])
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()
     root = Path(__file__).resolve().parent
     result = []
     for workers in args.workers:
-        result.append(compare(root, workers))
+        result.append(compare(root, workers, args.gpu))
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(result, indent=2), encoding='utf8')
         print(f'Exact resume passed with {workers} worker(s)', flush=True)
