@@ -18,6 +18,9 @@ class PaperBase(nn.Module):
         self.instant = nn.Sequential(nn.Linear(self.agents * FEATURES, 32), nn.ReLU(),
                                      nn.Linear(32, 32), nn.ReLU())
         self.use_history = role == 'actor' and args.paper_actor in ('mobility', 'track_mlp')
+        self.history_difference = role == 'actor' and bool(getattr(args, 'paper_history_difference', 0))
+        if self.history_difference and (args.paper_actor not in ('transformer', 'track_mlp') or self.frames < 2):
+            raise ValueError('A history difference requires a multi-frame AP-track actor')
         self.track_transformer = None
         self.track_mlp = None
         if role == 'actor' and getattr(args, 'paper_motion_aux', 0.0):
@@ -51,11 +54,20 @@ class PaperBase(nn.Module):
         window = obs.reshape(-1, self.agents, self.frames, FRAME)
         current = window[:, :, -1, :FEATURES].flatten(1)
         output = self.instant(current)
-        if self.use_history and self.track_transformer is not None:
-            return output + self.track_transformer(window[:, 0])
-        if self.use_history and self.track_mlp is not None:
-            tokens, mask = track_token_features(window[:, 0])
-            return output + self.track_mlp(tokens, mask)
+        if self.track_transformer is not None or self.track_mlp is not None:
+            frames = window[:, 0]
+            if self.history_difference:
+                repeated = frames[:, -1:].expand_as(frames)
+                frames = torch.cat((frames, repeated), dim=0)
+            if self.track_transformer is not None:
+                residual = self.track_transformer(frames)
+            else:
+                tokens, mask = track_token_features(frames)
+                residual = self.track_mlp(tokens, mask)
+            if self.history_difference:
+                full, current = residual.chunk(2, dim=0)
+                residual = full - current
+            return output + residual
         if not self.use_history or self.frames == 1:
             return output
         history = window[:, 0, :-1]

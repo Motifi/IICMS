@@ -69,7 +69,7 @@ def centering_bank(teacher,v):
     return torch.from_numpy(np.concatenate(samples))
 
 
-def cell(v,seed,actor,w,b,teacher,steps,*,train_backbone=False,center_updates=False):
+def cell(v,seed,actor,w,b,teacher,steps,*,train_backbone=False,center_updates=False,greedy_credit=False):
     e=read(PANEL/f"v{v}/{actor}_s{seed}/evaluation.json")
     assert e["evaluation_phase"]=="validation" and e["evaluation_seeds"]==list(range(90500,90508))
     env,_=configure(e,seed)
@@ -113,8 +113,10 @@ def cell(v,seed,actor,w,b,teacher,steps,*,train_backbone=False,center_updates=Fa
                 ap=report_features(core)
                 base=base_scores(net,center,w,b,obs,ap)
                 focal=rng.choice(n,2,replace=False)
-                actions,ctx,conditional=branches(menu,core._candidate_ap_order(),ap,anchor,rng.permutation(n),
-                                                  base,peer,old_matrix,rng.random(n),focal)
+                sequence=rng.permutation(n)
+                uniforms=rng.random(n)  # Preserve focal users and UE order across treatment arms.
+                actions,ctx,conditional=branches(menu,core._candidate_ap_order(),ap,anchor,sequence,
+                                                  base,peer,old_matrix,None if greedy_credit else uniforms,focal)
                 factual=actions[0]
                 duplicate=1+np.arange(2)*9+factual[focal]
                 np.testing.assert_array_equal(actions[duplicate],np.tile(factual,(2,1)))
@@ -188,6 +190,7 @@ def main():
     p.add_argument("--steps",type=int,default=1600,choices=(400,800,1600,3200))
     p.add_argument("--train-backbone",action="store_true")
     p.add_argument("--center-updates",action="store_true")
+    p.add_argument("--greedy-credit",action="store_true",help="collect all focal action values with greedy peers and deterministic downstream reactions")
     a=p.parse_args()
     if a.center_updates and not a.train_backbone:
         p.error("--center-updates requires --train-backbone")
@@ -195,10 +198,10 @@ def main():
     teacher=ROOT/"analysis_outputs/paper_mobile/causal_teacher_training_v1"
     reg=read(teacher/"registration.json")
     assert reg["training_scenarios"]==list(range(410000,410016))
-    write(a.out/"registration.json",dict(new_steps=a.steps,training_pool=list(range(450000,450016)),
+    write(a.out/"registration.json",dict(new_steps=a.steps,greedy_credit=a.greedy_credit,training_pool=list(range(450000,450016)),
           eval_scenes=list(range(90500,90508)),seeds=[137,251],new_parameters=180,train_backbone=a.train_backbone,center_updates=a.center_updates,centering_bank_size=256 if a.center_updates else 0,backbone_lr=.0001 if a.train_backbone else 0,lr=.001,
           clip=.2,entropy=.01,epochs=5,rollout=400,minibatches=4,focal_users=2,profiles_per_training_step=18,
-          rule="train the zero-initialized common peer-context linear correction; optionally update the 9600-step PPO encoder and action head; keep fitted causal radio scores fixed; if center_updates is set, project out changes in the average backbone logits on 256 training observations; enumerate each focal action and resample later UEs with common uniforms; gamma zero conditional baseline"))
+          rule="train the zero-initialized common peer-context linear correction; optionally update the 9600-step PPO encoder and action head; keep fitted causal radio scores fixed; if center_updates is set, project out changes in the average backbone logits on 256 training observations; enumerate each focal action; greedy_credit uses greedy behavior and downstream reactions with a clipped all-action surrogate; otherwise sample with common uniforms; gamma zero conditional baseline"))
     previous=ROOT/"reports/paper-mobile/development/sequential-decoder/scenes.csv"
     with previous.open() as f:
         reference={(r["actor"],int(r["speed"]),int(r["train_seed"]),int(r["scenario"])):r for r in csv.DictReader(f) if r["sequential"]=="1"}
@@ -211,7 +214,8 @@ def main():
         for seed in (137,251):
             for actor in ("transformer","track_mlp"):
                 results,curve,matrix,net,center=cell(v,seed,actor,w,b,teacher,a.steps,
-                                                    train_backbone=a.train_backbone,center_updates=a.center_updates)
+                                                    train_backbone=a.train_backbone,center_updates=a.center_updates,
+                                                    greedy_credit=a.greedy_credit)
                 if a.center_updates:
                     np.save(a.out/f"center_v{v}_{actor}_s{seed}.npy",center)
                 if a.train_backbone:

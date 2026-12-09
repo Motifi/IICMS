@@ -2,7 +2,6 @@
 import argparse
 import csv
 import io
-import json
 import sys
 import zipfile
 from pathlib import Path
@@ -13,14 +12,20 @@ from utils.runtime_env import normalize_thread_environment
 normalize_thread_environment()
 import numpy as np
 import torch
-from algorithms.algorithm.r_actor_critic import R_Actor
+from scripts.replay_sequential_credit import archived_actor
 from evaluate_iicms import resolve_fixed_action
 from run_mobile_study import write
 from scripts.train_sequential_credit import (ANCHORS, action_menu, base_scores, branches, configure,
                                              report_features, score_profiles)
 
 
-def probe(e, v, scene, net, center, w, b):
+def select_with_default(scores, default):
+    best = scores.argmax(axis=-1)
+    keep = scores.max(axis=-1) <= scores[np.arange(len(scores)),default]+1e-7
+    return np.where(keep,default,best)
+
+
+def probe(e, v, scene, net, center, w, b, *, channel_samples=False):
     env, obs = configure(e,scene)
     core = env.env
     anchor = resolve_fixed_action(env,ANCHORS[v])[1]
@@ -30,6 +35,7 @@ def probe(e, v, scene, net, center, w, b):
     enc = np.eye(9,dtype=np.float32)
     order_rng = np.random.default_rng([71104,scene])
     probe_rng = np.random.default_rng([38031,scene])
+    channel_rng = np.random.default_rng([55607,scene])
     original = core._radio.channel_pair
     pair = None
     def capture(start,end):
@@ -48,6 +54,18 @@ def probe(e, v, scene, net, center, w, b):
         greedy,_,_ = branches(*args,focal=focal)
         if inspect:
             sampled,_,_ = branches(*args,uniforms=probe_rng.random(n),focal=focal)
+            if channel_samples:
+                from scripts.probe_paper_causal_channel_search import draw_channels
+                report=core._radio_report
+                if report.ready_at>core._radio.time+1e-9:
+                    raise ValueError("Future report")
+                chunks=[]
+                for _ in range(8):
+                    estimates,actual=draw_channels(report,core.antennas_per_ap,8,channel_rng)
+                    chunks.append(score_profiles(core,menu,greedy[1:],estimates,actual,"cuda").reshape(2,9))
+                short=select_with_default(chunks[0],greedy[0,focal])
+                longer=select_with_default(np.mean(chunks[:4],axis=0),greedy[0,focal])
+                hold=np.mean(chunks[4:],axis=0)
         obs,_,_,infos = env.step(enc[greedy[0]])
         if inspect:
             combined = np.concatenate([greedy[1:],sampled[1:],sampled[:1]])
@@ -57,6 +75,15 @@ def probe(e, v, scene, net, center, w, b):
             np.testing.assert_allclose(gq[np.arange(2),greedy[0,focal]],team,rtol=1e-9,atol=1e-7)
             np.testing.assert_allclose(sq[np.arange(2),sampled[0,focal]],rates[-1],rtol=1e-9,atol=1e-7)
             for j,u in enumerate(focal):
+                if channel_samples:
+                    default=greedy[0,u]
+                    yield dict(speed=v,scene=scene,step=step,ue=u,factual_mbps=team,
+                               action=default,action_8=short[j],action_32=longer[j],
+                               realized_gain_8=gq[j,short[j]]-team,realized_gain_32=gq[j,longer[j]]-team,
+                               validation_gain_8=hold[j,short[j]]-hold[j,default],
+                               validation_gain_32=hold[j,longer[j]]-hold[j,default],
+                               oracle_gain=gq[j].max()-team)
+                    continue
                 # Give the sampled scorer the best greedy-side value among *all*
                 # its tied maximizers. This avoids spurious disagreements on CB ties.
                 tied = sq[j] >= sq[j].max()-1e-7
@@ -70,27 +97,25 @@ def probe(e, v, scene, net, center, w, b):
 
 def main():
     torch.set_num_threads(1)
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--channel-samples",action="store_true")
+    args=parser.parse_args()
     base = ROOT/"reports/paper-mobile/development"
-    out = base/"prefix-credit-diagnostic"
+    out = base/("prefix-channel-sampling" if args.channel_samples else "prefix-credit-diagnostic")
     out.mkdir(exist_ok=True)
     scenes = list(range(450008,450016))
     write(out/"registration.json",dict(scenes=scenes,model_seed=137,training_slots=list(range(19,200,20)),
           focal_users=2,actor="transformer",weights="initial sequential-credit archive",speeds=[0,5,15,30],
+          independent_draw_blocks=8 if args.channel_samples else 0,draws_per_block=8,selection_draws=[8,32],held_draws=32,
           method="paired one-step training diagnostic; fixed greedy trajectory; privileged realized CSI used for retrospective scoring only"))
     with zipfile.ZipFile(base/"sequential-credit/policies.zip") as z, (out/"slots.csv").open("w",newline="") as stream:
         writer = None
         for v in (0,5,15,30):
-            tag = f"v{v}_transformer_s137"
-            e = json.loads(z.read(f"config/{tag}.json"))
-            env,_ = configure(e,137)
-            module = R_Actor(argparse.Namespace(**e["config"]),env.observation_space[0],env.action_space[0])
-            net = torch.nn.Sequential(module.base,module.act.action_out.linear).eval()
-            state = torch.load(io.BytesIO(z.read(f"actors/{tag}.pt")),weights_only=True)
-            net.load_state_dict(state["model"])
+            e,net,center,_=archived_actor(z,v,137,"transformer",initial=True)
             with np.load(io.BytesIO(z.read(f"ridge/{v}.npz"))) as coeff:
                 w,b = coeff["weights"],coeff["bias"]
             for scene in scenes:
-                for row in probe(e,v,scene,net,state["center"].numpy(),w,b):
+                for row in probe(e,v,scene,net,center,w,b,channel_samples=args.channel_samples):
                     if writer is None:
                         writer = csv.DictWriter(stream,fieldnames=list(row))
                         writer.writeheader()

@@ -57,6 +57,28 @@ def pack(path,run):
                     z.write(run/f"adapter_{tag}.npy",f"adapters/{tag}.npy")
 
 
+def archived_actor(z,v,seed,actor,*,initial):
+    """Restore the policy and deployed centering used for this archived cell."""
+    tag=key(v,seed,actor)
+    e=json.loads(z.read(f"config/{tag}.json"))
+    env,_=configure(e,seed)
+    module=R_Actor(argparse.Namespace(**e["config"]),env.observation_space[0],env.action_space[0])
+    net=torch.nn.Sequential(module.base,module.act.action_out.linear).eval()
+    state=torch.load(io.BytesIO(z.read(f"actors/{tag}.pt")),weights_only=True,map_location="cpu")
+    updated=f"updated/{tag}.pt"
+    if not initial and updated in z.namelist():
+        net.load_state_dict(torch.load(io.BytesIO(z.read(updated)),weights_only=True,map_location="cpu"))
+    else:
+        net.load_state_dict(state["model"])
+    adapter=np.load(io.BytesIO(z.read(f"adapters/{tag}.npy")),allow_pickle=False)
+    if initial:
+        adapter=np.zeros_like(adapter)
+    center=state["center"].numpy()
+    if not initial and f"centers/{tag}.npy" in z.namelist():
+        center=np.load(io.BytesIO(z.read(f"centers/{tag}.npy")),allow_pickle=False)
+    return e,net,center,adapter
+
+
 def verify(path,initial):
     with zipfile.ZipFile(path) as z:
         table="initial.csv" if initial else "trained.csv"
@@ -70,23 +92,7 @@ def verify(path,initial):
                 w,b=weights["weights"],weights["bias"]
             for seed in (137,251):
                 for actor in ("transformer","track_mlp"):
-                    tag=key(v,seed,actor)
-                    e=json.loads(z.read(f"config/{tag}.json"))
-                    env,_=configure(e,seed)
-                    module=R_Actor(argparse.Namespace(**e["config"]),env.observation_space[0],env.action_space[0])
-                    net=torch.nn.Sequential(module.base,module.act.action_out.linear).eval()
-                    state=torch.load(io.BytesIO(z.read(f"actors/{tag}.pt")),weights_only=True,map_location="cpu")
-                    updated=f"updated/{tag}.pt"
-                    if not initial and updated in z.namelist():
-                        net.load_state_dict(torch.load(io.BytesIO(z.read(updated)),weights_only=True,map_location="cpu"))
-                    else:
-                        net.load_state_dict(state["model"])
-                    adapter=np.load(io.BytesIO(z.read(f"adapters/{tag}.npy")),allow_pickle=False)
-                    if initial:
-                        adapter=np.zeros_like(adapter)
-                    center=state["center"].numpy()
-                    if not initial and f"centers/{tag}.npy" in z.namelist():
-                        center=np.load(io.BytesIO(z.read(f"centers/{tag}.npy")),allow_pickle=False)
+                    e,net,center,adapter=archived_actor(z,v,seed,actor,initial=initial)
                     for r in evaluate(e,v,seed,actor,net,center,w,b,adapter):
                         ref=rows[v,seed,actor,r["scenario"]]
                         assert ref["digest"]==r["digest"] and int(ref["nonanchor_decisions"])==r["nonanchor_decisions"]

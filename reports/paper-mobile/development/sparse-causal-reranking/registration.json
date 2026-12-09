@@ -1,0 +1,52 @@
+{
+  "speeds": [
+    0,
+    5,
+    15,
+    30
+  ],
+  "seeds": [
+    137,
+    251
+  ],
+  "scenarios": [
+    90500,
+    90501,
+    90502,
+    90503,
+    90504,
+    90505,
+    90506,
+    90507
+  ],
+  "model": "frozen initial sequential decoder",
+  "steps": 200,
+  "objective_seconds": 100,
+  "query_steps": [
+    9,
+    19,
+    29,
+    39,
+    49,
+    59,
+    69,
+    79,
+    89,
+    99,
+    109,
+    119,
+    129,
+    139,
+    149,
+    159,
+    169,
+    179,
+    189,
+    199
+  ],
+  "focal_users": 1,
+  "synthetic_draws_per_profile": 32,
+  "profiles_per_query": 9,
+  "focal_and_draw_rng": 49513,
+  "rule": "one uniform UE at each query, recompute greedy downstream choices for each focal action; maximize common-draw mean using arrived gains and rho2, preserve original action on ties; actual channel generated after decision"
+}

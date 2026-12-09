@@ -1,0 +1,99 @@
+"""Synthetic tests for the reusable greedy-prefix paired report."""
+import unittest
+
+import numpy as np
+
+from scripts import report_greedy_credit as report
+
+
+def _cell(rate: float):
+    return {
+        "config": {"num_env_steps": 9600},
+        "evaluation_protocol": {"environment_config": {"radio": "common", "reward_mode": "team_rate"}},
+        "evaluation_seeds": [90500],
+        "evaluation_phase": "validation",
+        "horizon": 200,
+        "objective_seconds": 100.0,
+        "sum_rate_mbps": rate,
+        "scenarios": [{"scenario_seed": 90500, "initial_state_digest": "d",
+                       "sum_rate_mbps": rate}],
+    }
+
+
+def _panels(rate: float):
+    return {(speed, 137): _cell(rate + speed) for speed in report.SPEEDS}
+
+
+def _scene_rows(rate: float = 100.0):
+    rows = []
+    for speed in report.SPEEDS:
+        for seed in (137, 251):
+            for actor in report.ACTORS:
+                for scene in report.SCENES:
+                    rows.append({
+                        "speed": str(speed), "train_seed": str(seed), "actor": actor,
+                        "scenario": str(scene), "digest": "d" * 64,
+                        "rate_mbps": str(rate + speed),
+                    })
+    return rows
+
+
+class ZeroDiffTests(unittest.TestCase):
+    def test_identical_panels_produce_zero_gain(self):
+        summary = report.compute(_panels(10.0), _panels(10.0))[0]
+        self.assertTrue(all(abs(value) < 1e-12 for value in summary["gain_mbps"]))
+        self.assertTrue(all(abs(value) < 1e-12 for value in summary["adjacent_mbps"]))
+        self.assertAlmostEqual(summary["slope"], 0.0)
+
+    def test_identical_interaction_is_zero(self):
+        interaction = np.zeros((4, 2, 8), dtype=float)
+        summary = report.interaction_summary(interaction)
+        self.assertAlmostEqual(summary["overall_mean_mbps"], 0.0)
+        for speed in report.SPEEDS:
+            self.assertAlmostEqual(summary["by_speed"][str(speed)]["mean_mbps"], 0.0)
+
+    def test_interaction_sign(self):
+        interaction = np.zeros((4, 2, 8), dtype=float)
+        # candidate TF change = +2, candidate MLP change = -1 -> interaction +3
+        interaction[:, :, :] = 3.0
+        summary = report.interaction_summary(interaction)
+        self.assertAlmostEqual(summary["overall_mean_mbps"], 3.0)
+        self.assertAlmostEqual(summary["by_speed"]["30"]["mean_mbps"], 3.0)
+
+
+class PairingRejectionTests(unittest.TestCase):
+    def test_digest_mismatch_in_cell_is_rejected(self):
+        template = _cell(10.0)
+        rates = {90500: 10.0}
+        with self.assertRaisesRegex(report.ReportError, "digest"):
+            report.make_cell(template, rates, {90500: "x" * 64}, "test")
+
+    def test_duplicate_scene_cell_is_rejected(self):
+        rows = _scene_rows()
+        rows.append(dict(rows[0]))
+        with self.assertRaisesRegex(report.ReportError, "duplicate"):
+            report.validate_scenes(rows, "synthetic")
+
+    def test_zero_self_rows_pass_grid(self):
+        result = report.validate_scenes(_scene_rows(), "synthetic")
+        self.assertEqual(len(result), 128)
+
+    def test_registration_budget_mismatch_is_rejected(self):
+        candidate = {"new_steps": 1600, "seeds": [137, 251],
+                     "eval_scenes": list(report.SCENES)}
+        sampling = {"new_steps": 800, "seeds": [137, 251],
+                    "eval_scenes": list(report.SCENES)}
+        with self.assertRaisesRegex(report.ReportError, "new_steps"):
+            report.validate_registration(candidate, sampling)
+
+    def test_registration_seed_mismatch_is_rejected(self):
+        candidate = {"new_steps": 1600, "seeds": [137, 251],
+                     "eval_scenes": list(report.SCENES)}
+        sampling = {"new_steps": 1600, "seeds": [137, 999],
+                    "eval_scenes": list(report.SCENES)}
+        with self.assertRaisesRegex(report.ReportError, "seeds"):
+            report.validate_registration(candidate, sampling)
+
+
+if __name__ == "__main__":
+    unittest.main()
