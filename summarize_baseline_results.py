@@ -16,7 +16,7 @@ def main() -> None:
     rows = []
     for path in paths:
         data = json.loads(path.read_text(encoding='utf-8'))
-        if data.get('policy_type') not in {'fixed_action', 'rssi_threshold'}:
+        if data.get('policy_type') not in {'fixed_action', 'rssi_threshold', 'causal_coordinate_greedy'}:
             continue
         mode_share = data.get('mode_share', {})
         size_share = data.get('cluster_size_share_cb_jt', {})

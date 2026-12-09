@@ -1,9 +1,11 @@
 import sys
 import os
+import random
 import socket
 import hashlib
 from argparse import Namespace
 from itertools import count
+from functools import partial
 from utils.runtime_env import normalize_thread_environment
 normalize_thread_environment()
 try:
@@ -12,37 +14,35 @@ except Exception:
     setproctitle = None
 import numpy as np
 from pathlib import Path
-import torch
 import json
 from config import get_config
 from envs.env_wrappers import make_vec_env
 
+def make_train_worker(all_args, rank):
+    if all_args.action_space == 'continuous':
+        from envs.env_continuous import ContinuousActionEnv as EnvCls
+    else:
+        from envs.env_iicms_mobile import IICMSMobileDiscreteActionEnv as EnvCls
+    env = EnvCls()
+    physical = all_args.action_space != 'continuous' and getattr(all_args, 'radio_model', 'legacy') == 'physical'
+    if hasattr(env, 'configure'):
+        worker_args = Namespace(**(vars(all_args) | {'seed': all_args.seed + rank * 1000})) if physical else all_args
+        env.configure(worker_args)
+    if physical:
+        env.env.resample_layout = True
+        env.env.episode_limit = all_args.episode_length
+    elif getattr(all_args, 'channel_file', None) and hasattr(env, 'load_channel'):
+        try:
+            env.load_channel(all_args.channel_file)
+        except Exception as e:
+            print(f'[WARN] load_channel failed on rank={rank}: {e}')
+    env.seed(all_args.seed + rank * 1000)
+    return env
+
+
 def make_train_env(all_args):
-
-    def get_env_fn(rank):
-
-        def init_env():
-            if all_args.action_space == 'continuous':
-                from envs.env_continuous import ContinuousActionEnv as EnvCls
-            else:
-                from envs.env_iicms_mobile import IICMSMobileDiscreteActionEnv as EnvCls
-            env = EnvCls()
-            physical = all_args.action_space != 'continuous' and getattr(all_args, 'radio_model', 'legacy') == 'physical'
-            if hasattr(env, 'configure'):
-                worker_args = Namespace(**(vars(all_args) | {'seed': all_args.seed + rank * 1000})) if physical else all_args
-                env.configure(worker_args)
-            if physical:
-                env.env.resample_layout = True
-                env.env.episode_limit = all_args.episode_length
-            elif getattr(all_args, 'channel_file', None) and hasattr(env, 'load_channel'):
-                try:
-                    env.load_channel(all_args.channel_file)
-                except Exception as e:
-                    print(f'[WARN] load_channel failed on rank={rank}: {e}')
-            env.seed(all_args.seed + rank * 1000)
-            return env
-        return init_env
-    return make_vec_env([get_env_fn(i) for i in range(all_args.n_rollout_threads)], getattr(all_args, 'vec_env', 'auto'))
+    workers = [partial(make_train_worker, all_args, rank) for rank in range(all_args.n_rollout_threads)]
+    return make_vec_env(workers, all_args.vec_env)
 
 def make_eval_env(all_args):
 
@@ -74,6 +74,7 @@ def parse_args(args, parser):
     return all_args
 
 def main(args):
+    import torch
     parser = get_config()
     all_args = parse_args(args, parser)
     if all_args.original_mappo:
@@ -91,6 +92,8 @@ def main(args):
         all_args.pathloss_model = 'classic'
     if not 0.0 <= all_args.backhaul_lo <= all_args.backhaul_hi:
         raise ValueError(f'Require 0 <= backhaul_lo <= backhaul_hi, got {all_args.backhaul_lo} and {all_args.backhaul_hi}')
+    if (all_args.save_training_state or all_args.resume_training_state) and (not all_args.share_policy or all_args.model_dir):
+        raise ValueError('Training state requires shared policy without a separate weights override')
     rollout_size = all_args.episode_length * all_args.n_rollout_threads
     if all_args.episode_length <= 0 or all_args.n_rollout_threads <= 0 or all_args.num_env_steps < rollout_size:
         raise ValueError('Training must permit at least one complete rollout across all workers')
@@ -140,7 +143,7 @@ def main(args):
     project_root_path = Path(__file__).resolve().parent
     tracked_sources = ['config.py', 'evaluate_iicms.py', 'envs/env_core.py', 'envs/env_iicms_mobile.py', 'envs/env_wrappers.py', 'algorithms/algorithm/r_actor_critic.py', 'algorithms/algorithm/r_mappo.py', 'algorithms/algorithm/rMAPPOPolicy.py', 'algorithms/utils/transformer.py', 'algorithms/utils/act.py', 'algorithms/utils/popart.py', 'utils/numpy_torch.py', 'utils/runtime_env.py', 'utils/valuenorm.py', 'utils/shared_buffer.py', 'utils/separated_buffer.py', 'utils/policy_evaluation.py', 'utils/util.py', 'algorithms/utils/mlp.py', 'runner/shared/env_runner.py', 'runner/shared/base_runner.py', 'runner/separated/env_runner.py', 'runner/separated/base_runner.py']
     source_hashes = {}
-    tracked_sources.extend(('envs/physical_downlink.py', 'envs/fronthaul.py', 'utils/channel_api.py'))
+    tracked_sources.extend(('train_main.py', 'utils/training_state.py', 'utils/causal_greedy.py', 'envs/physical_downlink.py', 'envs/fronthaul.py', 'utils/channel_api.py'))
     for rel in tracked_sources:
         path = project_root_path / rel
         if path.exists():
@@ -154,6 +157,7 @@ def main(args):
             setproctitle.setproctitle(f'{all_args.algorithm_name}-{all_args.env_name}-{all_args.experiment_name}@{all_args.user_name}')
     except Exception:
         pass
+    random.seed(all_args.seed)
     torch.manual_seed(all_args.seed)
     torch.cuda.manual_seed_all(all_args.seed)
     np.random.seed(all_args.seed)

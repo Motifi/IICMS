@@ -1,4 +1,5 @@
 from __future__ import annotations
+import time
 import argparse
 import json
 import re
@@ -100,6 +101,7 @@ def main() -> None:
     policy = make_policy(all_args, env, device)
     seeds = [args.seed_start + index for index in range(args.episodes)]
     steps = snapshot_steps(models_dir)
+    started = time.perf_counter()
     candidates = []
     if steps:
         for step in steps:
@@ -124,7 +126,7 @@ def main() -> None:
     shutil.copyfile(best_critic, models_dir / 'critic_best.pt')
     shutil.copyfile(models_dir / 'actor_best.pt', models_dir / 'actor.pt')
     shutil.copyfile(models_dir / 'critic_best.pt', models_dir / 'critic.pt')
-    result = {'run_dir': str(run_dir), 'selection_seed_start': args.seed_start, 'selection_episodes': args.episodes, 'selection_horizon': args.horizon, 'selection_metric': args.metric, 'max_qos_violation_rate': args.max_qos_violation_rate, 'selection_status': selection_status, 'scenario_seed_policy': 'selection_episode_seed', 'selected_step': best['step'], 'selected': best, 'candidates': candidates}
+    result = {'selection_seconds': time.perf_counter() - started, 'run_dir': str(run_dir), 'selection_seed_start': args.seed_start, 'selection_episodes': args.episodes, 'selection_horizon': args.horizon, 'selection_metric': args.metric, 'max_qos_violation_rate': args.max_qos_violation_rate, 'selection_status': selection_status, 'scenario_seed_policy': 'selection_episode_seed', 'selected_step': best['step'], 'selected': best, 'candidates': candidates}
     (run_dir / 'checkpoint_selection.json').write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')
     print(json.dumps(result, ensure_ascii=False, indent=2))
 if __name__ == '__main__':

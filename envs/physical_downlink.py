@@ -28,6 +28,11 @@ class PhysicalParameters:
     csi_precoder: str = 'predict'
     jt_combining: str = 'coherent'
     ap_phase_std_deg: float = 5.0
+    max_ap_streams: int = 4
+    downlink_data_fraction: float = 0.75
+    rate_mapping: str = 'gap_capped'
+    sinr_gap_db: float = 3.0
+    max_se_bps_hz: float = 8.0
 
     @classmethod
     def from_args(cls, args) -> PhysicalParameters:
@@ -36,11 +41,12 @@ class PhysicalParameters:
     def __post_init__(self):
         positive = (
             self.radio_block_ms, self.pilot_symbols, self.pilot_symbol_us, self.pilot_power_w,
-            self.shadow_decorrelation_m, self.csi_max_age_ms,
+            self.shadow_decorrelation_m, self.csi_max_age_ms, self.max_se_bps_hz,
         )
         nonnegative = (
             self.shadow_sigma_db, self.fronthaul_latency_ms, self.processing_ms,
             self.coordination_bytes, self.telemetry_bytes, self.traffic_mbps, self.ap_phase_std_deg,
+            self.sinr_gap_db,
         )
         if not all(np.isfinite(value) and value > 0 for value in positive):
             raise ValueError('Radio, pilot, shadow correlation and CSI lifetime parameters must be positive')
@@ -48,6 +54,18 @@ class PhysicalParameters:
             raise ValueError('Physical radio and transport parameters must be finite and nonnegative where applicable')
         if self.csi_precoder not in ('stale', 'predict') or self.jt_combining not in ('coherent', 'power'):
             raise ValueError('Unknown CSI precoder or JT combination rule')
+        if not isinstance(self.max_ap_streams, (int, np.integer)) or self.max_ap_streams < 1:
+            raise ValueError('max_ap_streams must be a positive integer')
+        if not 0.0 < self.downlink_data_fraction <= 1.0:
+            raise ValueError('downlink_data_fraction must be in (0, 1]')
+        if self.rate_mapping not in ('gap_capped', 'shannon'):
+            raise ValueError('Unknown link rate mapping')
+
+    def spectral_efficiency(self, sinr):
+        """Information bits per data resource, before the common DL time fraction."""
+        if self.rate_mapping == 'shannon':
+            return np.log2(1.0 + sinr)
+        return np.minimum(self.max_se_bps_hz, np.log2(1.0 + sinr / (10 ** (self.sinr_gap_db / 10))))
 
 
 @dataclass
@@ -79,6 +97,23 @@ def unit_vector(array: np.ndarray) -> np.ndarray:
     return np.divide(array, norm, out=np.zeros_like(array), where=norm > 0.0)
 
 
+def admit_streams(serving, eligible, limit, first):
+    """Reserve one stream at every serving AP or skip the whole UE for this block."""
+    demand = serving & eligible[:, None]
+    if np.all(demand.sum(axis=0) <= limit):
+        return eligible.copy()
+    available = np.full(serving.shape[1], limit)
+    admitted = np.zeros_like(eligible)
+    candidates = np.flatnonzero(eligible)
+    split = np.searchsorted(candidates, first)
+    for ue in np.concatenate((candidates[split:], candidates[:split])):
+        aps = serving[ue]
+        if np.all(available[aps] > 0):
+            available -= aps
+            admitted[ue] = True
+    return admitted
+
+
 def downlink_beams(
     local_csi: np.ndarray, local_error: np.ndarray, serving: np.ndarray,
     protection: np.ndarray, joint: dict[int, tuple[np.ndarray, np.ndarray]],
@@ -98,10 +133,11 @@ def downlink_beams(
     else:
         directions = local_csi
     beams = unit_vector(directions) * serving[..., None]
+    transmitting = serving.any(axis=1)
     for ue, (estimate, error) in joint.items():
         aps = np.flatnonzero(serving[ue])
         stacked = estimate[:, aps].reshape(estimate.shape[0], -1)
-        interfered = serving.any(axis=1)
+        interfered = transmitting.copy()
         interfered[ue] = False
         leakage = stacked[interfered].T @ stacked[interfered].conj()
         leakage.flat[::leakage.shape[0] + 1] += regularization + np.repeat(error[interfered][:, aps].sum(axis=0), antennas)
@@ -160,6 +196,8 @@ class PhysicalDownlink:
         self.processing = parameters.processing_ms * 1e-3
         self.max_age = parameters.csi_max_age_ms * 1e-3
         self.time = 0.0
+        self.first_ue = 0
+        self._correlations = {}
         self.payload_until = 0.0
         self.uplink = ControlLink(self.capacity)
         self.downlink = ControlLink(self.capacity)
@@ -176,8 +214,16 @@ class PhysicalDownlink:
         noise_variance = self.noise / (self.parameters.pilot_symbols * self.parameters.pilot_power_w)
         noise_shape = (channel.shape[0], group_count, *channel.shape[2:])
         noise = (self.rng.standard_normal(noise_shape) + 1j * self.rng.standard_normal(noise_shape)) * np.sqrt(noise_variance / 2)
-        pilot_signal = np.einsum('kg,tkma->tgma', self.pilot_assignment, channel) + noise
-        pilot_variance = np.einsum('kg,tkm->tgm', self.pilot_assignment, beta) + noise_variance
+        # Pilot k belongs to group k % group_count. Sum only occupied indices in
+        # UE order, keeping the precision of the original float64 assignment.
+        pilot_signal = np.zeros(noise_shape, dtype=np.complex128)
+        pilot_variance = np.zeros(noise_shape[:-1], dtype=np.float64)
+        for first in range(0, channel.shape[1], group_count):
+            count = min(group_count, channel.shape[1] - first)
+            pilot_signal[:, :count] += channel[:, first:first + count]
+            pilot_variance[:, :count] += beta[:, first:first + count]
+        pilot_signal += noise
+        pilot_variance += noise_variance
         groups = np.argmax(self.pilot_assignment, axis=1)
         weight = beta / pilot_variance[:, groups]
         estimate = (weight[..., None] * pilot_signal[:, groups]).astype(np.complex64)
@@ -186,9 +232,11 @@ class PhysicalDownlink:
     def _predict(self, estimate, error, beta_pilot, age):
         if self.parameters.csi_precoder == 'stale':
             return estimate, error
-        rho = self.fading.correlation(np.full((estimate.shape[0], 1), age))
-        variance = np.abs(rho) ** 2
-        mean = estimate * rho.astype(np.complex64)[..., None]
+        if age not in self._correlations:
+            rho = self.fading.correlation(np.full((estimate.shape[0], 1), age))
+            self._correlations[age] = (rho.astype(np.complex64)[..., None], np.abs(rho) ** 2)
+        rho, variance = self._correlations[age]
+        mean = estimate * rho
         return mean, variance * error + (1.0 - variance) * beta_pilot
 
     def _coordination_ready(self, requested: Schedule, end: float) -> np.ndarray:
@@ -249,7 +297,14 @@ class PhysicalDownlink:
         cutoffs = np.maximum.accumulate(np.r_[self.payload_until, np.maximum(tx_times - self.latency, 0.0)])
         activation = self._coordination_ready(requested, end)
         original = self.schedule
-        schedules = [original.with_updates(requested, activation <= cutoff + 1e-12) for cutoff in cutoffs[:-1]]
+        schedules = []
+        previous_ready = None
+        for cutoff in cutoffs[:-1]:
+            ready = activation <= cutoff + 1e-12
+            if previous_ready is None or not np.array_equal(ready, previous_ready):
+                current = original.with_updates(requested, ready)
+                previous_ready = ready
+            schedules.append(current)
         fractions = (np.r_[pilot_times, tx_times] - start) / self.step_s
         beta = beta_before * np.power(beta_after / np.maximum(beta_before, 1e-30), fractions[:, None, None])
         channels = self.fading.sample(np.r_[pilot_times, tx_times]) * np.sqrt(beta[..., None]).astype(np.float32)
@@ -275,6 +330,8 @@ class PhysicalDownlink:
         sent = np.zeros(ap_count)
         delivered_copies = np.zeros(ap_count)
         ap_streams = np.zeros(ap_count)
+        peak_streams = np.zeros(ap_count, dtype=int)
+        served_blocks = np.zeros((ue_count, ap_count), dtype=int)
         ap_power = np.zeros(ap_count)
         max_ap_power = np.zeros(ap_count)
         active_cb = np.zeros(ue_count)
@@ -286,6 +343,10 @@ class PhysicalDownlink:
         previous_discard = self.payload.discarded.copy()
         previous_buffer = self.payload.buffered_by_ap
         traffic = np.full(ue_count, self.parameters.traffic_mbps * 1e6 * self.block_s)
+        # Full eligibility and the configured cluster determine an admission order.
+        # Reuse only decisions with the exact same order, report readiness and queues' ready mask.
+        admissions = {}
+        self._correlations.clear()
         for index, schedule in enumerate(schedules):
             offered += self.payload.reconfigure(schedule.serving)
             block_offered, block_sent = self.payload.send(traffic, payload_bits[index])
@@ -293,6 +354,12 @@ class PhysicalDownlink:
             sent += block_sent
             active = self.payload.ready_bits() > 1e-9
             joint, age = self._joint_estimates(schedule, active, tx_times[index], tx_channel[index], tx_beta[index])
+            key = (id(schedule), active.tobytes(), self.first_ue)
+            if key not in admissions:
+                admissions[key] = admit_streams(schedule.serving, active, self.parameters.max_ap_streams, self.first_ue)
+            active = admissions[key]
+            self.first_ue = (self.first_ue + 1) % ue_count
+            joint = {ue: report for ue, report in joint.items() if active[ue]}
             local_age = tx_times[index] - pilot_times[index]
             age[schedule.mode != 0] = local_age
             if not self.aging:
@@ -311,16 +378,20 @@ class PhysicalDownlink:
             block_signal, block_interference, block_sinr, block_leakage = downlink_links(
                 tx_channel[index], beams, self.noise, self.parameters.jt_combining,
             )
-            block_air = self.bandwidth * self.data_s * np.log2(1.0 + block_sinr)
+            block_air = (self.bandwidth * self.data_s * self.parameters.downlink_data_fraction
+                         * self.parameters.spectral_efficiency(block_sinr))
             block_delivered = self.payload.deliver(block_air)
             delivered += block_delivered
-            delivered_copies += block_delivered @ schedule.serving
+            delivered_copies += block_delivered @ serving
             air_bits += block_air
             signal += block_signal
             interference += block_interference
             sinr += block_sinr
             leakage += block_leakage
-            ap_streams += serving.sum(axis=0)
+            streams = serving.sum(axis=0)
+            ap_streams += streams
+            peak_streams = np.maximum(peak_streams, streams)
+            served_blocks += serving
             block_power = (np.abs(beams) ** 2).sum(axis=(0, 2))
             ap_power += block_power
             max_ap_power = np.maximum(max_ap_power, block_power)
@@ -354,7 +425,8 @@ class PhysicalDownlink:
             'sinr': sinr / self.blocks,
             'offered_load': offered / self.step_s, 'effective_load': sent / self.step_s,
             'ap_scale': ap_scale, 'backhaul_scale': np.divide(delivered, air_bits, out=np.ones_like(delivered), where=air_bits > 0),
-            'served_by_ap': self.schedule.serving, 'overloaded': offered > payload_bits.sum(axis=0) + 1e-6,
+            'served_by_ap': served_blocks > 0, 'serving_fraction': served_blocks / self.blocks,
+            'max_ap_streams': peak_streams, 'overloaded': offered > payload_bits.sum(axis=0) + 1e-6,
             'fronthaul_queue_bits': waiting, 'fronthaul_queue_capacity_bits': self.payload.capacity,
             'fronthaul_queue_ratio': np.divide(waiting, self.payload.capacity, out=np.zeros_like(waiting), where=self.payload.capacity > 0),
             'fronthaul_arrival_bits': offered, 'fronthaul_served_bits': sent,

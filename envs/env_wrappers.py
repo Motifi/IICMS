@@ -17,6 +17,11 @@ def _worker(remote, parent_remote, env_fn):
                     result = env.step_compact(data)
                 else:
                     result = env.step(data)
+            elif command == 'snapshot':
+                result = env
+            elif command == 'restore':
+                env = data
+                result = None
             elif command == 'reset':
                 result = env.reset()
             elif command == 'close':
@@ -97,6 +102,14 @@ class DummyVecEnv:
     def reset(self):
         obs = [env.reset() for env in self.envs]
         return np.array(obs)
+
+    def snapshot(self):
+        return self.envs
+
+    def restore_snapshot(self, states):
+        if len(states) != self.num_envs:
+            raise ValueError('Rollout worker count changed')
+        self.envs = states
 
     def close(self):
         for env in self.envs:
@@ -181,6 +194,19 @@ class SubprocVecEnv:
             remote.send(('reset', None))
         return np.array([self._receive(remote) for remote in self.parent_remotes])
 
+    def snapshot(self):
+        for remote in self.parent_remotes:
+            remote.send(('snapshot', None))
+        return [self._receive(remote) for remote in self.parent_remotes]
+
+    def restore_snapshot(self, states):
+        if len(states) != self.num_envs:
+            raise ValueError('Rollout worker count changed')
+        for remote, state in zip(self.parent_remotes, states):
+            remote.send(('restore', state))
+        for remote in self.parent_remotes:
+            self._receive(remote)
+
     def close(self):
         for remote in self.parent_remotes:
             try:
@@ -204,10 +230,8 @@ def make_vec_env(env_fns, vec_env='auto'):
     if kind not in {'auto', 'dummy', 'subproc'}:
         raise ValueError(f'Unknown vec_env mode: {vec_env}')
     can_fork = 'fork' in mp.get_all_start_methods()
-    if kind == 'subproc' and (not can_fork):
-        raise RuntimeError("vec_env='subproc' requires fork support (Linux).")
     if kind == 'dummy' or len(env_fns) == 1 or (kind == 'auto' and (not can_fork)):
         print(f'[vec_env] mode=dummy workers={len(env_fns)}', flush=True)
         return DummyVecEnv(env_fns)
     print(f'[vec_env] mode=subproc workers={len(env_fns)}', flush=True)
-    return SubprocVecEnv(env_fns)
+    return SubprocVecEnv(env_fns, start_method="fork" if can_fork else "spawn")

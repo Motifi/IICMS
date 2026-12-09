@@ -6,7 +6,7 @@ import numpy as np
 from envs.env_iicms_mobile import IICMSMobileDiscreteActionEnv
 from envs.fronthaul import ControlLink, PayloadQueues
 from envs.physical_downlink import (
-    PhysicalDownlink, PhysicalParameters, Schedule, downlink_beams, downlink_links,
+    PhysicalDownlink, PhysicalParameters, Schedule, admit_streams, downlink_beams, downlink_links,
 )
 from evaluate_iicms import resolve_fixed_action
 from utils.channel_api import DopplerFading, SpatialShadow, three_slope_gain
@@ -32,6 +32,58 @@ def make_radio(latency_ms=0.0, capacity_bps=1e9, retain=True) -> PhysicalDownlin
 
 
 class PhysicalRadioTest(unittest.TestCase):
+    def test_reused_pilot_sum_matches_dense_assignment_for_a_partial_group(self):
+        params = PhysicalParameters(pilot_symbols=2)
+        serving = Schedule.from_clusters(np.full(5, 2), [[0]] * 5, 1)
+        radio = PhysicalDownlink(params, [600e6], 4, np.zeros(5), 1.9, 20e6, 0.2, 0.05,
+                                 True, 0.5, True, serving, np.random.default_rng(781))
+        rng = np.random.default_rng(77)
+        shape = (3, 5, 1, 4)
+        channel = (rng.normal(size=shape) + 1j * rng.normal(size=shape)).astype(np.complex64)
+        beta = rng.uniform(1e-12, 1e-8, shape[:-1])
+        noise_var = radio.noise / (params.pilot_symbols * params.pilot_power_w)
+        reference_rng = np.random.default_rng()
+        reference_rng.bit_generator.state = radio.rng.bit_generator.state
+        noise_shape = (3, 2, 1, 4)
+        noise = (reference_rng.standard_normal(noise_shape) + 1j * reference_rng.standard_normal(noise_shape)) * np.sqrt(noise_var / 2)
+        assignment = radio.pilot_assignment
+        groups = assignment.argmax(axis=1)
+        signal = np.einsum('kg,tkma->tgma', assignment, channel) + noise
+        gain = beta / (np.einsum('kg,tkm->tgm', assignment, beta) + noise_var)[:, groups]
+        estimate, error = radio._pilots(channel, beta)
+        np.testing.assert_array_equal(estimate, (gain[..., None] * signal[:, groups]).astype(np.complex64))
+        np.testing.assert_array_equal(error, beta * (1.0 - gain))
+
+    def test_joint_admission_is_atomic_and_rotates_through_saturated_ues(self):
+        serving = np.array([[1, 0], [1, 1], [0, 1]], dtype=bool)
+        eligible = np.ones(3, dtype=bool)
+        for first, expected in enumerate(([1, 0, 1], [0, 1, 0], [1, 0, 1])):
+            admitted = admit_streams(serving, eligible, 1, first)
+            np.testing.assert_array_equal(admitted, expected)
+            self.assertTrue(np.all(serving[admitted].sum(axis=0) <= 1))
+
+    def test_rate_mapping_and_resource_fraction(self):
+        params = PhysicalParameters(sinr_gap_db=10, max_se_bps_hz=2)
+        np.testing.assert_allclose(params.spectral_efficiency(np.array([0, 10, 1000])), [0, 1, 2])
+        shannon = PhysicalParameters(rate_mapping='shannon', downlink_data_fraction=1)
+        np.testing.assert_allclose(shannon.spectral_efficiency(np.array([0, 1, 15])), [0, 1, 4])
+        for settings in ({'downlink_data_fraction': 0}, {'max_ap_streams': 0}, {'rate_mapping': 'unknown'}):
+            with self.assertRaises(ValueError):
+                PhysicalParameters(**settings)
+
+    def test_one_stream_joint_schedule_charges_actual_copies_and_power(self):
+        schedule = make_schedule(0, 0)
+        params = PhysicalParameters(max_ap_streams=1, fronthaul_latency_ms=0, processing_ms=0)
+        radio = PhysicalDownlink(params, np.full(2, 600e6), 4, np.zeros(2), 1.9, 20e6,
+                                 0.2, 0.05, True, 0.5, True, schedule, np.random.default_rng(781))
+        beta = np.full((2, 2), 1e-8)
+        result = radio.advance(schedule, beta, beta)
+        np.testing.assert_array_equal(result['max_ap_streams'], [1, 1])
+        np.testing.assert_allclose(result['serving_fraction'], 0.5)
+        self.assertTrue(np.all(result['rate'] > 0))
+        np.testing.assert_allclose(result['fronthaul_delivered_copies_bits'], result['rate'].sum() * radio.step_s)
+        self.assertTrue(np.all(result['max_ap_power'] <= radio.power + 1e-6))
+
     def test_cb_can_help_its_target_and_reduce_the_total(self):
         serving = np.eye(2, dtype=bool)
         protected = np.array([[False, True], [False, False]])

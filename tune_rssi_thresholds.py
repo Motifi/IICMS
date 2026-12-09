@@ -1,4 +1,5 @@
 from __future__ import annotations
+import hashlib
 import argparse
 import csv
 import json
@@ -30,7 +31,33 @@ def resolve_run_dir(path: Path) -> Path:
         return max(runs)[1]
     raise FileNotFoundError(f'No config.json found in --run_dir or its runN subdirectories: {path}')
 
-def evaluate_policy(config: dict, cluster_policy: str, low: float, high: float, seeds: list[int], horizon: int, cluster_size: int) -> dict:
+def evaluate_policy(config: dict, cluster_policy: str, low: float, high: float, seeds: list[int], horizon: int, cluster_size: int, cache_dir: Path | None = None) -> dict:
+    if cache_dir is not None:
+        # Persist complete episodes atomically. Screening and finalist ranking reuse
+        # identical seed/config/threshold trajectories through this same cache.
+        episodes = []
+        for seed in seeds:
+            path = cache_dir / f'{cluster_policy}_L{cluster_size}_{low}_{high}_s{seed}.json'
+            if path.is_file():
+                row = json.loads(path.read_text())
+            else:
+                row = evaluate_policy(config, cluster_policy, low, high, [seed], horizon, cluster_size)
+                temp = path.with_suffix('.tmp')
+                temp.write_text(json.dumps(row))
+                temp.replace(path)
+                print(f'[calibration] {path.name} {row["sum_rate_mbps"]:.2f} Mbps', flush=True)
+            episodes.append(row)
+        rates = [row['sum_rate_mbps'] for row in episodes]
+        steps = np.concatenate([row['step_sum_rates_mbps'] for row in episodes])
+        merged = dict(episodes[0])
+        merged.pop('step_sum_rates_mbps')
+        merged.update(validation_seeds=seeds, episode_sum_rates_mbps=rates,
+                      episode_rate_sd_mbps=float(np.std(rates)), p05_step_rate_mbps=float(np.percentile(steps, 5)))
+        for key in ('sum_rate_mbps', 'qos_violation_rate', 'overload_ratio', 'fronthaul_queue_delay_ms'):
+            merged[key] = float(np.mean([row[key] for row in episodes]))
+        merged['mode_share'] = {m: float(np.mean([row['mode_share'][m] for row in episodes]))
+                                for m in ('JT', 'CB', 'NC')}
+        return merged
     cfg = dict(config)
     cfg['cluster_policy'] = cluster_policy
     env = IICMSMobileDiscreteActionEnv()
@@ -62,11 +89,11 @@ def evaluate_policy(config: dict, cluster_policy: str, low: float, high: float, 
             mode_counts += np.bincount(modes, minlength=3)
         episode_rates.append(float(np.mean(current_episode_rates)))
     total_modes = max(1, int(mode_counts.sum()))
-    return {'cluster_policy': cluster_policy, 'rssi_threshold_lo': float(low), 'rssi_threshold_hi': float(high), 'validation_seeds': seeds, 'horizon': int(horizon), 'sum_rate_mbps': float(np.mean(per_step_rates)), 'episode_rate_sd_mbps': float(np.std(episode_rates)), 'p05_step_rate_mbps': float(np.percentile(per_step_rates, 5)), 'qos_violation_rate': float(np.mean(qos)), 'overload_ratio': float(np.mean(overload)), 'fronthaul_queue_delay_ms': float(np.mean(queue_delay)), 'mode_share': {'JT': float(mode_counts[0] / total_modes), 'CB': float(mode_counts[1] / total_modes), 'NC': float(mode_counts[2] / total_modes)}}
+    return {'cluster_policy': cluster_policy, 'rssi_threshold_lo': float(low), 'rssi_threshold_hi': float(high), 'validation_seeds': seeds, 'episode_sum_rates_mbps': episode_rates, 'step_sum_rates_mbps': per_step_rates, 'horizon': int(horizon), 'sum_rate_mbps': float(np.mean(per_step_rates)), 'episode_rate_sd_mbps': float(np.std(episode_rates)), 'p05_step_rate_mbps': float(np.percentile(per_step_rates, 5)), 'qos_violation_rate': float(np.mean(qos)), 'overload_ratio': float(np.mean(overload)), 'fronthaul_queue_delay_ms': float(np.mean(queue_delay)), 'mode_share': {'JT': float(mode_counts[0] / total_modes), 'CB': float(mode_counts[1] / total_modes), 'NC': float(mode_counts[2] / total_modes)}}
 
-def evaluate_pair(config: dict, low: float, high: float, seeds: list[int], horizon: int, cluster_size: int) -> dict:
-    static = evaluate_policy(config, 'static', low, high, seeds, horizon, cluster_size)
-    dynamic = evaluate_policy(config, 'dynamic', low, high, seeds, horizon, cluster_size)
+def evaluate_pair(config: dict, low: float, high: float, seeds: list[int], horizon: int, cluster_size: int, cache_dir: Path | None = None) -> dict:
+    static = evaluate_policy(config, 'static', low, high, seeds, horizon, cluster_size, cache_dir)
+    dynamic = evaluate_policy(config, 'dynamic', low, high, seeds, horizon, cluster_size, cache_dir)
     return {'rssi_threshold_lo': float(low), 'rssi_threshold_hi': float(high), 'shared_mean_rate_mbps': 0.5 * (static['sum_rate_mbps'] + dynamic['sum_rate_mbps']), 'static': static, 'dynamic': dynamic}
 
 def rank_key(result: dict) -> tuple[float, float, float]:
@@ -112,11 +139,11 @@ def main() -> None:
     parser.add_argument('--validation_seed_start', type=int, default=92000)
     parser.add_argument('--screen_episodes', type=int, default=5)
     parser.add_argument('--final_episodes', type=int, default=20)
-    parser.add_argument('--horizon', type=int, default=100)
+    parser.add_argument('--horizon', type=int, default=200)
     parser.add_argument('--cluster_size', type=int, default=5)
-    parser.add_argument('--low_grid', default='0.05,0.1,0.25,0.5,1,2,4')
-    parser.add_argument('--high_grid', default='0.5,1,2,4,8,16,32,64,128,256')
-    parser.add_argument('--finalists', type=int, default=5)
+    parser.add_argument('--low_grid', default='0.5,2')
+    parser.add_argument('--high_grid', default='8,32')
+    parser.add_argument('--finalists', type=int, default=4)
     parser.add_argument('--out', default=None)
     args = parser.parse_args()
     if args.screen_episodes < 1 or args.final_episodes < 1:
@@ -134,18 +161,29 @@ def main() -> None:
     low_grid = parse_grid(args.low_grid)
     high_grid = parse_grid(args.high_grid)
     pairs = [(low, high) for low in low_grid for high in high_grid if low < high]
-    for required in ((1.0, 20.0),):
-        if required not in pairs:
-            pairs.append(required)
+    if not pairs:
+        parser.error('threshold grid contains no ordered pairs')
+    out_dir = Path(args.out) if args.out else run_dir / 'rssi_threshold_calibration'
+    root = Path(__file__).resolve().parent
+    files = ('envs/env_core.py', 'envs/env_iicms_mobile.py', 'envs/fronthaul.py',
+             'envs/physical_downlink.py', 'utils/channel_api.py', 'evaluate_iicms.py', 'tune_rssi_thresholds.py')
+    manifest = {name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in files}
+    identity = json.dumps([config, manifest, args.horizon], sort_keys=True)
+    cache_dir = out_dir / 'episodes' / hashlib.sha256(identity.encode()).hexdigest()
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    (cache_dir / 'manifest.json').write_text(json.dumps({
+        'config': config, 'source_sha256': manifest, 'horizon': args.horizon,
+    }, indent=2))
     screen_seeds = [args.validation_seed_start + index for index in range(args.screen_episodes)]
-    screening = [evaluate_pair(config, low, high, screen_seeds, args.horizon, args.cluster_size) for (low, high) in pairs]
+    screening = [evaluate_pair(config, low, high, screen_seeds, args.horizon, args.cluster_size, cache_dir) for (low, high) in pairs]
     finalist_pairs = [(item['rssi_threshold_lo'], item['rssi_threshold_hi']) for item in sorted(screening, key=rank_key, reverse=True)[:args.finalists]]
     final_seeds = [args.validation_seed_start + index for index in range(args.final_episodes)]
-    final = [evaluate_pair(config, low, high, final_seeds, args.horizon, args.cluster_size) for (low, high) in finalist_pairs]
+    final = [evaluate_pair(config, low, high, final_seeds, args.horizon, args.cluster_size, cache_dir) for (low, high) in finalist_pairs]
     selected_shared = max(final, key=rank_key)
     selected_static = max(final, key=lambda item: (item['static']['sum_rate_mbps'], -item['static']['qos_violation_rate']))
     selected_dynamic = max(final, key=lambda item: (item['dynamic']['sum_rate_mbps'], -item['dynamic']['qos_violation_rate']))
     result = {'selection_objective': 'maximize mean of SC-RSSI and DC-RSSI system rate; use lower QoS violation as tie-break', 'validation_seed_range': [args.validation_seed_start, args.validation_seed_start + args.final_episodes - 1], 'screen_episodes': args.screen_episodes, 'final_episodes': args.final_episodes, 'horizon': args.horizon, 'rssi_cluster_size': args.cluster_size, 'candidate_pairs': [{'lo': low, 'hi': high} for (low, high) in pairs], 'screening': screening, 'final': final, 'selected': {'shared': {'rssi_threshold_lo': selected_shared['rssi_threshold_lo'], 'rssi_threshold_hi': selected_shared['rssi_threshold_hi'], 'shared_mean_rate_mbps': selected_shared['shared_mean_rate_mbps'], 'static': selected_shared['static'], 'dynamic': selected_shared['dynamic']}, 'per_policy': {'static': selected_static['static'], 'dynamic': selected_dynamic['dynamic']}}}
+    result.update(config=config, source_sha256=manifest, episodes_dir=str(cache_dir))
     result['boundary_warnings'] = boundary_warnings(result['selected'], low_grid, high_grid)
     out_dir = Path(args.out) if args.out else run_dir / 'rssi_threshold_calibration'
     write_outputs(out_dir, result)

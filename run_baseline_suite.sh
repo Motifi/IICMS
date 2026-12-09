@@ -7,9 +7,9 @@ cd "$SCRIPT_DIR"
 PYTHON_BIN="${PYTHON_BIN:-python}"
 RUN_DIR="${RUN_DIR:-}"
 OUTPUT_ROOT="${OUTPUT_ROOT:-}"
-EVAL_SEED="${EVAL_SEED:-93000}"
+EVAL_SEED="${EVAL_SEED:?set a registered panel seed}"
 EVAL_EPISODES="${EVAL_EPISODES:-20}"
-EVAL_HORIZON="${EVAL_HORIZON:-100}"
+EVAL_HORIZON="${EVAL_HORIZON:-200}"
 RSSI_CLUSTER_SIZE="${RSSI_CLUSTER_SIZE:-5}"
 RSSI_THRESHOLD_HI="${RSSI_THRESHOLD_HI:-}"
 RSSI_THRESHOLD_LO="${RSSI_THRESHOLD_LO:-}"
@@ -58,7 +58,7 @@ run_baseline() {
     --seed_start "$EVAL_SEED" \
     --episodes "$EVAL_EPISODES" \
     --horizon "$EVAL_HORIZON" \
-    --phase test \
+    --phase "${EVAL_PHASE:-validation}" \
     --policy_label "$label" \
     --out "${OUTPUT_ROOT}/${label}" \
     "$@" > "${OUTPUT_ROOT}/${label}.log" 2>&1
@@ -109,6 +109,10 @@ run_baseline dc_rssi \
   --rssi_cluster_size "$RSSI_CLUSTER_SIZE" \
   --rssi_threshold_hi "$DC_RSSI_THRESHOLD_HI" \
   --rssi_threshold_lo "$DC_RSSI_THRESHOLD_LO"
+
+if [[ "$("$PYTHON_BIN" -c 'import json,sys; print(json.load(open(sys.argv[1])).get("radio_model", ""))' "$RUN_DIR/config.json")" == "physical" ]]; then
+  run_baseline dc_greedy --baseline_policy greedy --cluster_policy dynamic --greedy_rounds 2
+fi
 
 "$PYTHON_BIN" summarize_baseline_results.py \
   --root "$OUTPUT_ROOT" \

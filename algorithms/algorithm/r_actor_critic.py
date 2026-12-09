@@ -1,3 +1,4 @@
+import copy
 import torch
 import torch.nn as nn
 from algorithms.utils.util import init, check
@@ -6,7 +7,7 @@ from algorithms.utils.mlp import MLPBase
 from algorithms.utils.rnn import RNNLayer
 from algorithms.utils.act import ACTLayer, FlatJointACTLayer, GatedJointACTLayer, PaperFactorizedACTLayer, RelationalSubsetACTLayer, StructuredSubsetACTLayer
 from algorithms.utils.popart import PopArt
-from algorithms.utils.transformer import TransformerBase, count_parameters
+from algorithms.utils.transformer import TransformerBase, TemporalAPBase, count_parameters
 from algorithms.utils.transformer import remap_legacy_state_dict
 from utils.util import get_shape_from_obs_space
 
@@ -18,6 +19,8 @@ def _make_base(args, obs_shape, role, hidden_override=None):
     backbone = str(getattr(args, f'{role}_backbone', 'mlp')).lower()
     if backbone == 'transformer':
         token_dim = int(getattr(args, f'{role}_token_dim', 1) or 1)
+        if role == 'actor' and getattr(args, 'tf_temporal_readout', False):
+            return TemporalAPBase(args, obs_shape, token_dim)
         return TransformerBase(args, obs_shape, token_dim=token_dim)
     if len(obs_shape) == 3:
         return CNNBase(args, obs_shape)
@@ -43,6 +46,14 @@ class R_Actor(nn.Module):
         self._actor_token_dim = int(getattr(args, 'actor_token_dim', 1))
         self.tpdv = dict(dtype=torch.float32, device=device)
         obs_shape = get_shape_from_obs_space(obs_space)
+        self.current_frame_dim = None
+        if getattr(args, 'actor_current_frame', False):
+            if args.joint_action_head != 'flat' or obs_shape[0] % args.obs_frames:
+                raise ValueError('current-frame ablation requires flat head and complete frames')
+            self.current_frame_dim = obs_shape[0] // args.obs_frames
+            obs_shape = (self.current_frame_dim,)
+            args = copy.copy(args)
+            args.obs_frames = 1
         self.base = _make_base(args, obs_shape, 'actor')
         if self._use_naive_recurrent_policy or self._use_recurrent_policy:
             self.rnn = RNNLayer(self.hidden_size, self.hidden_size, self._recurrent_N, self._use_orthogonal)
@@ -132,6 +143,8 @@ class R_Actor(nn.Module):
         self.to(device)
 
     def _encode_actor(self, obs):
+        if self.current_frame_dim is not None:
+            obs = obs[..., -self.current_frame_dim:]
         if self._structured_subset:
             if self.backbone_name == 'transformer':
                 (pooled, raw_tokens) = self.base.forward_with_tokens(obs)

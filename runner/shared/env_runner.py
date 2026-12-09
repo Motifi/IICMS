@@ -10,6 +10,7 @@ try:
 except Exception:
     sio = None
 from runner.shared.base_runner import Runner
+from utils.training_state import restore_state, save_state
 from envs.env_wrappers import summarize_env_infos
 from utils.policy_evaluation import SharedPolicyActor, evaluate_episodes
 
@@ -92,13 +93,15 @@ class EnvRunner(Runner):
             json.dump(self.metrics_history, f, ensure_ascii=False, indent=2)
 
     def run(self):
-        self.warmup()
+        self.raw_rewards = []
+        first_episode = restore_state(self) if self.all_args.resume_training_state else 0
+        if not first_episode:
+            self.warmup()
         start = time.time()
         episodes = int(self.num_env_steps) // self.episode_length // self.n_rollout_threads
         progress = _TrainingProgress(episodes, self.num_env_steps, reward_mode=self.all_args.reward_mode)
-        reward_list = []
         print('[train] updates=%d, rollout_envs=%d, steps/update=%d, target_env_steps=%d' % (episodes, self.n_rollout_threads, self.episode_length * self.n_rollout_threads, self.num_env_steps), flush=True)
-        for episode in range(episodes):
+        for episode in range(first_episode, episodes):
             episode_metrics = []
             update_start = time.perf_counter()
             if self.use_linear_lr_decay:
@@ -118,7 +121,7 @@ class EnvRunner(Runner):
                     step_metrics = self._summarize_infos(infos)
                 step_metrics.update(gate_metrics)
                 episode_metrics.append(step_metrics)
-                reward_list.append(rewards)
+                self.raw_rewards.append(rewards)
                 data = (obs, rewards, dones, infos, values, actions, action_log_probs, rnn_states, rnn_states_critic)
                 self.insert(data)
             rollout_s = time.perf_counter() - update_start
@@ -134,7 +137,7 @@ class EnvRunner(Runner):
                 print('\n Scenario {} Algo {} Exp {} updates {}/{} episodes, total num timesteps {}/{}, FPS {}.\n'.format(self.all_args.scenario_name, self.algorithm_name, self.experiment_name, episode, episodes, total_num_steps, self.num_env_steps, int(total_num_steps / (end - start))))
                 train_infos['average_episode_rewards'] = np.mean(self.buffer.rewards) * self.episode_length
                 env_metrics = {key: float(np.mean([m[key] for m in episode_metrics])) for key in episode_metrics[0]}
-                self._append_curve(episode, total_num_steps, env_metrics)
+                self._append_curve(episode, total_num_steps, dict(env_metrics, rollout_seconds=rollout_s, update_seconds=learn_s))
                 print('average episode rewards is {}'.format(train_infos['average_episode_rewards']))
                 (objective_label, objective_value, objective_unit) = _objective_metric(self.all_args.reward_mode, env_metrics)
                 print(f"train objective | reward_mode={self.all_args.reward_mode} | {objective_label}={objective_value:.2f}{objective_unit} | QoS={env_metrics.get('qos_violation_rate', 0.0):.3f} | overload={env_metrics.get('overload_ratio', 0.0):.3f} | cluster_change={env_metrics.get('cluster_change_rate', 0.0):.3f}", flush=True)
@@ -145,11 +148,13 @@ class EnvRunner(Runner):
                 print('timing rollout=%.3fs learn=%.3fs' % (rollout_s, learn_s), flush=True)
             if self.should_validate(total_num_steps, final=episode == episodes - 1):
                 self.eval(total_num_steps)
+            if self.all_args.save_training_state and (episode % self.save_interval == 0 or episode == episodes - 1):
+                save_state(self, total_num_steps)
         progress.finish()
         if sio is not None:
-            sio.savemat(str(self.run_dir / 'reward_proposed.mat'), {'reward_proposed': reward_list})
+            sio.savemat(str(self.run_dir / 'reward_proposed.mat'), {'reward_proposed': np.asarray(self.raw_rewards)})
         else:
-            np.save(self.run_dir / 'reward_proposed.npy', np.asarray(reward_list))
+            np.save(self.run_dir / 'reward_proposed.npy', np.asarray(self.raw_rewards))
 
     def warmup(self):
         obs = self.envs.reset()

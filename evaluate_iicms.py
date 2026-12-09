@@ -13,6 +13,7 @@ import torch
 from algorithms.algorithm.rMAPPOPolicy import RMAPPOPolicy
 from envs.env_iicms_mobile import IICMSMobileDiscreteActionEnv
 from envs.physical_downlink import PhysicalParameters
+from utils.causal_greedy import greedy_actions
 from utils.policy_evaluation import PhysicalEvaluation
 ENV_PROTOCOL_KEYS = ('env_name', 'scenario_name', 'num_agents', 'num_aps', 'antennas_per_ap', 'map_size', 'ap_min_distance', 'backhaul_lo', 'backhaul_hi', 'backhaul_jt_model', 'fronthaul_queue', 'fronthaul_buffer_s', 'cluster_sizes', 'cluster_action_mode', 'cluster_policy', 'mobility', 'ue_speed', 'slot_dt', 'csi_aging', 'carrier_ghz', 'csi_block_slots', 'csi_pilot_slots', 'csi_slot_ms', 'pathloss_model', 'obs_include_xy', 'obs_frames', 'obs_neighbor_ues', 'obs_ap_competition', 'objective_horizon', 'rate_req_lo_mbps', 'rate_req_hi_mbps', 'min_ue_se_bps_hz', 'qos_penalty_weight', 'reward_mode', 'reward_phi1', 'reward_phi2', 'joint_action_head')
 
@@ -64,7 +65,7 @@ def rssi_modes(env, threshold_hi: float, threshold_lo: float) -> np.ndarray:
         raise ValueError('RSSI thresholds must satisfy 0 < low <= high')
     order = env.env._candidate_ap_order()
     primary = order[:, 0]
-    link_gain = getattr(env.env, 'decision_link_gain', env.env.mu)
+    link_gain = env.env.decision_link_gain if hasattr(env.env, 'decision_link_gain') else env.env.mu
     best = link_gain[np.arange(env.num_agent), primary]
     other = np.maximum(np.sum(link_gain, axis=1) - best, 1e-30)
     ratio = best / other
@@ -132,13 +133,14 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('--run_dir', required=True)
     parser.add_argument('--episodes', type=int, default=20)
-    parser.add_argument('--horizon', type=int, default=100)
+    parser.add_argument('--horizon', type=int, default=200)
     parser.add_argument('--seed_start', type=int, default=93000, help='first evaluation seed; use 91000 for hyperparameter selection')
     parser.add_argument('--phase', choices=('validation', 'test', 'diagnostic'), default='test', help='test refuses seeds overlapping checkpoint selection; use validation only for model selection')
     parser.add_argument('--checkpoint', choices=('actor', 'best', 'final'), default='best', help='learned checkpoint to evaluate')
     parser.add_argument('--fixed_action', default=None, help='evaluate a fixed action such as CB_L5_S00 instead of a learned policy')
-    parser.add_argument('--baseline_policy', choices=('fixed', 'rssi'), default=None, help='fixed action or RSSI-threshold adaptive mode selection')
+    parser.add_argument('--baseline_policy', choices=('fixed', 'rssi', 'greedy'), default=None, help='fixed action or RSSI-threshold adaptive mode selection')
     parser.add_argument('--cluster_policy', choices=('static', 'dynamic'), default=None, help='static freezes the candidate AP ranking for one episode; dynamic refreshes it at every decision step')
+    parser.add_argument('--greedy_rounds', type=int, default=2)
     parser.add_argument('--rssi_cluster_size', type=int, default=None, help='cooperative cluster size used by the RSSI baseline')
     parser.add_argument('--rssi_threshold_hi', type=float, default=20.0)
     parser.add_argument('--rssi_threshold_lo', type=float, default=1.0)
@@ -182,8 +184,8 @@ def main() -> None:
         config['cluster_policy'] = args.cluster_policy
     if args.baseline_policy == 'fixed' and (not args.fixed_action):
         parser.error('--baseline_policy fixed requires --fixed_action')
-    if args.baseline_policy == 'rssi' and args.fixed_action:
-        parser.error('--fixed_action cannot be combined with RSSI policy')
+    if args.baseline_policy in ('rssi', 'greedy') and args.fixed_action:
+        parser.error('--fixed_action cannot be combined with an adaptive policy')
     all_args = Namespace(**config)
     seeds = [args.seed_start + index for index in range(args.episodes)]
     evaluation_range = seed_range(args.seed_start, args.episodes)
@@ -226,6 +228,9 @@ def main() -> None:
         (fixed_action_name, fixed_action_index) = resolve_fixed_action(env, args.fixed_action)
         execution_mode = 'fixed'
         policy_label = args.policy_label or fixed_action_name
+    elif args.baseline_policy == 'greedy':
+        execution_mode = 'greedy'
+        policy_label = args.policy_label or 'causal_coordinate_greedy'
     elif args.baseline_policy == 'rssi':
         rssi_size = int(args.rssi_cluster_size) if args.rssi_cluster_size is not None else int(max(env.env.size_options))
         rssi_actions = rssi_action_indices(env, rssi_size)
@@ -270,7 +275,12 @@ def main() -> None:
     radio = PhysicalEvaluation()
     total_decisions = 0
     evaluation_started = time.monotonic()
+    scenarios = []
     for episode in range(args.episodes):
+        decision_seconds = 0.0
+        search_evaluations = 0
+        episode_radio = PhysicalEvaluation()
+        initial_counts = joint_action_counts.copy()
         seed = seeds[episode]
         episode_step_start = len(step_sum_rates)
         episode_args = Namespace(**config)
@@ -282,8 +292,13 @@ def main() -> None:
         rnn = np.zeros((env.num_agent, 1, 1), dtype=np.float32)
         masks = np.ones((env.num_agent, 1), dtype=np.float32)
         for _ in range(args.horizon):
+            decision_start = time.perf_counter()
             if policy is None and policies is None:
-                if args.baseline_policy == 'rssi':
+                if args.baseline_policy == 'greedy':
+                    indices, count = greedy_actions(env.env, args.greedy_rounds)
+                    search_evaluations += count
+                    env_actions = [encode_action(env, i) for i in indices]
+                elif args.baseline_policy == 'rssi':
                     modes = rssi_modes(env, args.rssi_threshold_hi, args.rssi_threshold_lo)
                     env_actions = [encode_action(env, np.asarray([rssi_actions[int(mode)]])) for mode in modes]
                 else:
@@ -301,8 +316,9 @@ def main() -> None:
                     (action, rnn) = policy.act(torch.as_tensor(obs, device=device), torch.as_tensor(rnn, device=device), torch.as_tensor(masks, device=device), deterministic=not args.stochastic)
                 action = action.detach().cpu().numpy().astype(int)
                 env_actions = [encode_action(env, row) for row in action]
+            decision_seconds += time.perf_counter() - decision_start
             (obs, _, _, infos) = env.step(env_actions)
-            radio.append(env)
+            episode_radio.append(env)
             rates = np.asarray([item['inst_rate'] for item in infos]) / 1000000.0
             sum_rate = float(rates.sum())
             system_se = sum_rate * 1000000.0 / float(env.env.bandwidth_hz)
@@ -326,6 +342,20 @@ def main() -> None:
                     size_counts[str(int(item['cluster_k']))] += 1.0
             total_decisions += env.num_agent
         episode_sum_rates = np.asarray(step_sum_rates[episode_step_start:], dtype=float)
+        joint_counts = {k: int(v - initial_counts[k]) for k, v in joint_action_counts.items()}
+        scenarios.append({
+            'scenario_seed': seed, 'initial_state_digest': scene_digests[-1],
+            'training_seed': config.get('seed') if policy is not None or policies is not None else None,
+            'decision_steps': args.horizon, 'sum_rate_mbps': float(episode_sum_rates.mean()),
+            'joint_action_counts': joint_counts, 'decision_seconds': decision_seconds,
+            'greedy_candidate_evaluations': search_evaluations,
+            'fronthaul_queue_delay_ms': float(np.mean(fronthaul_delay[episode_step_start:])),
+            **episode_radio.summary(),
+        })
+        radio.rows.extend(episode_radio.rows)
+        radio.ages.extend(episode_radio.ages)
+        radio.mode_share += episode_radio.mode_share
+        radio.tx_share += episode_radio.tx_share
         print(
             f"[evaluate_iicms] episode {episode + 1}/{args.episodes} "
             f"seed={seed} "
@@ -350,7 +380,11 @@ def main() -> None:
     independent_test = args.phase == 'test' and (not selection_overlap) and (selection is not None)
     is_learned_policy = policy is not None or policies is not None
     result = {'run_dir': str(run_dir), 'config_source_run_dir': str(run_dir), 'policy_label': policy_label, 'policy_type': 'rssi_threshold' if args.baseline_policy == 'rssi' else 'learned' if is_learned_policy else 'fixed_action', 'checkpoint_role': args.checkpoint if is_learned_policy else None, 'checkpoint_file': None if actor_path is None else actor_path.name, 'checkpoint_files': None if actor_paths is None else [path.name for path in actor_paths], 'fixed_action': fixed_action_name, 'fixed_action_index': fixed_action_index, 'baseline_policy': effective_baseline_policy, 'cluster_policy': config['cluster_policy'], 'num_aps_override': args.num_aps_override, 'backhaul_lo_override': args.backhaul_lo_override, 'backhaul_hi_override': args.backhaul_hi_override, 'rssi_cluster_size': rssi_size, 'rssi_threshold_hi': args.rssi_threshold_hi if args.baseline_policy == 'rssi' else None, 'rssi_threshold_lo': args.rssi_threshold_lo if args.baseline_policy == 'rssi' else None, 'actor_backbone': ('rssi' if args.baseline_policy == 'rssi' else 'fixed') if not is_learned_policy else getattr(all_args, 'actor_backbone', 'mlp'), 'critic_backbone': 'none' if not is_learned_policy else getattr(all_args, 'critic_backbone', 'mlp'), 'episodes': args.episodes, 'horizon': args.horizon, 'objective_horizon': int(env.env.objective_horizon), 'objective_seconds': args.horizon * float(env.env.slot_dt), 'evaluation_seed_start': args.seed_start, 'deterministic': execution_mode != 'stochastic', 'execution_mode': execution_mode, 'evaluation_phase': args.phase, 'independent_test': independent_test, 'checkpoint_selection': checkpoint_info, 'evaluation_protocol': evaluation_protocol, 'evaluation_seeds': seeds, 'time_averaged_system_se_bps_hz': float(np.mean(step_sum_se)), 'time_averaged_mean_ue_se_bps_hz': float(np.mean(step_sum_se) / env.num_agent), 'system_se_std_bps_hz': float(np.std(step_sum_se)), 'sum_rate_mbps': float(np.mean(step_sum_rates)), 'sum_rate_std_mbps': float(np.std(step_sum_rates)), 'per_ue_rate_p05_mbps': float(np.percentile(per_ue_rates, 5)), 'per_ue_rate_p50_mbps': float(np.percentile(per_ue_rates, 50)), 'per_ue_rate_p95_mbps': float(np.percentile(per_ue_rates, 95)), 'rate_requirement_se_bps_hz': rate_requirement_se, 'min_ue_se_bps_hz': min_ue_se_floor, 'min_ue_rate_mbps': min_ue_rate_floor, 'minimum_observed_ue_se_bps_hz': float(np.min(per_ue_se_samples)), 'se_floor_violation_rate': float(np.mean(per_ue_se_samples < min_ue_se_floor)) if min_ue_se_floor > 0.0 else 0.0, 'per_ue_se_cdf_file': cdf_filename, 'per_ue_se_cdf': {'samples': int(per_ue_se_samples.size)}, 'overload_ratio': float(np.mean(overload)), 'backhaul_scale': float(np.mean(backhaul_scale)), 'fronthaul_queue_ratio': float(np.mean(fronthaul_queue)), 'fronthaul_drop_ratio': float(np.mean(fronthaul_drop)), 'fronthaul_queue_delay_ms': float(np.mean(fronthaul_delay)), 'min_rate_requirement_mbps': float(env.env.rate_req_lo_mbps), 'qos_violation_rate': float(np.mean(qos_violation)), 'qos_shortfall_mbps': float(np.mean(qos_shortfall)), 'mean_ue_speed_mps': float(np.mean(mean_ue_speed)), 'cluster_change_rate': float(np.mean(cluster_change)), 'rho2': float(np.mean(rho2)), 'mode_share': {'JT': float(mode_share[0]), 'CB': float(mode_share[1]), 'NC': float(mode_share[2])}, 'cluster_size_share_cb_jt': {size: count / size_total for (size, count) in size_counts.items()}, 'joint_action_share': {name: count / max(1, total_decisions) for (name, count) in joint_action_counts.items()}, 'config': config}
+    result['scenarios'] = scenarios
+    if args.baseline_policy == 'greedy':
+        result.update(policy_type='causal_coordinate_greedy', actor_backbone='greedy', greedy_rounds=args.greedy_rounds, information='arrived report gain, cluster, mode and queue bits; configured link capacities and radio parameters')
     source_files = (
+        'utils/causal_greedy.py', 'algorithms/utils/transformer.py',
         'envs/env_core.py', 'envs/env_iicms_mobile.py', 'envs/physical_downlink.py',
         'envs/fronthaul.py', 'utils/channel_api.py', 'evaluate_iicms.py',
         'algorithms/algorithm/r_actor_critic.py', 'algorithms/utils/act.py',

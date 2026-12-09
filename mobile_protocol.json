@@ -1,0 +1,47 @@
+{
+  "protocol": "mobile-delivered-rate-v1",
+  "speeds": [0, 5, 15, 30],
+  "train_seeds": [101, 211, 307, 419, 523],
+  "tuning_train_seed": 719,
+  "selection_seeds": [91000, 91019],
+  "tuning_seeds": [92000, 92019],
+  "retired_test_seeds": [93000, 93019],
+  "blind_seeds": [103000, 103019],
+  "engineering_train_seed": 827,
+  "engineering_selection_seed": 88410,
+  "engineering_evaluation_seed": 88420,
+  "common": {
+    "env_name": "IICMSMobility", "scenario_name": "PureMobility",
+    "radio_model": "physical", "num_aps": 30, "num_agents": 30,
+    "antennas_per_ap": 4, "backhaul_lo": 550000000, "backhaul_hi": 650000000,
+    "slot_dt": 0.5, "radio_block_ms": 5, "max_ap_streams": 4,
+    "downlink_data_fraction": 0.75, "rate_mapping": "gap_capped", "sinr_gap_db": 3,
+    "max_se_bps_hz": 8, "jt_combining": "coherent", "fronthaul_queue": 1,
+    "fronthaul_buffer_s": 0.5, "cluster_action_mode": "topk", "cluster_sizes": "2,3,4,5",
+    "joint_action_head": "flat", "reward_mode": "team_rate", "qos_penalty_weight": 0,
+    "min_ue_se_bps_hz": 0, "obs_frames": 4, "obs_neighbor_ues": 3,
+    "obs_include_xy": 1, "obs_ap_competition": 1, "hidden_size": 128, "critic_hidden_size": 128,
+    "critic_backbone": "mlp", "critic_lr": 0.0001, "tf_d_model": 64,
+    "ppo_epoch": 5, "entropy_coef": 0.005, "objective_horizon": 200,
+    "n_training_threads": 2, "log_interval": 1
+  },
+  "actors": {
+    "mlp": {"actor_backbone": "mlp"},
+    "transformer": {"actor_backbone": "transformer", "tf_temporal_readout": 1},
+    "old_transformer": {"actor_backbone": "transformer"},
+    "mlp_matched": {"actor_backbone": "mlp", "hidden_size": 183},
+    "mlp_current": {"actor_backbone": "mlp", "actor_current_frame": 1},
+    "transformer_current": {"actor_backbone": "transformer", "tf_temporal_readout": 1, "actor_current_frame": 1}
+  },
+  "candidate_lrs": [0.00005, 0.0001],
+  "tuning_steps": 3200,
+  "formal_steps": 600000,
+  "workers": 8,
+  "episode_length": 200,
+  "selection_interval": 25600,
+  "horizon": 200,
+  "registered_baselines": {
+    "cluster_policies": ["static", "dynamic"], "fixed": ["NC","CB_L2","CB_L3","CB_L4","CB_L5","JT_L2","JT_L3","JT_L4","JT_L5"],
+    "rssi_L": 5, "rssi_low_grid": [0.5,2], "rssi_high_grid": [8,32], "greedy_rounds": 2
+  }
+}

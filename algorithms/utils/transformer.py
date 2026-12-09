@@ -148,3 +148,60 @@ class TransformerBase(nn.Module):
 
 def count_parameters(module: nn.Module) -> int:
     return int(sum((p.numel() for p in module.parameters() if p.requires_grad)))
+
+class TemporalAPBase(nn.Module):
+    """Pool the reported histories of current APs before spatial attention."""
+
+    def __init__(self, args, obs_shape, token_dim):
+        super().__init__()
+        if not args.obs_include_xy or args.joint_action_head != 'flat':
+            raise ValueError('temporal AP alignment requires coordinates and flat action head')
+        self.frames = int(args.obs_frames)
+        self.features = int(token_dim)
+        self.start = 1 + int(args.obs_neighbor_ues)
+        self.slots, remainder = divmod(obs_shape[0], self.frames * self.features)
+        if remainder or self.slots <= self.start or self.features < 6:
+            raise ValueError('invalid frame layout for temporal AP readout')
+        width = int(args.tf_d_model)
+        self.norm = nn.LayerNorm(token_dim) if args.use_feature_normalization else nn.Identity()
+        self.project = nn.Linear(token_dim, width)
+        self.types = nn.Embedding(3, width)
+        ids = [0] + [1] * (self.start - 1) + [2] * (self.slots - self.start)
+        self.register_buffer('type_ids', torch.tensor(ids))
+        self.times = nn.Embedding(self.frames, width)
+        self.ranks = nn.Embedding(self.slots, width)
+        self.track_score = nn.Linear(width, 1)
+        self.track_project = nn.Linear(width, width, bias=False)
+        self.layers = nn.ModuleList([
+            nn.TransformerEncoderLayer(width, args.tf_n_head, width * args.tf_ff_mult,
+                                       args.tf_dropout, batch_first=True, norm_first=True,
+                                       activation='relu' if args.use_ReLU else 'gelu')
+            for _ in range(args.tf_n_layers)])
+        self.out = nn.Sequential(nn.LayerNorm(width), nn.Linear(width, args.hidden_size))
+
+    def track_mask(self, tokens, valid):
+        # Static AP coordinates are identical across observations of the same AP.
+        xy = tokens[:, :, self.start:, 4:6]
+        same = (xy[:, -1, :, None, None] == xy[:, None]).all(dim=-1)
+        present = valid[:, :, self.start:]
+        return same & present[:, None] & present[:, -1, :, None, None]
+
+    def forward(self, obs):
+        tokens = obs.reshape(-1, self.frames, self.slots, self.features)
+        valid = tokens.ne(0).any(dim=-1)
+        h = self.project(self.norm(tokens)) + self.types(self.type_ids)
+        h = h + self.times.weight[:, None] + self.ranks.weight
+        history = h[:, :, self.start:].flatten(1, 2)
+        matches = self.track_mask(tokens, valid).flatten(2)
+        scores = self.track_score(history).transpose(1, 2).masked_fill(
+            ~matches, torch.finfo(history.dtype).min)
+        weights = scores.softmax(-1) * matches
+        tracks = self.track_project(weights @ history)
+        current = torch.cat((h[:, -1, :self.start], h[:, -1, self.start:] + tracks), dim=1)
+        sequence = torch.cat((h[:, :-1].flatten(1, 2), current), dim=1)
+        present = valid.flatten(1, 2).clone()
+        readout = (self.frames - 1) * self.slots
+        present[:, readout] = True
+        for layer in self.layers:
+            sequence = layer(sequence, src_key_padding_mask=~present)
+        return self.out(sequence[:, readout])
