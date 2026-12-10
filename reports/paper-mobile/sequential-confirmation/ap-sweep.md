@@ -14,8 +14,9 @@
 
 单位为 Mbps。Transformer 在五档均超过论文 MAPPO。相对同样使用顺序解码的 MLP，Transformer 在 10、20 AP 的逐档配对区间下界高于零，在 30、40、50 AP 的区间覆盖零。三种固定策略中 CB-L5 的五档均值最高，Transformer 与它的差值介于 −3.08 和 +0.47 Mbps。区间对训练种子和场景配对重抽样，未对五档 AP 比较做多重校正。
 
-速度扫描采用独立测试场景 107500–107519，两张图的 30 AP、15 m/s 交点来自不同场景面板。
+[相同六种策略的速度图](sum-rate-vs-speed-six-policies.pdf)采用独立测试场景 107500–107519，两张图的 30 AP、15 m/s 交点来自不同场景面板。[速度图的均值及逐档区间](sum-rate-vs-speed-six-policies-points.csv) · [固定策略的 240 条速度轨迹](speed-fixed-scenes.csv)。
 
 ```powershell
 python scripts/plot_sequential_ap_sweep.py --jobs 3
+python scripts/plot_sequential_speed_sweep.py --jobs 3
 ```
