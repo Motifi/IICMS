@@ -77,7 +77,8 @@ SCENARIO_FIELDS = (
     "nonanchor_decisions", "decision_steps", "mean_decision_s", "p95_decision_s",
     "within_500ms", *ACTION_NAMES,
 )
-CURVE_FIELDS = ("actor", "speed", "training_seed", "environment_steps", "sum_rate_mbps")
+CURVE_FIELDS = ("actor", "speed", "training_seed", "environment_steps", "sum_rate_mbps",
+                "rollout_seconds", "update_seconds")
 
 
 class ExportError(RuntimeError):
@@ -337,9 +338,11 @@ def load_curves(learned: dict, freeze: dict) -> list[dict]:
                 values = [finite(item["sum_rate_mbps"], f"curve {path} step {step}")
                           for item, step in zip(curve, steps, strict=True)]
                 trajectories.append(values)
-                rows.extend({"actor": actor, "speed": speed, "training_seed": seed,
-                             "environment_steps": step, "sum_rate_mbps": value}
-                            for step, value in zip(steps, values, strict=True))
+                for step, value, interval in zip(steps, values, curve, strict=True):
+                    rows.append({"actor": actor, "speed": speed, "training_seed": seed,
+                                 "environment_steps": step, "sum_rate_mbps": value,
+                                 "rollout_seconds": finite(interval["rollout_seconds"], "rollout time"),
+                                 "update_seconds": finite(interval["update_seconds"], "update time")})
             require(len(trajectories) == len(SEEDS), "training curve seed count differs")
     require(len(rows) == len(LEARNED) * len(SPEEDS) * len(SEEDS) * len(expected_steps),
             "training curve row count differs")
@@ -540,6 +543,9 @@ def report_text(summaries: dict, rates: dict, records: dict, freeze: dict) -> st
         f"单列训练数据额外成本：`{freeze.get('shared_teacher_cost', '未登记')}`；"
         f"教师训练场景 `{freeze.get('teacher_training_scenes', '未登记')}`。"
         "Transformer 和匹配 MLP 共用冻结的顺序解码规则和 ridge 分数。论文版 MAPPO 按原策略执行。", "",
+        "因果搜索基线从已到达的集中式报告生成 8 对信道样本，每个决策步对 30 个 UE "
+        "和九个合法动作做一轮坐标搜索，共评分 271 个联合配置。固定策略按速度依次为 CB-L5、CB-L5、CB-L5、NC。"
+        "所有方法共用论文口径的快层与逐 AP 前传结算。", "",
         f"planner 的逐场 wall-clock 均值/P95 延迟在 `scenarios.csv` 中归档；"
         f"本次 planner 查询超过 500 ms 的记录共 "
         f"{sum(1 for record in records['planner'].values() if int(record.get('within_500ms', 0)) < HORIZON)}"
@@ -551,7 +557,7 @@ def report_text(summaries: dict, rates: dict, records: dict, freeze: dict) -> st
         "## 生成文件", "",
         "- `summary.json`：六对主对照的复算结果（与输入 summary 完全一致）",
         "- `scenarios.csv`：逐场模式占比、CSI 年龄、前传诊断和基线延迟；基线缺失字段留空",
-        "- `learning-curves.csv`、`training-curves.pdf/png`：5 个训练种子的训练曲线",
+        "- `learning-curves.csv`、`training-curves.pdf/png`：5 个训练种子的训练曲线，CSV 同时保存每 400 环境步的采样和更新实测秒数。选模使用预登记的最后一步。",
         "- `sum-rate-vs-speed.pdf/png`：四档速度的 100 秒平均 Sum Rate",
         "- `paired-gains.pdf/png`：Transformer 相对两种 MAPPO 对照的增益与配对 95% 区间",
         "- `scenarios.csv` 的九个动作列记录每场 6000 次 UE 决策的模式和对应簇规模计数。", "",
