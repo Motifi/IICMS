@@ -27,12 +27,24 @@ def branches(menu,order,ap,anchor,sequence,base,peer,adapter,uniforms=None,focal
     relation=np.stack(menu[1:],axis=2).astype(float)
     in_use=np.zeros((batches,2,relation.shape[-1]))
     actions=np.full((batches,n),anchor)
-    context=np.empty((n,peer.shape[0]))
+    context=np.empty((n,adapter.shape[0]))
+    ranks=order.shape[1]
+    power_context=adapter.shape[0]==peer.shape[0]+2*ranks
+    if not power_context and adapter.shape[0]!=peer.shape[0]:
+        raise ValueError("Unexpected sequential decoder dimensions")
+    if power_context:
+        anchor_served=relation[anchor,:,0].sum(axis=0)
     conditional=np.empty_like(base)
     for u in sequence:
         loads=in_use[:,:,order[u]]
         ctx=np.concatenate((loads,loads[:,0:1]/ap[u,:,1],loads[:,1:2]*ap[u,:,0]),axis=1).reshape(batches,-1)
         transformed=np.clip(ctx/4,-4,4)
+        if power_context:
+            # Evaluate the AP stream count excluding this UE's assumed anchor action.
+            others=(anchor_served[order[u]]+loads[:,0,:]-relation[anchor,u,0,order[u]])
+            share=1/(1+others)
+            diluted=np.where(others>0,share/np.maximum(others,1),0)
+            transformed=np.concatenate((transformed,share,diluted),axis=1)
         scores=(base[u]+ctx@peer)/5+transformed@adapter
         context[u]=transformed[0]
         conditional[u]=scores[0]
@@ -93,7 +105,7 @@ def mode_size_loss(logits, old_log, q, mode_ids, clip, entropy_coef):
     return -objective.mean() + entropy_coef * (log.exp() * log).sum(-1).mean()
 
 
-def cell(v,seed,actor,w,b,teacher,steps,*,train_backbone=False,center_updates=False,greedy_credit=False,split_credit=False):
+def cell(v,seed,actor,w,b,teacher,steps,*,train_backbone=False,center_updates=False,greedy_credit=False,split_credit=False,power_context=False):
     e=read(PANEL/f"v{v}/{actor}_s{seed}/evaluation.json")
     assert e["evaluation_phase"]=="validation" and e["evaluation_seeds"]==list(range(90500,90508))
     env,_=configure(e,seed)
@@ -107,7 +119,8 @@ def cell(v,seed,actor,w,b,teacher,steps,*,train_backbone=False,center_updates=Fa
     n=env.num_agent
     mode_ids=torch.tensor([m for m,_ in env.env.joint_actions])
     peer=w[-20:]
-    matrix=torch.nn.Parameter(torch.zeros((len(peer),9)))
+    ranks=env.env._candidate_ap_order().shape[1]
+    matrix=torch.nn.Parameter(torch.zeros((len(peer)+2*ranks*int(power_context),9)))
     groups=[dict(params=[matrix],lr=.001)]
     if train_backbone:
         groups.append(dict(params=list(net.parameters()),lr=.0001))
@@ -190,7 +203,7 @@ def cell(v,seed,actor,w,b,teacher,steps,*,train_backbone=False,center_updates=Fa
 def evaluate(e,v,seed,actor,net,center,w,b,adapter):
     scores=[]
     enc=np.eye(9,dtype=np.float32)
-    peer=w[-adapter.shape[0]:]
+    peer=w[-20:]
     for scene in e["scenarios"]:
         sid=scene["scenario_seed"]
         env,obs=configure(e,sid)
@@ -220,6 +233,7 @@ def main():
     p.add_argument("--center-updates",action="store_true")
     p.add_argument("--greedy-credit",action="store_true",help="collect all focal action values with greedy peers and deterministic downstream reactions")
     p.add_argument("--split-credit",action="store_true",help="use separate PPO ratios and conditional advantages for mode and within-mode size")
+    p.add_argument("--power-context",action="store_true",help="condition on the focal stream's equal-power share and per-peer power loss at each candidate AP")
     a=p.parse_args()
     if a.center_updates and not a.train_backbone:
         p.error("--center-updates requires --train-backbone")
@@ -227,8 +241,8 @@ def main():
     teacher=ROOT/"analysis_outputs/paper_mobile/causal_teacher_training_v1"
     reg=read(teacher/"registration.json")
     assert reg["training_scenarios"]==list(range(410000,410016))
-    write(a.out/"registration.json",dict(new_steps=a.steps,greedy_credit=a.greedy_credit,split_credit=a.split_credit,training_pool=list(range(450000,450016)),
-          eval_scenes=list(range(90500,90508)),seeds=[137,251],new_parameters=180,train_backbone=a.train_backbone,center_updates=a.center_updates,centering_bank_size=256 if a.center_updates else 0,backbone_lr=.0001 if a.train_backbone else 0,lr=.001,
+    write(a.out/"registration.json",dict(new_steps=a.steps,greedy_credit=a.greedy_credit,split_credit=a.split_credit,power_context=a.power_context,training_pool=list(range(450000,450016)),
+          eval_scenes=list(range(90500,90508)),seeds=[137,251],new_parameters=270 if a.power_context else 180,train_backbone=a.train_backbone,center_updates=a.center_updates,centering_bank_size=256 if a.center_updates else 0,backbone_lr=.0001 if a.train_backbone else 0,lr=.001,
           clip=.2,entropy=.01,epochs=5,rollout=400,minibatches=4,focal_users=2,profiles_per_training_step=18,
           rule="train the zero-initialized common peer-context linear correction; optionally update the 9600-step PPO encoder and action head; keep fitted causal radio scores fixed; if center_updates is set, project out changes in the average backbone logits on 256 training observations; enumerate each focal action; greedy_credit uses greedy behavior and downstream reactions with a clipped all-action surrogate; otherwise sample with common uniforms; gamma zero conditional baseline"))
     previous=ROOT/"reports/paper-mobile/development/sequential-decoder/scenes.csv"
@@ -244,7 +258,7 @@ def main():
             for actor in ("transformer","track_mlp"):
                 results,curve,matrix,net,center=cell(v,seed,actor,w,b,teacher,a.steps,
                                                     train_backbone=a.train_backbone,center_updates=a.center_updates,
-                                                    greedy_credit=a.greedy_credit,split_credit=a.split_credit)
+                                                    greedy_credit=a.greedy_credit,split_credit=a.split_credit,power_context=a.power_context)
                 if a.center_updates:
                     np.save(a.out/f"center_v{v}_{actor}_s{seed}.npy",center)
                 if a.train_backbone:

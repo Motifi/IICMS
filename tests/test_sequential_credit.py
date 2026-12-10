@@ -5,6 +5,21 @@ from scripts.probe_sequential_ppo_actor import decode
 
 
 class SequentialCreditTests(unittest.TestCase):
+    def test_power_context_excludes_own_stream_and_preserves_zero_adapter(self):
+        order=np.array([[0,1],[1,0],[1,0]])
+        serve=np.array([[[1,0],[0,1],[0,1]],[[1,1],[1,1],[1,1]]],bool)
+        menu=(None,serve,np.zeros_like(serve))
+        ap=np.ones((3,2,5))
+        base=np.tile([1.,0.],(3,1))
+        peer=np.zeros((8,2))
+        args=(menu,order,ap,0,[0,1,2],base,peer)
+        ordinary=branches(*args,np.zeros((8,2)),focal=[0])
+        powered=branches(*args,np.zeros((12,2)),focal=[0])
+        np.testing.assert_array_equal(powered[0],ordinary[0])
+        np.testing.assert_array_equal(powered[2],ordinary[2])
+        np.testing.assert_allclose(powered[1][0,-4:],[1,1/3,0,1/6])
+        np.testing.assert_allclose(powered[1][1,-4:],[1/2,1/2,1/2,1/2])
+
     def test_forced_actions_change_only_their_suffix(self):
         order=np.array([[0,1],[1,0],[1,0]])
         serve=np.array([[[1,0],[0,1],[0,1]],[[1,1],[1,1],[1,1]]],bool)

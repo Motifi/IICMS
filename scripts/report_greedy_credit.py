@@ -122,7 +122,7 @@ def experiment_metadata(credit_mode: str) -> dict:
             "comparison_scope": "identical contrasts, scenes, seeds, pairing and interaction as greedy-credit",
             "same_random_sampled_peers": True,
             "only_changed": "PPO clipping/advantage for mode and within-mode size",
-            "peers": "same random sampled peers (common uniforms)",
+            "peers": "sampled centered-update reference and candidate share UE order and random uniforms; action probabilities can diverge after updating",
         }
     return {
         "credit_mode": "greedy_credit",
@@ -402,7 +402,7 @@ def write_outputs(out: Path, summaries: dict, interaction: dict, verification: d
              else "# Greedy-prefix 候选配对报告")
     method_text = (
         "两种 Actor 均从已登记的 9,600 步 MAPPO 策略继续训练。每个时隙对两个 UE 各自枚举九个动作；"
-        "其他 UE 与后续响应使用**相同随机采样 peers（共同均匀随机数）**，"
+        "其余 UE 按当前策略采样，候选与原联合裁剪对照使用相同的 UE 顺序和均匀随机数。"
         "训练更新**仅更改 mode 与 within-mode size 的 PPO clipping/advantage**。"
         if credit_mode == "split_credit" else
         "两种 Actor 均从已登记的 9,600 步 MAPPO 策略继续训练。每个时隙对两个 UE 各自枚举九个动作，"
@@ -419,9 +419,7 @@ def write_outputs(out: Path, summaries: dict, interaction: dict, verification: d
     if credit_mode == "split_credit":
         lines.extend([
             "## Split-credit 解释边界", "",
-            "本实验与 greedy-credit 使用**相同的随机采样 peers（共同均匀随机数）**；"
-            "训练中**仅更改 mode 与 within-mode size 的 PPO clipping/advantage**。"
-            "报告沿用相同的对照、场景、种子、配对与 interaction 计算，因此结果差异应结合这一唯一改动解释。", "",
+            "分开裁剪与联合裁剪使用相同的采样规则。两种策略更新后，同一随机数可以产生不同的动作。", "",
         ])
     lines.extend([
         "## 主对照（Mbps [95% CI]）", "",
