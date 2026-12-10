@@ -1,0 +1,14 @@
+{
+  "scope": "Separate mechanistic development experiment, no tuning and no access to final test",
+  "seeds": [527000,527015],
+  "speed": 15,
+  "aps": 30,
+  "steps": 200,
+  "draws": 8,
+  "pair": "Choose two UEs from the strong-6 candidate. Prefer reciprocal membership of their primary APs in each other's top five, then highest lower reported service-to-demand, then stable UE indices.",
+  "information": "Latest arrived full large-scale gain matrix and per-UE aging correlation, known QoS, fronthaul and local reported load/rates. No new instantaneous CSI or actual future channels.",
+  "methods": ["NC","strong3_CB_L2","throughput_search","guarded_search"],
+  "guard": "Each sampled channel on which NC serves everyone must still serve everyone. In every draw each of the three weakest reported UEs must obtain at least min(own NC rate, four times its required rate). Among admitted candidates maximize mean delivered sum rate. This finite-sample guard is empirical.",
+  "tie": "Within 1e-7 Mbps of best predicted rate prefer fewer edits, smaller total cooperative cluster sizes and stable compact action order.",
+  "verification": "At steps 4 and 104 on every guarded trajectory additionally compare every candidate rate for every draw to the original unpruned paper Torch implementation. Measure CPU end-to-end candidate scoring time on both paths, including schedule construction in both."
+}

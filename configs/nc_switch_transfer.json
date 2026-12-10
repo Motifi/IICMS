@@ -1,0 +1,9 @@
+{
+  "purpose": "Development transfer of policies trained and calibrated at 30 AP, 15 m/s. No per-speed refit or selection.",
+  "seeds": [526000, 526019],
+  "ap_counts_at_15_mps": [10, 20, 30, 40, 50],
+  "speeds_at_30_aps": [0, 5, 15, 30],
+  "methods": ["NC","CB_L5","strong3_CB_L2","strong12_CB_L2","mappo_mlp_137","mappo_mlp_251","mappo_tf_137","mappo_tf_251"],
+  "horizon": 200,
+  "metrics": "Unconditional delivered Mbps, simultaneous per-slot feasibility and full trajectory success. Paired training seeds and whole scenarios for backbone comparisons. Keep development transfer separate from the primary 523000 panel."
+}

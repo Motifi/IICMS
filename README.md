@@ -4,6 +4,8 @@
 
 ### 移动场景实验结果
 
+30 AP、30 UE 的新开发实验逐步核对了两种 MAPPO 的联合动作，给出了 Top-L 合作簇的等价判据、逐 AP 前传与最低速率的不可行证书，以及双 UE 搜索的 CPU/CUDA 对照。[实验结果、论文方向与复现命令](NC_SWITCH_STUDY.md)
+
 逐用户硬 QoS 的开发实验按连续 200 步核验前传与实际交付。候选修复、无固定模式的 MAPPO 训练入口、AP 与速度扫描及独立场景结果见 [QOS_CANDIDATES.md](QOS_CANDIDATES.md)。
 
 顺序解码实验比较 NC、CB、JT 及 Top-L 簇规模。每个模型训练 9,600 个环境步，测试使用 5 个独立训练种子、20 个场景和 100 秒连续轨迹。[AP 数量图](reports/paper-mobile/sequential-confirmation/sum-rate-vs-aps.pdf) · [速度图](reports/paper-mobile/sequential-confirmation/sum-rate-vs-speed-six-policies.pdf) · [配对增益](reports/paper-mobile/sequential-confirmation/paired-gains.pdf) · [开发集预算登记](reports/paper-mobile/development/sequential-budget/registration.json)

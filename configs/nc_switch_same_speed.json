@@ -1,0 +1,69 @@
+{
+  "protocol": "nc-switch-match-speed-development-v1",
+  "environment": "configs/paper_mobile_hard_qos.json",
+  "aps": 30,
+  "users": 30,
+  "trajectory_steps": 200,
+  "training_scenarios": [
+    521000,
+    521047
+  ],
+  "validation_scenarios": [
+    522000,
+    522015
+  ],
+  "independent_development_scenarios": [
+    529100,
+    529119
+  ],
+  "final_blind": "unopened",
+  "mappo_note": "A common coordinator nominates high-margin UEs from arrived reports. Each nominated UE chooses among the nine legal actions with a shared actor. All other UEs execute NC. The same masks are used for sampling, PPO and deterministic execution.",
+  "mappo": {
+    "architectures": [
+      "track_mlp",
+      "transformer"
+    ],
+    "seeds": [
+      137,
+      251
+    ],
+    "budget": 9600,
+    "training_nominee_counts": [
+      1,
+      3,
+      6,
+      12
+    ],
+    "validation_nominee_counts": [
+      0,
+      1,
+      3,
+      6,
+      12
+    ],
+    "terminal_interval": 200,
+    "reward_gain_scale_mbps": 25.0,
+    "relative_qos_penalty": 8.0,
+    "gamma": 0.9,
+    "ppo_epochs": 3,
+    "minibatches": 4,
+    "calibration": "Use the final checkpoint. Require zero lost NC-passing trajectories on 16 validation scenes; maximize number passing, then common-passing delivered-rate gain, then prefer smaller K. K=0 always available."
+  },
+  "primary_evidence": "On independent development scenarios report NC-passing trajectories lost and rescued separately and Mbps on the same jointly passing scenarios. For comparing learned backbones, also report common three-way feasibility with NC. Do not select a model or change the operating point on this panel.",
+  "speeds_mps": [
+    0,
+    5,
+    15,
+    30
+  ],
+  "baselines": [
+    "NC",
+    "CB_L5",
+    "strong1_CB_L2",
+    "strong3_CB_L2"
+  ],
+  "prior_study": "configs/nc_switch_study.json",
+  "reuse_15": "Original frozen actor.pt and gate.json, with original protocol hash; no retraining or retuning at 15.",
+  "inference": "Budget 9600 per actor/seed/speed, final 200-step slot average post-projection delivered sum Mbps. Two-level paired bootstrap resampling training seeds and complete scenarios simultaneously; empirical percentile 95% with two seeds. Relative percentage uses condition-specific mean MLP. Adjacent contrasts and ordinary least-squares delta-speed slope predeclared; secondary simultaneous via Bonferroni.",
+  "scope": "New independent same-speed development, no model selection on the new panel, no formal blind."
+}

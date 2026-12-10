@@ -1,0 +1,114 @@
+% Build with XeLaTeX or Tectonic, IEEEtran, amsmath and booktabs.
+% The manuscript has no external figures or private bibliography dependencies.
+\documentclass[10pt,journal]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,booktabs}
+\newcommand{\varnothing}{\emptyset}
+\newcommand{\Scal}{\mathcal S}
+\newcommand{\Ncal}{\mathcal N}
+\newcommand{\sourcelink}[2]{\special{pdf:bann << /Subtype /Link /Border [0 0 0] /A << /S /URI /URI (#1) >> >>}#2\special{pdf:eann}}
+\newcommand{\done}{\hfill$\diamond$}
+\begin{document}
+\title{Action Equivalence and Feasibility Certificates for Mobile Cell-Free Coordination}
+\author{}
+\maketitle
+\begin{abstract}
+A controller may change a cooperation label without changing a transmitted beam. Conversely, even an ideal controller may fail a minimum-rate target because several users require payload from the same access point. We derive two tests for a downlink with nested cooperation clusters, per-access-point power sharing and power-additive joint transmission. The first identifies joint actions that produce identical delivered rates on every common channel realization. The second propagates mandatory serving prefixes and certifies instances in which every legal joint action fails. In 32 targeted two-user interventions the first test distinguishes a single-user cluster-size degeneracy from a measurable two-user interaction. The second proves at least one unavoidable failure in 9 of 12 trajectories at 15 m/s and 10 of 12 at 30 m/s under the higher user requirements. On a lower-demand development panel, two trained policies reproduce the same one-user switching rule on all 8,000 decision slots. Their observed gain over that rule is zero.
+\end{abstract}
+
+\section{Coordination and the performance criterion}
+Dynamic cooperation clusters localize service in cell-free networks~\cite{clusters}. A controller can also select the interference-coordination mode per user~\cite{mode}. Redundant actions are a known issue in reinforcement learning~\cite{redundancy}. Here we ask two questions specific to the downlink calculation. Which joint actions can be evaluated once without changing their scores? When can a failed trajectory be attributed to the feasible set itself?
+
+We consider $K$ users (UEs) and $M$ access points (APs). An arrived report orders five candidate APs per UE. Non-cooperation (NC) uses the primary AP. Coordinated beamforming (CB) serves a UE from its primary AP and requests protection at the remaining APs of its chosen prefix. Joint transmission (JT) carries the same payload from all APs of that prefix. CB and JT each allow $L\in\{2,3,4,5\}$, giving nine actions including NC. All methods share the fast precoder and fronthaul settlement. NC uses maximum-ratio transmission (MRT). A CB or JT beam suppresses leakage toward other receivers associated with its serving APs. Each AP splits its power budget among its served streams. Transmissions of a JT stream add in power in the evaluated model.
+
+For binary serving matrix $S$, air rate $b_k$ and payload budget $c_m=C_m/\xi$, define offered load $o_m=\sum_k S_{km}b_k$. The common settlement delivers
+\begin{equation}
+r_k=b_k\min_{m:S_{km}=1}\min\{1,c_m/o_m\},\label{eq:rate}
+\end{equation}
+with factor one when $o_m=0$. Every serving AP is charged for a JT copy, while the system sum counts $r_k$ once. A slot passes if $r_k\ge q_k$ for every UE and $\sum_k S_{km}r_k\le c_m$ for every AP. For a 100-s trajectory of $T=200$ half-second slots, the objective on a feasible trajectory is
+\begin{equation}
+R=T^{-1}\sum_{t=1}^{T}\sum_{k=1}^{K}r_{kt}\quad\text{(Mbps)}.\label{eq:R}
+\end{equation}
+One violated inequality in any slot makes the trajectory infeasible. We report full-trajectory counts, descriptive throughput across all trajectories, and paired differences on the intersection of passing trajectories. The last quantity is conditional on success and can be undefined.
+
+\section{When two actions have the same effect}
+Let $\Scal_k$ and $\mathcal P_k$ be the serving and protection sets of UE $k$. Under the mixed-mode convention above, set $\Ncal_k=\varnothing$ for an NC stream. For a CB or JT stream let
+\begin{equation}
+\Ncal_k=\{j\ne k:(\Scal_j\cup\mathcal P_j)\cap\Scal_k\ne\varnothing\}.
+\end{equation}
+UE and AP identities are retained. APs and receivers are stacked in a canonical order.
+
+\textbf{Proposition 1 (one-slot equivalence).} Fix the estimated and realized channels, noise, AP power and payload budgets, and the precoder and settlement above. Equal ordered signatures $((\Scal_k,\Ncal_k))_{k=1}^{K}$ imply identical per-user air and delivered rates and identical per-AP payloads.
+
+\emph{Proof.} The serving set fixes the stacked desired channel. The neighbor set fixes the leakage-channel rows and hence the regularized leakage Gram matrix. The implementation normalizes the solution using the same rule, including its zero-channel branch. With an empty neighbor set this direction coincides with MRT. Column sums of $S$ fix each AP's stream share. Equal beam directions and shares give the same joint rescaling for every stream. Applying these beams to the same realized channel produces equal desired and interfering powers. Equation~\eqref{eq:rate} then gives equal loads, scaling factors and delivered rates. \done
+
+The signature is sufficient. Different signatures can agree accidentally, for example on zero channel coefficients. The claim concerns one slot. A history-dependent switching charge, control packet or cache state may distinguish two otherwise equivalent actions in later decisions.
+
+\emph{A degeneracy and its boundary.} When only one UE switches from NC to CB, increasing its $L$ changes only its own protection set. It is excluded from its own leakage set, and the remaining NC streams keep their MRT directions. All four CB sizes are therefore equivalent. The NC-to-CB switch itself can change a beam if another user shares the serving AP. With two CB users, enlarging one prefix can instead add that receiver to the other beam's leakage set. In 32 interventions deliberately targeting such coupling, increasing both CB sizes from 2 to 5 changed system throughput in all 32 cases. The mean signed change was $-3.55$ Mbps and the mean absolute change was 6.37 Mbps. The single-UE comparison had zero change throughout. The targeted sample does not estimate the prevalence of coupling among arbitrary UE pairs.
+
+\emph{Mixed-mode counterexample.} Suppose a protected receiver's request makes neighboring NC streams suppress leakage toward it. Then an NC beam can change when the CB prefix grows. In 400 matched snapshots the single-UE CB size change affected zero delivered-rate vectors under the original convention, but 388 under the request-responsive convention. Mean absolute sum-rate change in the latter was 17.60 Mbps. The empty NC neighbor set is thus a substantive assumption.
+
+\section{A certificate for unavoidable failures}
+Let $T_k$ be a prefix of APs already proved necessary for UE $k$ in every feasible joint action. Initially $T_k$ contains its primary AP. Define the necessary stream count and a \emph{lower bound} on payload at AP $m$ by
+\begin{equation}
+n_m=\sum_k{\bf1}\{m\in T_k\},\qquad d_m=\sum_{k:m\in T_k}q_k .
+\end{equation}
+For a proposed serving prefix $A\supseteq T_k$, let $g_{km}=\lVert h_{km}\rVert^2$ use the \emph{actual} downlink channel. With bandwidth $B$ in Hz, noise power $\sigma^2$, AP power $P_m$ and $q_k$ in Mbps, define
+\begin{align}
+U_k(A)&=\sum_{m\in A}\frac{P_m g_{km}}{n_m+{\bf1}\{m\notin T_k\}},\label{eq:upper}\\
+D_k&=\sigma^2(2^{10^6q_k/B}-1).
+\end{align}
+A prefix is admissible for this test if $U_k(A)\ge D_k$ and every $m\in A$ has $d_m+q_k{\bf1}\{m\notin T_k\}\le c_m$. Test every serving prefix (length one for NC/CB, lengths two to five for JT). Replace $T_k$ by the shortest admissible prefix for each UE and repeat.
+
+\textbf{Proposition 2 (infeasibility certificate).} Assume nested serving prefixes, per-copy payload charging, equal per-AP stream shares (or smaller powers), power-additive JT and the Shannon air-rate mapping. If any $d_m>c_m$ or any UE has no admissible prefix, every joint action violates at least one slot constraint.
+
+\emph{Proof.} The primary AP is mandatory in all modes. Assume the current prefixes are necessary. A feasible action must deliver at least $q_k$ at every AP carrying a copy, giving the lower bound on payload. Using an optional AP adds at least one stream to its mandatory count. Ignoring interference and aligning each AP beam to its true channel can only increase its contribution, giving~\eqref{eq:upper}. Every feasible prefix must therefore pass both tests. Because the prefixes are nested, the shortest surviving prefix is a subset of every feasible one. This preserves the induction hypothesis. Each nonterminal change grows at least one finite prefix, so the procedure terminates. \done
+
+A trajectory containing a certified slot must fail; the complement gives an \emph{upper bound on the number of passing trajectories}. Absence of a certificate is inconclusive. For instance, two equal scalar channels on one usable AP can each pass the interference-free bound at 1.2 bits/s/Hz. At $P/\sigma^2=10$ and unit channel gain, two equal-power streams each attain only $\log_2(1+5/6)$ bits/s/Hz. Extra APs of zero gain cannot repair this example. Coherent JT, flexible power allocation or nonnested AP choices require different bounds. Realized channels in the certificate are used only offline.
+
+\section{Measured consequences}
+We use 30 APs with four antennas apiece, 30 moving UEs, a shared 20 MHz channel, and one channel realization per half-second slot with 1 ms CSI age. The fast layer models payload capacity and omits traffic queues and separate directional control budgets. Capacities and requirements below are in Mbps; $\xi=1$.
+
+\emph{Search under a deadline.} On the targeted two-edit panel, 81 action pairs produced 36--44 distinct signatures (mean 38.31); nine single-UE edits yielded 5--6 (mean 5.66). Beyond deduplication, unchanged MRT background streams permit reuse of their per-AP channel-power contributions. Each candidate still recomputes AP power shares, interference and fronthaul settlement. On 24 inputs with eight simulated channel pairs each, the tuned, deduplicated dense CUDA evaluator took 25.14/42.07 ms (median/95th percentile); single-thread sparse CPU took 12.30/13.89 ms. The median of \emph{paired} latency ratios was 2.13. Sparse per-UE rate error against the dense reference was at most $8.89\times10^{-11}$ Mbps and both tested selection criteria agreed on every input. Timings include construction, evaluation, transfers and choice on an i5-13600KF and RTX 5070 Ti. Common sample generation and radio execution are excluded. A separate size sweep held the edit count at two. With equal numbers of APs and UEs (15, 30, 45), eight paired inputs per size gave median speedups of 3.75, 1.88 and 1.98 over the tuned deduplicated GPU evaluator. The largest absolute per-UE error was $6.84\times10^{-10}$ Mbps. Scaling to more simultaneous edits remains unmeasured.
+
+\begin{table}[t]
+\caption{Offline certificates at two operating points. A certified scene contains at least one certified slot.}\label{tab:cert}
+\centering\footnotesize\setlength{\tabcolsep}{3pt}\begin{tabular}{@{}lrrrr@{}}\toprule
+$(c_m,q_k)$ ranges & m/s & Slots/2,400 & Scenes/12 & Pass ceiling\\\midrule
+150--300,\ 0.1--0.5 &15&0&0&12/12\\
+                    &30&0&0&12/12\\
+50--200,\ 2--20     &15&169&9&3/12\\
+                    &30&167&10&2/12\\\bottomrule
+\end{tabular}\end{table}
+
+\emph{Two operating points.} Table~\ref{tab:cert} gives finite-panel bounds from 12 development scenarios. At higher requirements and lower capacities, mandatory-payload violations account for 167 of 169 and 166 of 167 certified slots, respectively. The remaining cases had no admissible prefix. At low requirements, the bounds allow all scenes to pass and provide no positive feasibility guarantee. Window averaging also matters. On a separate low-demand 30 m/s panel, NC passed 0/12 trajectories with one snapshot per slot versus 12/12 with eight synthetic samples per slot and per-sample fronthaul settlement. This sensitivity does not validate the temporal fading model.
+
+\begin{table}[t]
+\caption{Frozen policies at 15 m/s on 40 development scenarios. Rate averages all scenes; gain averages only scenes passed by both the policy and NC.}\label{tab:learn}
+\centering\footnotesize\setlength{\tabcolsep}{3pt}\begin{tabular}{@{}lrrr@{}}\toprule
+Policy & Rate (Mbps) & Passed & Gain (Mbps)\\\midrule
+NC &1200.05&20&0\\
+All-UE CB, $L=5$ &1306.01&0&undefined\\
+One nominee, CB, $L=2$ &1200.80&20&0.735\\
+Three nominees, CB, $L=2$ &1205.07&20&4.633\\
+MAPPO--MLP&1200.80&20&0.735\\
+MAPPO--Transformer&1200.80&20&0.735\\\bottomrule
+\end{tabular}\end{table}
+
+\emph{What did the learned policy change?} At the low-demand operating point, a report-based coordinator nominated high-margin UEs, discounting loaded primary APs and those shared with vulnerable peers. Each nominee chose among nine actions; others used NC. Both multiagent proximal policy optimization (MAPPO) actors used identical four-frame inputs, rewards, a shared centralized critic and 9,600 environment steps per training seed. Two seeds trained each architecture on a 48-scene panel. Validation on 16 separate scenes selected one nominee for all four fits and selected the one-UE CB rule as the primary nonlearning comparator. Checkpoints and selection decisions were frozen before opening the 40 independent development scenarios.
+
+Each learned policy and the one-UE rule executed the same 240,000 UE actions per evaluation (232,000 NC and 8,000 CB with $L=2$). All passed the same 20 scenes and 7,967/8,000 slots. On the 20 common full trajectories the MAPPO gain over NC was 0.735 Mbps (paired 95\% interval 0.528--0.949 Mbps). The Transformer minus MLP difference and its interval were both zero. Resampling used whole paired scenarios and shared training-seed indices. Two seeds limit inference about retraining. The registered three-UE rule gained more on common passing trajectories but failed two additional slots elsewhere. All-UE CB attained the highest descriptive rate in Table~\ref{tab:learn} while failing every trajectory.
+
+\vfill\newpage
+The certificate bounds what a scheduler can attain; the signature identifies physical computations it can skip. Neither guarantees a learned policy's performance under delayed reports. On another 16-scene panel a risk-screened two-UE search gained 9.56 Mbps over NC on seven common passing scenes, yet lost one NC-passing trajectory. This planner uses more channel information than an individual actor and does not establish an architecture comparison.
+
+\emph{Does mobility favor attention?} Transferring the frozen 15 m/s policies gave identical system rates at all four speeds. A separate experiment trained and evaluated at matched speeds (two seeds per architecture, 9,600 steps each, 20 new paired scenes). The unconditional Transformer-minus-MLP differences in Mbps, with pointwise paired 95\% intervals, were $-8.95$ [$-23.52$, 0] at 0 m/s, $-10.94$ [$-23.94$, 0] at 5 m/s, and 0 [0, 0] at both 15 and 30 m/s. The fitted slope was $+0.369$ [0, 0.871] Mbps per m/s. The first adjacent change was negative and all three adjacent intervals included zero. These data support neither static Transformer superiority nor a strictly increasing advantage.
+
+The results concern the specified power, protection and service-window models. Independent validation of the radio and fronthaul assumptions, broader training replication and a final blind evaluation remain open.
+
+\begin{thebibliography}{3}
+\bibitem{mode} Y. Sun, T. Bai, S. Zhang, S. Xu, X. Wang, and S. Han, ``Intelligent interference coordination mode selection for clustered cell-free networks,'' \emph{IEEE Wireless Commun. Lett.}, vol. 14, no. 9, pp. 2877--2881, 2025. \sourcelink{https://doi.org/10.1109/LWC.2025.3581851}{DOI 10.1109/LWC.2025.3581851}.
+\bibitem{clusters} E. Bj\"ornson and L. Sanguinetti, ``Scalable cell-free massive MIMO systems,'' \emph{IEEE Trans. Commun.}, 2020. \sourcelink{https://arxiv.org/abs/1908.03119}{arXiv:1908.03119}.
+\bibitem{redundancy} N. Baram, G. Tennenholtz, and S. Mannor, ``Action redundancy in reinforcement learning,'' \emph{Proc. UAI}, PMLR 161, pp. 376--385, 2021. \sourcelink{https://proceedings.mlr.press/v161/baram21a.html}{PMLR 161}.
+\end{thebibliography}
+\end{document}
