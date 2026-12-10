@@ -1,0 +1,64 @@
+{
+  "protocol_id": "paper-hard-qos-pressure-development-v1",
+  "scope": "exploratory development only",
+  "training_enabled": false,
+  "auto_retrain": false,
+  "environment": {
+    "radio_model": "paper",
+    "paper_radio_device": "numpy",
+    "num_agents": 30,
+    "num_aps": 30,
+    "antennas_per_ap": 4,
+    "cluster_sizes": "2,3,4,5",
+    "slot_dt": 0.5,
+    "objective_horizon": 200,
+    "backhaul_lo": 150000000.0,
+    "backhaul_hi": 300000000.0,
+    "rate_req_lo_mbps": 0.1,
+    "rate_req_hi_mbps": 0.5,
+    "ap_min_distance": 0.0,
+    "carrier_ghz": 1.9,
+    "mobility": "rwp",
+    "csi_aging": 1,
+    "cluster_policy": "dynamic",
+    "paper_csi_age_ms": 1.0,
+    "paper_xi": 1.0,
+    "paper_states": 16,
+    "paper_markov_keep": 0.9,
+    "obs_frames": 4,
+    "reward_mode": "paper",
+    "shadow_sigma_db": 8.0,
+    "shadow_decorrelation_m": 50.0
+  },
+  "objective": {
+    "maximize": "mean delivered UE sum rate in Mbps on a feasible 100-second trajectory",
+    "slot_feasible": "all 30 delivered UE rates >= individual requirements AND every AP payload rate <= C_m/xi",
+    "trajectory_feasible": "all 200 slots feasible",
+    "qos_slack_mbps": 0.0,
+    "capacity_roundoff_mbps": 1e-08,
+    "infeasible": "record failure and maximum deficit; sum rate is descriptive only",
+    "native_paper_reward": "unused; hard constraints are evaluated directly on delivered rates"
+  },
+  "evaluation": {
+    "speeds": [
+      0,
+      5,
+      15,
+      30
+    ],
+    "steps": 200,
+    "seconds": 100,
+    "development_scenarios": [
+      318420,
+      318421,
+      318422,
+      318423
+    ]
+  },
+  "causal_reference_by_speed": {
+    "0": "cb_with_weak_jt",
+    "5": "NC",
+    "15": "NC",
+    "30": "JT_L4"
+  }
+}
