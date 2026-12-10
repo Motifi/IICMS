@@ -22,16 +22,23 @@ the difference-in-differences interaction
 
 with a seed/scene-paired bootstrap interval.  ``--split-credit`` selects the
 split-credit candidate registration (``split_credit=true``,
-``greedy_credit=false``); without it the original greedy-credit registration
-continues to require ``greedy_credit=true``.  Both modes share exactly the same
-contrasts, scenes, pairing and interaction calculation.  Only the supplied
-``--out`` directory is written.  No training, blind-test access, or Git
-operations.
+``greedy_credit=false``); ``--power-context`` selects the power-context
+registration (``power_context=true``, ``split_credit=false``,
+``greedy_credit=false``, ``new_parameters=270``); the two opt-in modes are
+mutually exclusive.  Without either flag the original greedy-credit
+registration continues to require ``greedy_credit=true``.  All modes share
+exactly the same contrasts, scenes, pairing and interaction calculation.  Only
+the supplied ``--out`` directory is written.  No training, blind-test access,
+or Git operations.
 
 Run (original mode):
     .\.venv\Scripts\python.exe .\scripts\report_greedy_credit.py --run analysis_outputs/paper_mobile/greedy_prefix_credit_v1 --out reports/paper-mobile/development/greedy-prefix-credit
 Run (split-credit mode):
     .\.venv\Scripts\python.exe .\scripts\report_greedy_credit.py --split-credit --run analysis_outputs/paper_mobile/mode_size_credit_v1 --out reports/paper-mobile/development/mode-size-credit
+Run (power-context mode):
+    .\.venv\Scripts\python.exe .\scripts\report_greedy_credit.py --power-context --run analysis_outputs/paper_mobile/peer_power_context_v1 --out reports/paper-mobile/development/peer-power-context
+Validation:
+    .\.venv\Scripts\python.exe -m unittest discover -s tests -p test_greedy_credit_report.py
 """
 from __future__ import annotations
 
@@ -100,22 +107,65 @@ def parse_rate(value, label: str) -> float:
     return rate
 
 
-def validate_credit_mode(candidate: dict, split_credit: bool) -> str:
-    """Validate the opt-in split-credit registration without breaking old runs."""
+def validate_credit_mode(candidate: dict, split_credit: bool = False,
+                         power_context: bool = False) -> str:
+    """Validate an opt-in experiment registration without breaking old runs."""
+    require(not (split_credit and power_context),
+            "--split-credit and --power-context are mutually exclusive")
+    if power_context:
+        require(candidate.get("power_context") is True,
+                "power-context mode requires candidate registration power_context=true")
+        require(candidate.get("split_credit") is False,
+                "power-context mode requires candidate registration split_credit=false")
+        require(candidate.get("greedy_credit") is False,
+                "power-context mode requires candidate registration greedy_credit=false")
+        return "power_context"
     if split_credit:
         require(candidate.get("split_credit") is True,
                 "split-credit mode requires candidate registration split_credit=true")
         require(candidate.get("greedy_credit") is False,
                 "split-credit mode requires candidate registration greedy_credit=false")
+        require(candidate.get("power_context") is not True,
+                "split-credit mode requires a non-power-context registration")
         return "split_credit"
     require(candidate.get("greedy_credit") is True,
             "greedy-credit mode requires candidate registration greedy_credit=true")
     require(candidate.get("split_credit") is not True,
             "greedy-credit mode requires a non-split candidate registration")
+    require(candidate.get("power_context") is not True,
+            "greedy-credit mode requires a non-power-context candidate registration")
     return "greedy_credit"
 
 
+def validate_architecture(candidate: dict, sampling: dict, credit_mode: str) -> None:
+    for key in ("train_backbone", "center_updates", "centering_bank_size"):
+        require(candidate.get(key) == sampling.get(key),
+                f"architecture differs on {key}")
+    if credit_mode == "power_context":
+        # The power-context candidate intentionally changes both adapter input
+        # features and capacity: 180 -> 270 parameters.
+        require(candidate.get("new_parameters") == 270,
+                "power-context candidate must have 270 adapter parameters")
+        require(sampling.get("new_parameters") == 180,
+                "sampling reference must have 180 adapter parameters")
+    else:
+        require(candidate.get("new_parameters") == sampling.get("new_parameters"),
+                "architecture differs on new_parameters")
+
+
 def experiment_metadata(credit_mode: str) -> dict:
+    if credit_mode == "power_context":
+        return {
+            "credit_mode": "power_context",
+            "comparison_scope": "identical contrasts, scenes, seeds, pairing and interaction as greedy-credit",
+            "same_random_sampled_peers": True,
+            "only_changed": ("peer power-context features and adapter capacity 180 -> 270; "
+                             "features and capacity change together; TF and MLP use the same increment"),
+            "features_and_capacity_co_vary": True,
+            "tf_mlp_increment_same": True,
+            "adapter_parameters": {"sampling": 180, "candidate": 270, "delta": 90},
+            "peers": "same random sampled peers (common uniforms)",
+        }
     if credit_mode == "split_credit":
         return {
             "credit_mode": "split_credit",
@@ -398,15 +448,24 @@ def write_outputs(out: Path, summaries: dict, interaction: dict, verification: d
     }
     (out / "summary.json").write_text(json.dumps(summary_payload, indent=2, ensure_ascii=False) + "\n",
                                       encoding="utf8")
-    title = ("# Split-credit 候选配对报告" if credit_mode == "split_credit"
-             else "# Greedy-prefix 候选配对报告")
-    method_text = (
-        "两种 Actor 均从已登记的 9,600 步 MAPPO 策略继续训练。每个时隙对两个 UE 各自枚举九个动作；"
-        "其余 UE 按当前策略采样，候选与原联合裁剪对照使用相同的 UE 顺序和均匀随机数。"
-        "训练更新**仅更改 mode 与 within-mode size 的 PPO clipping/advantage**。"
-        if credit_mode == "split_credit" else
-        "两种 Actor 均从已登记的 9,600 步 MAPPO 策略继续训练。每个时隙对两个 UE 各自枚举九个动作，"
-        "其他 UE 与后续响应使用部署时的贪心规则。更新仍采用基于全部动作价值的裁剪目标。")
+    title = ("# Power-context 候选配对报告" if credit_mode == "power_context" else
+             "# Split-credit 候选配对报告" if credit_mode == "split_credit" else
+             "# Greedy-prefix 候选配对报告")
+    if credit_mode == "power_context":
+        method_text = (
+            "两种 Actor 均从已登记的 9,600 步 MAPPO 策略继续训练。每个时隙对两个 UE 各自枚举九个动作；"
+            "其余 UE 按当前策略采样，候选与原联合裁剪对照使用相同的 UE 顺序和均匀随机数。"
+            "power-context 在既有 peer-context adapter 上同时增加 peer power 特征，"
+            "并将 adapter 参数从 **180 增至 270**；TF 与 MLP 使用相同的增量。")
+    elif credit_mode == "split_credit":
+        method_text = (
+            "两种 Actor 均从已登记的 9,600 步 MAPPO 策略继续训练。每个时隙对两个 UE 各自枚举九个动作；"
+            "其余 UE 按当前策略采样，候选与原联合裁剪对照使用相同的 UE 顺序和均匀随机数。"
+            "训练更新**仅更改 mode 与 within-mode size 的 PPO clipping/advantage**。")
+    else:
+        method_text = (
+            "两种 Actor 均从已登记的 9,600 步 MAPPO 策略继续训练。每个时隙对两个 UE 各自枚举九个动作，"
+            "其他 UE 与后续响应使用部署时的贪心规则。更新仍采用基于全部动作价值的裁剪目标。")
     lines = [
         title, "",
         method_text
@@ -416,7 +475,16 @@ def write_outputs(out: Path, summaries: dict, interaction: dict, verification: d
         "不以决策步为独立重复。候选 paired.json 的均值核对最大绝对差："
         f"{verification['max_abs_error']:.3e} Mbps。", "",
     ]
-    if credit_mode == "split_credit":
+    if credit_mode == "power_context":
+        lines.extend([
+            "## Power-context 方法与归因边界", "",
+            "本实验与 sequential-centered-updates 对照共享训练预算、场景、种子、配对和 interaction 估计；"
+            "唯一预期的结构性差异是 adapter 参数从 180 增至 270。"
+            "**特征和容量同时变化**：新增 peer power context 特征，同时 adapter 容量增加，"
+            "因此不能把差异单独归因于特征工程或容量。"
+            "TF 和 MLP 使用**相同的 adapter 增量（+90）**，所以候选 TF−MLP 的差值仍用于架构比较。", "",
+        ])
+    elif credit_mode == "split_credit":
         lines.extend([
             "## Split-credit 解释边界", "",
             "分开裁剪与联合裁剪使用相同的采样规则。两种策略更新后，同一随机数可以产生不同的动作。", "",
@@ -458,8 +526,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
-    parser.add_argument("--split-credit", action="store_true",
-                        help="candidate uses split_credit=true and greedy_credit=false")
+    experiments = parser.add_mutually_exclusive_group()
+    experiments.add_argument("--split-credit", action="store_true",
+                             help="candidate uses split_credit=true and greedy_credit=false")
+    experiments.add_argument("--power-context", action="store_true",
+                             help="candidate uses power_context=true, split_credit=false, greedy_credit=false")
     args = parser.parse_args(argv)
     try:
         run = args.run.resolve()
@@ -469,12 +540,13 @@ def main(argv: list[str] | None = None) -> int:
         candidate_paired = read_json(candidate_dir / "paired.json")
         candidate_registration = read_json(candidate_dir / "registration.json")
         sampling_registration = read_json(SAMPLING_DIR / "registration.json")
-        credit_mode = validate_credit_mode(candidate_registration, args.split_credit)
+        credit_mode = validate_credit_mode(candidate_registration, args.split_credit,
+                                           args.power_context)
         require(not sampling_registration.get("greedy_credit")
-                and not sampling_registration.get("split_credit"),
-                "expected non-greedy, non-split sampled behavior for reference")
-        for k in ("train_backbone","center_updates","centering_bank_size","new_parameters"):
-            require(candidate_registration[k] == sampling_registration[k], f"architecture differs on {k}")
+                and not sampling_registration.get("split_credit")
+                and not sampling_registration.get("power_context"),
+                "expected non-greedy, non-split, non-power sampled behavior for reference")
+        validate_architecture(candidate_registration, sampling_registration, credit_mode)
         budget = validate_registration(candidate_registration, sampling_registration)
         candidate_rows = read_csv(candidate_dir / "scenes.csv", SCENE_FIELDS, "candidate")
         sampling_rows = read_csv(SAMPLING_DIR / "scenes.csv", SCENE_FIELDS, "sampling")

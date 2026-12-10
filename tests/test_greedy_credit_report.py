@@ -124,5 +124,50 @@ class SplitCreditModeTests(unittest.TestCase):
                          "greedy_credit")
 
 
+class PowerContextModeTests(unittest.TestCase):
+    def test_power_context_requires_flags(self):
+        registration = {"greedy_credit": False, "split_credit": False,
+                        "power_context": True, "new_parameters": 270}
+        self.assertEqual(report.validate_credit_mode(registration, False, True),
+                         "power_context")
+        with self.assertRaisesRegex(report.ReportError, "power_context=true"):
+            report.validate_credit_mode({"greedy_credit": False, "split_credit": False},
+                                        False, True)
+        with self.assertRaisesRegex(report.ReportError, "split_credit=false"):
+            report.validate_credit_mode({"greedy_credit": False, "split_credit": True,
+                                         "power_context": True}, False, True)
+        with self.assertRaisesRegex(report.ReportError, "greedy_credit=false"):
+            report.validate_credit_mode({"greedy_credit": True, "split_credit": False,
+                                         "power_context": True}, False, True)
+
+    def test_power_context_and_split_are_mutually_exclusive(self):
+        with self.assertRaisesRegex(report.ReportError, "mutually exclusive"):
+            report.validate_credit_mode({}, True, True)
+
+    def test_power_context_architecture_changes_only_adapter_parameters(self):
+        sampling = {"train_backbone": True, "center_updates": True,
+                    "centering_bank_size": 256, "new_parameters": 180}
+        candidate = dict(sampling, new_parameters=270)
+        report.validate_architecture(candidate, sampling, "power_context")
+        with self.assertRaisesRegex(report.ReportError, "270"):
+            report.validate_architecture(dict(sampling, new_parameters=180), sampling,
+                                         "power_context")
+        with self.assertRaisesRegex(report.ReportError, "180"):
+            report.validate_architecture(candidate, dict(sampling, new_parameters=270),
+                                         "power_context")
+        with self.assertRaisesRegex(report.ReportError, "new_parameters"):
+            report.validate_architecture(dict(sampling, new_parameters=181), sampling,
+                                         "greedy_credit")
+
+    def test_power_context_metadata_states_co_varying_features_and_equal_tf_mlp_delta(self):
+        metadata = report.experiment_metadata("power_context")
+        self.assertEqual(metadata["credit_mode"], "power_context")
+        self.assertTrue(metadata["features_and_capacity_co_vary"])
+        self.assertTrue(metadata["tf_mlp_increment_same"])
+        self.assertEqual(metadata["adapter_parameters"],
+                         {"sampling": 180, "candidate": 270, "delta": 90})
+        self.assertIn("features and capacity change together", metadata["only_changed"])
+
+
 if __name__ == "__main__":
     unittest.main()
