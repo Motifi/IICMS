@@ -417,6 +417,30 @@ def write_csv(path: Path, fields: tuple[str, ...], rows: list[dict]) -> None:
             writer.writerow({field: row.get(field, "") for field in fields})
 
 
+def diagnostic_summary(rows: list[dict]) -> list[dict]:
+    summaries = []
+    for method in (*LEARNED, *BASELINES):
+        for speed in SPEEDS:
+            cells = [row for row in rows if row["method"] == method and row["speed"] == speed]
+            expected = len(SCENES) * (len(SEEDS) if method in LEARNED else 1)
+            require(len(cells) == expected, f"diagnostic panel incomplete: {method} at {speed}")
+            counts = {action: sum(row[action] for row in cells) for action in ACTION_NAMES}
+            total = sum(counts.values())
+            require(total == DECISIONS * expected, "wrong diagnostic decision count")
+            shares = {action: n / total for action, n in counts.items()}
+            summary = dict(method=method, speed_mps=speed, trajectories=expected, ue_decisions=total)
+            summary.update({f"mode_{m}": sum(v for k, v in shares.items() if k.startswith(m))
+                            for m in ("NC", "CB", "JT")})
+            summary.update({f"share_{action}": shares[action] for action in ACTION_NAMES})
+            for field in ("sum_rate_mbps", "air_sum_rate_mbps", "data_fronthaul_mbps",
+                          "fronthaul_service_utilization", "csi_age_p95_ms"):
+                values = [row[field] for row in cells if row[field] != ""]
+                require(len(values) in (0, expected), f"partially missing {method} diagnostic {field}")
+                summary[field] = float(np.mean(values)) if values else ""
+            summaries.append(summary)
+    return summaries
+
+
 def write_figures(out: Path, rates: dict, curves: list[dict], summaries: dict) -> None:
     import matplotlib
     matplotlib.use("Agg")
@@ -533,6 +557,17 @@ def report_text(summaries: dict, rates: dict, records: dict, freeze: dict) -> st
             f"{summary['adjacent_mbps'][2]:+.2f} [{adjacent[2][0]:+.2f}, {adjacent[2][1]:+.2f}] | "
             f"{nonpositive}/{len(summary['paired_scenes'])} |")
     static = sorted(rates, key=lambda method: -rates[method][0])
+    lines.extend(["", "## Transformer 与匹配 MLP 的逐轨迹结果", "",
+                  "每档 5 个训练种子 × 20 个场景。逐对差值在 ±1e−8 Mbps 内计为持平。",
+                  "", "| 速度 (m/s) | 胜 | 平 | 负 | 最小差值 (Mbps) | 对应训练种子 / 场景 |",
+                  "|---:|---:|---:|---:|---:|---|"])
+    for speed in SPEEDS:
+        paired = [row for row in matched["paired_scenes"] if row["speed"] == speed]
+        worst = min(paired, key=lambda row: row["gain"])
+        wins = sum(row["gain"] > 1e-8 for row in paired)
+        losses = sum(row["gain"] < -1e-8 for row in paired)
+        lines.append(f"| {speed} | {wins} | {len(paired)-wins-losses} | {losses} | "
+                     f"{worst['gain']:+.2f} | {worst['train_seed']} / {worst['scenario']} |")
     order_text = LABELS[static[0]]
     for a, b in zip(static, static[1:]):
         order_text += (" = " if abs(rates[a][0] - rates[b][0]) < 1e-9 else " > ") + LABELS[b]
@@ -561,6 +596,9 @@ def report_text(summaries: dict, rates: dict, records: dict, freeze: dict) -> st
         "- `sum-rate-vs-speed.pdf/png`：四档速度的 100 秒平均 Sum Rate",
         "- `paired-gains.pdf/png`：Transformer 相对两种 MAPPO 对照的增益与配对 95% 区间",
         "- `scenarios.csv` 的九个动作列记录每场 6000 次 UE 决策的模式和对应簇规模计数。", "",
+        "[按方法和速度汇总的诊断](diagnostics-by-speed.csv)给出三种模式与九个联合动作占全部 UE 决策的比例。"
+        "前传负载和 CSI 年龄按等长轨迹取平均。顺序解码器的 CSI 列先对每步的 P95 取时间平均，"
+        "论文版 MAPPO 则先在每条轨迹内汇集年龄样本计算 P95。", "",
         "## 在仓库根目录复现", "",
         "冻结的源码见 [source.zip](source.zip)，其中 94 个文件逐项对应 [freeze.json](freeze.json) 的 SHA-256。"
         "复现时保留归档的原始换行。训练教师数据与已拟合的 ridge 参数分别来自 "
@@ -597,11 +635,13 @@ def export(run: Path, out: Path) -> None:
     scenarios = learned_scenario_rows(learned) + baseline_scenario_rows(records)
     require(len(scenarios) == len(LEARNED) * len(SPEEDS) * len(SEEDS) * len(SCENES)
             + len(BASELINES) * len(SPEEDS) * len(SCENES), "scenario row count differs")
+    diagnostics = diagnostic_summary(scenarios)
     # Nothing is written before all checks above, including the summary match.
     out.mkdir(parents=True, exist_ok=True)
     (out / "summary.json").write_text(
         json.dumps(summaries, indent=2, ensure_ascii=False) + "\n", encoding="utf8")
     write_csv(out / "scenarios.csv", SCENARIO_FIELDS, scenarios)
+    write_csv(out / "diagnostics-by-speed.csv", tuple(diagnostics[0]), diagnostics)
     write_csv(out / "learning-curves.csv", CURVE_FIELDS, curves)
     write_figures(out, rates, curves, summaries)
     (out / "report.md").write_text(report_text(summaries, rates, records, freeze), encoding="utf8")
