@@ -72,6 +72,29 @@ def parse_args(args, parser):
     parser.add_argument('--num_landmarks', type=int, default=3)
     parser.add_argument('--num_agents', type=int, default=30, help='number of players')
     all_args = parser.parse_known_args(args)[0]
+    if bool(all_args.paper_actor_init) != bool(all_args.paper_actor_init_sha256):
+        raise ValueError('Shared actor initialization requires a file and its registered SHA-256')
+    if all_args.paper_actor_init and not all_args.paper_share_actor:
+        raise ValueError('Actor-only initialization requires a shared paper actor')
+    if all_args.paper_paired_group and not (
+            0 < all_args.paper_paired_group <= all_args.num_agents and all_args.paper_share_actor
+            and all_args.gamma == 0 and all_args.reward_mode == 'team_rate'
+            and all_args.vec_env == 'dummy' and all_args.cluster_policy == 'dynamic'
+            and not all_args.paper_peer_baseline):
+        raise ValueError('Paired credit requires shared one-step team PPO with the dummy vector environment')
+    if all_args.paper_motion_aux and not (0 < all_args.paper_motion_aux <= 1
+            and all_args.paper_share_actor and all_args.paper_actor in ('transformer', 'track_mlp')
+            and all_args.obs_frames >= 2):
+        raise ValueError('Motion supervision requires a shared history actor and a weight in (0,1]')
+    if all_args.paper_peer_baseline and not (all_args.paper_share_actor and all_args.gamma == 0
+            and all_args.n_rollout_threads >= 2 and all_args.reward_mode == 'team_rate'):
+        raise ValueError('Peer baseline requires shared paper PPO, team_rate, gamma=0 and parallel rollouts')
+    if all_args.paper_share_actor:
+        if not all_args.paper_actor or all_args.paper_update_backend == 'serial' or all_args.use_popart:
+            raise ValueError('Shared paper actors require batched paper PPO and linear critics')
+        if all_args.model_dir:
+            raise ValueError('Use a matching full training checkpoint to continue a shared paper actor')
+        all_args.paper_update_backend = 'batched'
     if all_args.paper_actor:
         if all_args.original_mappo or all_args.radio_model != 'paper':
             raise ValueError('paper_actor requires the paper radio model and its flat joint policy')

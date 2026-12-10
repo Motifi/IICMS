@@ -68,6 +68,17 @@ class Runner(object):
             share_observation_space = self.envs.share_observation_space[agent_id] if self.use_centralized_V else self.envs.observation_space[agent_id]
             po = Policy(self.all_args, self.envs.observation_space[agent_id], share_observation_space, self.envs.action_space[agent_id], device=self.device)
             self.policy.append(po)
+        if getattr(self.all_args, 'paper_share_actor', False):
+            if getattr(self.all_args, 'paper_actor_init', None) and not self.all_args.resume_training_state:
+                import hashlib
+                from pathlib import Path
+                path = Path(self.all_args.paper_actor_init)
+                if hashlib.sha256(path.read_bytes()).hexdigest() != self.all_args.paper_actor_init_sha256:
+                    raise ValueError('Initial actor weights differ from their registered digest')
+                self.policy[0].actor.load_state_dict(torch.load(path, map_location=self.device, weights_only=True))
+            initial_actor = self.policy[0].actor.state_dict()
+            for policy in self.policy[1:]:
+                policy.actor.load_state_dict(initial_actor)
         print('[model-original-mappo] independent_agents=%d actor=%s(%d params/agent) critic=%s(%d params/agent)' % (self.num_agents, self.policy[0].actor.backbone_name, self.policy[0].actor.num_params(), self.policy[0].critic.backbone_name, self.policy[0].critic.num_params()), flush=True)
         if self.model_dir is not None:
             self.restore()
@@ -117,7 +128,11 @@ class Runner(object):
             # On allocation failure restore the CPU permutation RNG and retry serially.
             rng = torch.get_rng_state()
             try:
-                infos = train_paper_batch(self.trainer, self.buffer, shared_central=self.use_centralized_V)
+                infos = train_paper_batch(self.trainer, self.buffer, shared_central=self.use_centralized_V,
+                                          share_actor=getattr(self.all_args, 'paper_share_actor', False),
+                                          peer_baseline=getattr(self.all_args, 'paper_peer_baseline', False),
+                                          motion_aux=getattr(self.all_args, 'paper_motion_aux', 0.0),
+                                          paired_credit=getattr(self, 'paired_credit', None))
             except (torch.cuda.OutOfMemoryError, IncompatibleAdamState) as error:
                 if backend != 'auto':
                     raise

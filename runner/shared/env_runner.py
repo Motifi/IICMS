@@ -37,12 +37,13 @@ def _objective_metric(reward_mode, metrics):
 
 class _TrainingProgress:
 
-    def __init__(self, total_episodes, total_env_steps, reward_mode='mean_se', refresh_s=1.0):
+    def __init__(self, total_episodes, total_env_steps, reward_mode='mean_se', refresh_s=1.0, restored_steps=0):
         self.total_episodes = max(1, int(total_episodes))
         self.total_env_steps = max(1, int(total_env_steps))
         self.reward_mode = str(reward_mode)
         self.refresh_s = float(refresh_s)
         self.is_tty = bool(getattr(sys.stdout, 'isatty', lambda : False)())
+        self.restored_steps = restored_steps
         self.last_update = 0.0
 
     @staticmethod
@@ -64,7 +65,7 @@ class _TrainingProgress:
         width = 24
         filled = int(width * fraction)
         bar = '#' * filled + '-' * (width - filled)
-        fps = env_steps / max(elapsed_s, 1e-09)
+        fps = (env_steps - self.restored_steps) / max(elapsed_s, 1e-09)
         remaining = max(0.0, self.total_env_steps - env_steps)
         eta = remaining / max(fps, 1e-09)
         (objective_label, objective_value, objective_unit) = _objective_metric(self.reward_mode, metrics)
@@ -107,8 +108,9 @@ class EnvRunner(Runner):
         if not first_episode:
             self.warmup()
         start = time.time()
+        restored_steps = first_episode * self.episode_length * self.n_rollout_threads
         episodes = int(self.num_env_steps) // self.episode_length // self.n_rollout_threads
-        progress = _TrainingProgress(episodes, self.num_env_steps, reward_mode=self.all_args.reward_mode)
+        progress = _TrainingProgress(episodes, self.num_env_steps, reward_mode=self.all_args.reward_mode, restored_steps=restored_steps)
         print('[train] updates=%d, rollout_envs=%d, steps/update=%d, target_env_steps=%d' % (episodes, self.n_rollout_threads, self.episode_length * self.n_rollout_threads, self.num_env_steps), flush=True)
         for episode in range(first_episode, episodes):
             episode_metrics = []
@@ -143,7 +145,7 @@ class EnvRunner(Runner):
                 self.save(total_num_steps)
             if episode % self.log_interval == 0:
                 end = time.time()
-                print('\n Scenario {} Algo {} Exp {} updates {}/{} episodes, total num timesteps {}/{}, FPS {}.\n'.format(self.all_args.scenario_name, self.algorithm_name, self.experiment_name, episode, episodes, total_num_steps, self.num_env_steps, int(total_num_steps / (end - start))))
+                print('\n Scenario {} Algo {} Exp {} updates {}/{} episodes, total num timesteps {}/{}, FPS {}.\n'.format(self.all_args.scenario_name, self.algorithm_name, self.experiment_name, episode, episodes, total_num_steps, self.num_env_steps, int((total_num_steps - restored_steps) / (end - start))))
                 train_infos['average_episode_rewards'] = np.mean(self.buffer.rewards) * self.episode_length
                 env_metrics = {key: float(np.mean([m[key] for m in episode_metrics])) for key in episode_metrics[0]}
                 self._append_curve(episode, total_num_steps, dict(env_metrics, rollout_seconds=rollout_s, update_seconds=learn_s))

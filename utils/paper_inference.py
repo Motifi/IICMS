@@ -34,7 +34,9 @@ class PaperInference:
                                        and isinstance(p.critic.v_out, nn.Linear)
                                        and not hasattr(p.critic, 'rnn') for p in policies):
             return None
-        signature = {(p.actor.base.use_history, p.actor.base.frames, p.actor.act.action_out.linear.out_features)
+        signature = {(p.actor.base.use_history, p.actor.base.frames, p.actor.base.history_difference,
+                      type(p.actor.base.track_transformer), type(p.actor.base.track_mlp),
+                      p.actor.act.action_out.linear.out_features)
                      for p in policies}
         if len(signature) != 1:
             return None

@@ -5,6 +5,8 @@ import torch
 from torch import nn
 from utils.paper_observation import FEATURES, FRAME, MAX_AP
 
+from algorithms.utils.paper_track_features import track_token_features
+
 
 class PaperBase(nn.Module):
     def __init__(self, args, obs_dim, role):
@@ -15,8 +17,28 @@ class PaperBase(nn.Module):
             raise ValueError('Paper model requires complete equation (19) observation frames')
         self.instant = nn.Sequential(nn.Linear(self.agents * FEATURES, 32), nn.ReLU(),
                                      nn.Linear(32, 32), nn.ReLU())
-        self.use_history = role == 'actor' and args.paper_actor == 'mobility'
-        if self.use_history:
+        self.use_history = role == 'actor' and args.paper_actor in ('mobility', 'track_mlp')
+        self.history_difference = role == 'actor' and bool(getattr(args, 'paper_history_difference', 0))
+        if self.history_difference and (args.paper_actor not in ('transformer', 'track_mlp') or self.frames < 2):
+            raise ValueError('A history difference requires a multi-frame AP-track actor')
+        self.track_transformer = None
+        self.track_mlp = None
+        if role == 'actor' and getattr(args, 'paper_motion_aux', 0.0):
+            with torch.random.fork_rng(devices=[]):
+                self.motion_forecast = nn.Linear(32, MAX_AP)
+                nn.init.zeros_(self.motion_forecast.weight)
+                nn.init.zeros_(self.motion_forecast.bias)
+        if role == 'actor' and args.paper_actor == 'transformer':
+            from algorithms.utils.paper_track_transformer import TrackTransformer
+            self.use_history = True
+            with torch.random.fork_rng(devices=[]):
+                self.track_transformer = TrackTransformer()
+        elif role == 'actor' and args.paper_actor == 'track_mlp':
+            from algorithms.utils.paper_track_mlp import TrackMLP
+            self.use_history = True
+            with torch.random.fork_rng(devices=[]):
+                self.track_mlp = TrackMLP(self.frames)
+        elif self.use_history:
             # Preserve initial instantaneous policy, head and critic weights across matched seeds.
             with torch.random.fork_rng(devices=[]):
                 self.query = nn.Linear(2, 8)
@@ -32,6 +54,20 @@ class PaperBase(nn.Module):
         window = obs.reshape(-1, self.agents, self.frames, FRAME)
         current = window[:, :, -1, :FEATURES].flatten(1)
         output = self.instant(current)
+        if self.track_transformer is not None or self.track_mlp is not None:
+            frames = window[:, 0]
+            if self.history_difference:
+                repeated = frames[:, -1:].expand_as(frames)
+                frames = torch.cat((frames, repeated), dim=0)
+            if self.track_transformer is not None:
+                residual = self.track_transformer(frames)
+            else:
+                tokens, mask = track_token_features(frames)
+                residual = self.track_mlp(tokens, mask)
+            if self.history_difference:
+                full, current = residual.chunk(2, dim=0)
+                residual = full - current
+            return output + residual
         if not self.use_history or self.frames == 1:
             return output
         history = window[:, 0, :-1]

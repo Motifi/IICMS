@@ -4,7 +4,7 @@ import torch
 from torch import nn
 
 from utils.util import huber_loss, mse_loss
-from utils.paper_observation import FRAME, FEATURES
+from utils.paper_observation import FRAME, FEATURES, MAX_AP
 
 
 class IncompatibleAdamState(ValueError):
@@ -73,13 +73,35 @@ class IndependentAdam:
                     p.grad = None
 
 
-def train_paper_batch(trainers, buffers, shared_central=False):
+class ForecastReadout(nn.Sequential):
+    def forward(self, observations):
+        latent = self[0](observations)
+        return torch.cat((self[1](latent), self[0].motion_forecast(latent)), -1)
+
+
+def motion_targets(obs, successor, continuation):
+    """Only use the next report for targets. Match IDs and exclude reset transitions."""
+    shape = (*obs.shape[:-1], -1, FRAME)
+    current = obs.reshape(shape)[..., -1, :]
+    following = successor.reshape(shape)[..., -1, :]
+    ids = current[..., FEATURES:]
+    matches = (ids.unsqueeze(-1) == following[..., None, FEATURES:]) & (ids.unsqueeze(-1) > 0)
+    valid = matches.any(-1) & continuation.bool()
+    distance = current[..., 1:1+MAX_AP]
+    next_distance = (matches * following[..., None, 1:1+MAX_AP]).sum(-1)
+    return ((next_distance-distance) * 100).masked_fill(~valid, 0), valid
+
+
+def train_paper_batch(trainers, buffers, shared_central=False, share_actor=False, peer_baseline=False,
+                      motion_aux=0.0, paired_credit=None):
     """Return the usual list of per-UE metrics. Each UE retains its own permutations and moments."""
     first = trainers[0]
     device = first.device
     policies = [tr.policy for tr in trainers]
-    actors = IndependentAdam([nn.Sequential(p.actor.base,p.actor.act.action_out.linear) for p in policies],
-                             [p.actor_optimizer for p in policies])
+    acting_policies = policies[:1] if share_actor else policies
+    readout = ForecastReadout if motion_aux else nn.Sequential
+    actors = IndependentAdam([readout(p.actor.base,p.actor.act.action_out.linear) for p in acting_policies],
+                             [p.actor_optimizer for p in acting_policies])
     critics = IndependentAdam([nn.Sequential(p.critic.base.instant,p.critic.v_out) for p in policies],
                               [p.critic_optimizer for p in policies])
     def tensor(arrays):
@@ -89,6 +111,13 @@ def train_paper_batch(trainers, buffers, shared_central=False):
         return tensor([(v[:-1] if last else v).reshape(-1,*v.shape[2:]) for v in a])
 
     obs = field('obs',True)
+    if motion_aux:
+        if not share_actor:
+            raise ValueError("Motion forecast requires a shared actor")
+        def successor_field(name):
+            data = [getattr(b, name)[1:] for b in buffers]
+            return tensor([v.reshape(-1, *v.shape[2:]) for v in data])
+        displacement, observed = motion_targets(obs, successor_field('obs'), successor_field('masks'))
     # The separated runner appends the same joint observation to every UE's buffer.
     # Its critic reads only current equation (19) features. Preserve that projection exactly.
     def current_central(b):
@@ -119,8 +148,17 @@ def train_paper_batch(trainers, buffers, shared_central=False):
     else:
         raw_pred = pred
     adv = ret - raw_pred
+    if peer_baseline:
+        from algorithms.algorithm.paper_credit import crossfit_baseline, peer_counts
+        width = policies[0].actor.act.action_out.linear.out_features
+        features = peer_counts(obs, actions, width)
+        adv = adv - crossfit_baseline(features, adv, active, buffers[0].n_rollout_threads)
     keep = active.bool()
-    count = keep.sum(1,keepdim=True)
+    if paired_credit is not None:
+        sampled = torch.as_tensor(paired_credit,device=device).reshape_as(adv)
+        keep = keep & sampled.isfinite()
+        adv = sampled.nan_to_num()
+    count = keep.sum(1,keepdim=True).clamp_min(1)
     avg = adv.masked_fill(~keep,0).sum(1,keepdim=True) / count
     var = (adv-avg).square().masked_fill(~keep,0).sum(1,keepdim=True) / count
     adv = (adv-avg)/(var.sqrt()+1e-5)
@@ -137,7 +175,15 @@ def train_paper_batch(trainers, buffers, shared_central=False):
     for epoch in range(epochs):
         for start in range(0,size*batches,size):
             row = (agent, order[:,epoch,start:start+size])
-            logits = actors.forward(obs[row])
+            local_obs = obs[row]
+            if share_actor:
+                logits = actors.forward(local_obs.flatten(0, 1).unsqueeze(0)).reshape(agents, size, -1)
+            else:
+                logits = actors.forward(local_obs)
+            if motion_aux:
+                logits, forecast = logits.split([logits.shape[-1]-MAX_AP, MAX_AP], dim=-1)
+                error = torch.nn.functional.smooth_l1_loss(forecast, displacement[row], reduction="none")
+                forecast_loss = (error * observed[row]).sum() / observed[row].sum().clamp_min(1)
             logits = logits - logits.logsumexp(-1,keepdim=True)
             logp = logits.gather(-1,actions[row])
             entropy = -(logits.softmax(-1) * logits).sum(-1,keepdim=True)
@@ -145,14 +191,20 @@ def train_paper_batch(trainers, buffers, shared_central=False):
             advantage = adv[row]
             policy = -torch.minimum(ratio*advantage, ratio.clamp(1-first.clip_param,1+first.clip_param)*advantage)
             weight = active[row]
-            if first._use_policy_active_masks:
-                policy = (policy*weight).sum((1,2))/weight.sum((1,2))
-                entropy = (entropy*weight).sum((1,2))/weight.sum((1,2))
+            if first._use_policy_active_masks or paired_credit is not None:
+                actor_weight = keep[row] if paired_credit is not None else weight
+                denom = actor_weight.sum((1,2)).clamp_min(1)
+                policy = (policy*actor_weight).sum((1,2))/denom
+                entropy = (entropy*actor_weight).sum((1,2))/denom
             else:
                 policy = policy.mean((1,2))
                 entropy = entropy.mean((1,2))
-            (policy - first.entropy_coef*entropy).sum().backward()
-            actor_norm = actors.step(max_norm)
+            objective = policy - first.entropy_coef * entropy
+            objective = objective.mean() if share_actor else objective.sum()
+            if motion_aux:
+                objective = objective + motion_aux * forecast_loss
+            objective.backward()
+            actor_norm = actors.step(max_norm).expand(agents)
             value = critics.forward(central[row[1]] if shared_central else central[row])
             target = ret[row]
             if first._use_valuenorm:
@@ -179,6 +231,12 @@ def train_paper_batch(trainers, buffers, shared_central=False):
     report = [dict(zip(keys,row)) for row in (totals/(epochs*batches)).tolist()]
     try:
         actors.restore()
+        if share_actor:
+            # A single Adam update trains the common actor. Publish an identical
+            # snapshot to the existing per-UE collectors and checkpoint writers.
+            for policy in policies[1:]:
+                policy.actor.load_state_dict(policies[0].actor.state_dict())
+                policy.actor_optimizer.load_state_dict(policies[0].actor_optimizer.state_dict())
         critics.restore()
         if first._use_valuenorm:
             torch._foreach_copy_([n.running_mean for n in norm],list(mean[:,0].unbind()))

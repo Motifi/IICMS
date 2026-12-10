@@ -1,0 +1,44 @@
+{
+  "scenes": [
+    450008,
+    450009,
+    450010,
+    450011,
+    450012,
+    450013,
+    450014,
+    450015
+  ],
+  "model_seed": 137,
+  "training_slots": [
+    19,
+    39,
+    59,
+    79,
+    99,
+    119,
+    139,
+    159,
+    179,
+    199
+  ],
+  "focal_users": 2,
+  "actor": "transformer",
+  "weights": "initial sequential-credit archive",
+  "speeds": [
+    0,
+    5,
+    15,
+    30
+  ],
+  "mode_size_decomposition": true,
+  "condition_on_nc_projection": false,
+  "independent_draw_blocks": 0,
+  "draws_per_block": 8,
+  "selection_draws": [
+    8,
+    32
+  ],
+  "held_draws": 32,
+  "method": "paired one-step training diagnostic; fixed greedy trajectory; privileged realized CSI used for retrospective scoring only"
+}

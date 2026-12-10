@@ -1,0 +1,27 @@
+{
+  "seeds": [
+    137,
+    251
+  ],
+  "scenarios": [
+    90500,
+    90501,
+    90502,
+    90503,
+    90504,
+    90505,
+    90506,
+    90507
+  ],
+  "steps": 200,
+  "predictor": "frozen interference-feedback ridge + centered shared PPO logits",
+  "anchor": {
+    "0": "CB_L5",
+    "5": "CB_L5",
+    "15": "CB_L5",
+    "30": "NC"
+  },
+  "rule": "descending positive score margin against anchor, stable UE-index tie break; admit only disjoint union of proposed and anchor serving/protection APs",
+  "control": "on each decision state admit K largest positive margins; K is number admitted by conflict rule on that state",
+  "diagnostic": "on the disjoint trajectory only, replay the same-slot ranked profile after execution to isolate conflicts at exactly equal K"
+}

@@ -2,14 +2,18 @@
 
 移动场景的论文对照使用 `run_paper_mobile.py`。无线模型与论文的逐式对应见 [PAPER_ALIGNMENT.md](PAPER_ALIGNMENT.md)。CPU/GPU 分工、本机计时和复现命令见 [EXECUTION.md](EXECUTION.md)。下文同时保留较早物理协议的运行入口。
 
+### 移动场景实验结果
+
+顺序解码实验比较 NC、CB、JT 及 Top-L 簇规模。每个模型训练 9,600 个环境步，测试使用 5 个独立训练种子、20 个场景和 100 秒连续轨迹。[AP 数量图](reports/paper-mobile/sequential-confirmation/sum-rate-vs-aps.pdf) · [速度图](reports/paper-mobile/sequential-confirmation/sum-rate-vs-speed-six-policies.pdf) · [配对增益](reports/paper-mobile/sequential-confirmation/paired-gains.pdf) · [开发集预算登记](reports/paper-mobile/development/sequential-budget/registration.json)
+
 ## 文件说明
 
 | 文件或目录 | 作用 |
 |---|---|
 | `train_main.py` | 训练入口，创建环境、策略、Runner 和运行目录 |
 | `config.py` | 命令行参数及默认值 |
-| `run_contention_600k.sh` | Linux/WSL 当前主实验：同一种子训练 MLP 与 TF，并完成验证、选模和测试 |
-| `run_contention_600k.ps1` | Windows PowerShell 下的当前主实验入口 |
+| `run_contention_600k.sh` | 较早的 Linux 60 万步物理模型实验，同一种子训练 MLP 与 TF |
+| `run_contention_600k.ps1` | 同一 60 万步物理模型实验的 PowerShell 入口 |
 | `resume_contention_600k.sh` | 中断后复用已有 MLP，继续 checkpoint 选择或 TF 训练 |
 | `run_iicms_comparison.sh` / `.ps1` | 可配置的完整训练与评价流程 |
 | `evaluate_iicms.py` | 评价学习策略及固定动作、RSSI 基线 |
@@ -50,7 +54,7 @@
 | `utils/separated_buffer.py` | 独立策略经验缓存 |
 | `tests/` | 环境、动作、训练协议、评价和绘图测试 |
 
-## 当前建模设置
+## 早期物理模型的建模设置
 
 ### 网络与移动性
 
@@ -251,7 +255,7 @@ Windows 的 `dummy` 环境会顺序执行多个 rollout 环境。复信道与前
 
 ### 6. Linux、macOS 或 WSL 正式训练
 
-当前主实验脚本只接收种子和训练步数：
+这套 60 万步实验的 shell 脚本接收种子和训练步数。
 
 ```bash
 bash run_contention_600k.sh 1 600000

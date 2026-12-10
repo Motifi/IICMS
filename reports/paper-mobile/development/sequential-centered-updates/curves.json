@@ -1,0 +1,354 @@
+{
+  "curve_v0_track_mlp_s137": [
+    {
+      "steps": 400,
+      "rollout_mbps": 1497.350178188894,
+      "weight_norm": 0.14192070066928864
+    },
+    {
+      "steps": 800,
+      "rollout_mbps": 1431.2369394340856,
+      "weight_norm": 0.2364213913679123
+    },
+    {
+      "steps": 1200,
+      "rollout_mbps": 1659.865552166447,
+      "weight_norm": 0.34797659516334534
+    },
+    {
+      "steps": 1600,
+      "rollout_mbps": 1543.0720486601076,
+      "weight_norm": 0.44463494420051575
+    }
+  ],
+  "curve_v0_track_mlp_s251": [
+    {
+      "steps": 400,
+      "rollout_mbps": 1529.7775086433983,
+      "weight_norm": 0.17665095627307892
+    },
+    {
+      "steps": 800,
+      "rollout_mbps": 1497.2355279662777,
+      "weight_norm": 0.2995755970478058
+    },
+    {
+      "steps": 1200,
+      "rollout_mbps": 1514.9971676620519,
+      "weight_norm": 0.40141624212265015
+    },
+    {
+      "steps": 1600,
+      "rollout_mbps": 1461.4400124941033,
+      "weight_norm": 0.49162283539772034
+    }
+  ],
+  "curve_v0_transformer_s137": [
+    {
+      "steps": 400,
+      "rollout_mbps": 1500.2276192449845,
+      "weight_norm": 0.16568337380886078
+    },
+    {
+      "steps": 800,
+      "rollout_mbps": 1433.4965756881993,
+      "weight_norm": 0.2944069802761078
+    },
+    {
+      "steps": 1200,
+      "rollout_mbps": 1663.6840328683506,
+      "weight_norm": 0.4214422404766083
+    },
+    {
+      "steps": 1600,
+      "rollout_mbps": 1545.9693065307883,
+      "weight_norm": 0.5316184759140015
+    }
+  ],
+  "curve_v0_transformer_s251": [
+    {
+      "steps": 400,
+      "rollout_mbps": 1534.4753949190385,
+      "weight_norm": 0.1727367490530014
+    },
+    {
+      "steps": 800,
+      "rollout_mbps": 1503.395265424103,
+      "weight_norm": 0.2886165976524353
+    },
+    {
+      "steps": 1200,
+      "rollout_mbps": 1516.4210679171765,
+      "weight_norm": 0.40062782168388367
+    },
+    {
+      "steps": 1600,
+      "rollout_mbps": 1463.116879267176,
+      "weight_norm": 0.4969501197338104
+    }
+  ],
+  "curve_v15_track_mlp_s137": [
+    {
+      "steps": 400,
+      "rollout_mbps": 1186.7891984629023,
+      "weight_norm": 0.15624144673347473
+    },
+    {
+      "steps": 800,
+      "rollout_mbps": 1086.3990173052007,
+      "weight_norm": 0.2898009419441223
+    },
+    {
+      "steps": 1200,
+      "rollout_mbps": 1140.1480892033856,
+      "weight_norm": 0.4285314679145813
+    },
+    {
+      "steps": 1600,
+      "rollout_mbps": 1074.39955151566,
+      "weight_norm": 0.5515584349632263
+    }
+  ],
+  "curve_v15_track_mlp_s251": [
+    {
+      "steps": 400,
+      "rollout_mbps": 1061.3204025046145,
+      "weight_norm": 0.15766102075576782
+    },
+    {
+      "steps": 800,
+      "rollout_mbps": 1167.1722464020995,
+      "weight_norm": 0.2845694124698639
+    },
+    {
+      "steps": 1200,
+      "rollout_mbps": 1070.9446036678282,
+      "weight_norm": 0.39426302909851074
+    },
+    {
+      "steps": 1600,
+      "rollout_mbps": 1207.698705339699,
+      "weight_norm": 0.5054864287376404
+    }
+  ],
+  "curve_v15_transformer_s137": [
+    {
+      "steps": 400,
+      "rollout_mbps": 1187.4715271078444,
+      "weight_norm": 0.15252619981765747
+    },
+    {
+      "steps": 800,
+      "rollout_mbps": 1088.1309675987825,
+      "weight_norm": 0.2919309735298157
+    },
+    {
+      "steps": 1200,
+      "rollout_mbps": 1141.1063702913086,
+      "weight_norm": 0.4336042106151581
+    },
+    {
+      "steps": 1600,
+      "rollout_mbps": 1075.0815882002237,
+      "weight_norm": 0.5597954988479614
+    }
+  ],
+  "curve_v15_transformer_s251": [
+    {
+      "steps": 400,
+      "rollout_mbps": 1062.5133094807827,
+      "weight_norm": 0.1641884744167328
+    },
+    {
+      "steps": 800,
+      "rollout_mbps": 1168.6512681912654,
+      "weight_norm": 0.29045113921165466
+    },
+    {
+      "steps": 1200,
+      "rollout_mbps": 1071.5662531260436,
+      "weight_norm": 0.39805227518081665
+    },
+    {
+      "steps": 1600,
+      "rollout_mbps": 1209.597820595976,
+      "weight_norm": 0.5093481540679932
+    }
+  ],
+  "curve_v30_track_mlp_s137": [
+    {
+      "steps": 400,
+      "rollout_mbps": 874.9654510596316,
+      "weight_norm": 0.18312282860279083
+    },
+    {
+      "steps": 800,
+      "rollout_mbps": 781.0289315849001,
+      "weight_norm": 0.3489375114440918
+    },
+    {
+      "steps": 1200,
+      "rollout_mbps": 801.5294441335635,
+      "weight_norm": 0.5289357304573059
+    },
+    {
+      "steps": 1600,
+      "rollout_mbps": 833.6513216123334,
+      "weight_norm": 0.6778563261032104
+    }
+  ],
+  "curve_v30_track_mlp_s251": [
+    {
+      "steps": 400,
+      "rollout_mbps": 829.8979634630513,
+      "weight_norm": 0.20449061691761017
+    },
+    {
+      "steps": 800,
+      "rollout_mbps": 775.2474238925395,
+      "weight_norm": 0.3830455541610718
+    },
+    {
+      "steps": 1200,
+      "rollout_mbps": 852.0481049342069,
+      "weight_norm": 0.5597901940345764
+    },
+    {
+      "steps": 1600,
+      "rollout_mbps": 819.2195733964992,
+      "weight_norm": 0.7129396796226501
+    }
+  ],
+  "curve_v30_transformer_s137": [
+    {
+      "steps": 400,
+      "rollout_mbps": 878.044564305431,
+      "weight_norm": 0.17062783241271973
+    },
+    {
+      "steps": 800,
+      "rollout_mbps": 783.8314786737552,
+      "weight_norm": 0.332863450050354
+    },
+    {
+      "steps": 1200,
+      "rollout_mbps": 802.3099808123987,
+      "weight_norm": 0.521231472492218
+    },
+    {
+      "steps": 1600,
+      "rollout_mbps": 834.5121169895677,
+      "weight_norm": 0.6923306584358215
+    }
+  ],
+  "curve_v30_transformer_s251": [
+    {
+      "steps": 400,
+      "rollout_mbps": 832.3717301121205,
+      "weight_norm": 0.1997523009777069
+    },
+    {
+      "steps": 800,
+      "rollout_mbps": 776.9510782878684,
+      "weight_norm": 0.3804212212562561
+    },
+    {
+      "steps": 1200,
+      "rollout_mbps": 854.4320715637655,
+      "weight_norm": 0.5515289902687073
+    },
+    {
+      "steps": 1600,
+      "rollout_mbps": 822.1575447287379,
+      "weight_norm": 0.7053917050361633
+    }
+  ],
+  "curve_v5_track_mlp_s137": [
+    {
+      "steps": 400,
+      "rollout_mbps": 1408.3256990863406,
+      "weight_norm": 0.15662705898284912
+    },
+    {
+      "steps": 800,
+      "rollout_mbps": 1302.4011562920036,
+      "weight_norm": 0.27335211634635925
+    },
+    {
+      "steps": 1200,
+      "rollout_mbps": 1179.945699889459,
+      "weight_norm": 0.4220137298107147
+    },
+    {
+      "steps": 1600,
+      "rollout_mbps": 1467.4172685799952,
+      "weight_norm": 0.5392388701438904
+    }
+  ],
+  "curve_v5_track_mlp_s251": [
+    {
+      "steps": 400,
+      "rollout_mbps": 1194.974034720107,
+      "weight_norm": 0.15762341022491455
+    },
+    {
+      "steps": 800,
+      "rollout_mbps": 1202.4378563303742,
+      "weight_norm": 0.27034178376197815
+    },
+    {
+      "steps": 1200,
+      "rollout_mbps": 1334.7572912519117,
+      "weight_norm": 0.36172041296958923
+    },
+    {
+      "steps": 1600,
+      "rollout_mbps": 1348.3625093831872,
+      "weight_norm": 0.4898919463157654
+    }
+  ],
+  "curve_v5_transformer_s137": [
+    {
+      "steps": 400,
+      "rollout_mbps": 1409.4791097328343,
+      "weight_norm": 0.15776123106479645
+    },
+    {
+      "steps": 800,
+      "rollout_mbps": 1305.6083484929216,
+      "weight_norm": 0.27881649136543274
+    },
+    {
+      "steps": 1200,
+      "rollout_mbps": 1181.320737035988,
+      "weight_norm": 0.43422427773475647
+    },
+    {
+      "steps": 1600,
+      "rollout_mbps": 1469.9720680141265,
+      "weight_norm": 0.559180736541748
+    }
+  ],
+  "curve_v5_transformer_s251": [
+    {
+      "steps": 400,
+      "rollout_mbps": 1196.5714990777744,
+      "weight_norm": 0.15778052806854248
+    },
+    {
+      "steps": 800,
+      "rollout_mbps": 1203.321013801619,
+      "weight_norm": 0.26080816984176636
+    },
+    {
+      "steps": 1200,
+      "rollout_mbps": 1333.7833011585906,
+      "weight_norm": 0.35414618253707886
+    },
+    {
+      "steps": 1600,
+      "rollout_mbps": 1348.790053761062,
+      "weight_norm": 0.48852553963661194
+    }
+  ]
+}

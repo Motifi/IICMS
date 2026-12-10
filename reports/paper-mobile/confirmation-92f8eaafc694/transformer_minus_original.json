@@ -1,0 +1,3343 @@
+{
+  "speeds": [
+    0,
+    5,
+    15,
+    30
+  ],
+  "training_seeds": [
+    101,
+    211,
+    307,
+    419,
+    523
+  ],
+  "scenario_seeds": [
+    103000,
+    103001,
+    103002,
+    103003,
+    103004,
+    103005,
+    103006,
+    103007,
+    103008,
+    103009,
+    103010,
+    103011,
+    103012,
+    103013,
+    103014,
+    103015,
+    103016,
+    103017,
+    103018,
+    103019
+  ],
+  "phase": "test",
+  "reference_mbps": [
+    995.6915077777508,
+    902.0204822259008,
+    832.8928357675043,
+    598.9473446759541
+  ],
+  "treatment_mbps": [
+    1610.656508300187,
+    1400.3364707486396,
+    1172.9543082111295,
+    912.882000024179
+  ],
+  "gain_mbps": [
+    614.9650005224356,
+    498.3159885227384,
+    340.0614724436254,
+    313.9346553482248
+  ],
+  "gain_ci95": [
+    [
+      531.1061076017185,
+      699.3014972476972
+    ],
+    [
+      382.2306293298872,
+      627.9159584296082
+    ],
+    [
+      303.4399269074652,
+      379.07224376927405
+    ],
+    [
+      277.33606396616653,
+      351.8069295361794
+    ]
+  ],
+  "gain_percent": [
+    61.76260375012684,
+    55.2444205361116,
+    40.82895876157482,
+    52.41439971957326
+  ],
+  "gain_percent_ci95": [
+    [
+      49.660015833563556,
+      75.43010520615101
+    ],
+    [
+      37.35453408870692,
+      81.55087119030954
+    ],
+    [
+      35.239235891238984,
+      47.37850503491513
+    ],
+    [
+      44.02345128929408,
+      61.94736156691765
+    ]
+  ],
+  "slope": -9.676994801424733,
+  "slope_ci95": [
+    -12.389992972352166,
+    -6.776615144341962
+  ],
+  "adjacent_mbps": [
+    -116.64901199969722,
+    -158.254516079113,
+    -26.12681709540061
+  ],
+  "adjacent_ci95": [
+    [
+      -223.5748569884094,
+      -5.32627068552464
+    ],
+    [
+      -261.0528711461679,
+      -66.54444436789939
+    ],
+    [
+      -45.33927685448544,
+      -7.870329776601752
+    ]
+  ],
+  "adjacent_familywise_ci95": [
+    [
+      -243.50807052271782,
+      18.63398798069184
+    ],
+    [
+      -287.1735299720583,
+      -48.92327486714667
+    ],
+    [
+      -50.12535505198262,
+      -4.331946978077267
+    ]
+  ],
+  "mean_gain": 441.8192792092561,
+  "mean_gain_ci95": [
+    385.28062935323373,
+    501.17560257030226
+  ],
+  "paired_scenes": [
+    {
+      "speed": 0,
+      "train_seed": 101,
+      "scenario": 103000,
+      "reference": 898.1246484319388,
+      "treatment": 1441.9167228318036,
+      "gain": 543.7920743998648
+    },
+    {
+      "speed": 0,
+      "train_seed": 101,
+      "scenario": 103001,
+      "reference": 811.7641570921976,
+      "treatment": 1427.0841570661942,
+      "gain": 615.3199999739966
+    },
+    {
+      "speed": 0,
+      "train_seed": 101,
+      "scenario": 103002,
+      "reference": 723.8176969247776,
+      "treatment": 1547.8530155672381,
+      "gain": 824.0353186424605
+    },
+    {
+      "speed": 0,
+      "train_seed": 101,
+      "scenario": 103003,
+      "reference": 886.7070664965468,
+      "treatment": 1514.7553662305875,
+      "gain": 628.0482997340407
+    },
+    {
+      "speed": 0,
+      "train_seed": 101,
+      "scenario": 103004,
+      "reference": 1027.21440626074,
+      "treatment": 1637.5965875730635,
+      "gain": 610.3821813123236
+    },
+    {
+      "speed": 0,
+      "train_seed": 101,
+      "scenario": 103005,
+      "reference": 807.2874220561946,
+      "treatment": 1569.2688109746364,
+      "gain": 761.9813889184418
+    },
+    {
+      "speed": 0,
+      "train_seed": 101,
+      "scenario": 103006,
+      "reference": 922.0620944995894,
+      "treatment": 1543.1828011293792,
+      "gain": 621.1207066297898
+    },
+    {
+      "speed": 0,
+      "train_seed": 101,
+      "scenario": 103007,
+      "reference": 594.6338757400799,
+      "treatment": 1434.3077819317625,
+      "gain": 839.6739061916826
+    },
+    {
+      "speed": 0,
+      "train_seed": 101,
+      "scenario": 103008,
+      "reference": 969.1957026859516,
+      "treatment": 1524.5514147202339,
+      "gain": 555.3557120342823
+    },
+    {
+      "speed": 0,
+      "train_seed": 101,
+      "scenario": 103009,
+      "reference": 930.3029474892354,
+      "treatment": 1377.0145597095823,
+      "gain": 446.71161222034686
+    },
+    {
+      "speed": 0,
+      "train_seed": 101,
+      "scenario": 103010,
+      "reference": 1212.64936525844,
+      "treatment": 1783.347145429061,
+      "gain": 570.697780170621
+    },
+    {
+      "speed": 0,
+      "train_seed": 101,
+      "scenario": 103011,
+      "reference": 1226.6522827565404,
+      "treatment": 1876.6867470730797,
+      "gain": 650.0344643165392
+    },
+    {
+      "speed": 0,
+      "train_seed": 101,
+      "scenario": 103012,
+      "reference": 1056.1878271999155,
+      "treatment": 1679.7189459121187,
+      "gain": 623.5311187122031
+    },
+    {
+      "speed": 0,
+      "train_seed": 101,
+      "scenario": 103013,
+      "reference": 813.7531417652368,
+      "treatment": 1819.479522377732,
+      "gain": 1005.7263806124953
+    },
+    {
+      "speed": 0,
+      "train_seed": 101,
+      "scenario": 103014,
+      "reference": 873.5541381372523,
+      "treatment": 1351.208675574987,
+      "gain": 477.6545374377347
+    },
+    {
+      "speed": 0,
+      "train_seed": 101,
+      "scenario": 103015,
+      "reference": 803.7264264685218,
+      "treatment": 1521.595174400881,
+      "gain": 717.8687479323592
+    },
+    {
+      "speed": 0,
+      "train_seed": 101,
+      "scenario": 103016,
+      "reference": 1007.5811575682377,
+      "treatment": 1513.2847702770243,
+      "gain": 505.70361270878664
+    },
+    {
+      "speed": 0,
+      "train_seed": 101,
+      "scenario": 103017,
+      "reference": 1057.0030063918985,
+      "treatment": 1972.790366811174,
+      "gain": 915.7873604192755
+    },
+    {
+      "speed": 0,
+      "train_seed": 101,
+      "scenario": 103018,
+      "reference": 843.3636308548215,
+      "treatment": 1602.8001347039017,
+      "gain": 759.4365038490802
+    },
+    {
+      "speed": 0,
+      "train_seed": 101,
+      "scenario": 103019,
+      "reference": 855.0093379814,
+      "treatment": 1542.9649656460474,
+      "gain": 687.9556276646474
+    },
+    {
+      "speed": 0,
+      "train_seed": 211,
+      "scenario": 103000,
+      "reference": 1195.149490589596,
+      "treatment": 1519.6437390987653,
+      "gain": 324.4942485091692
+    },
+    {
+      "speed": 0,
+      "train_seed": 211,
+      "scenario": 103001,
+      "reference": 1059.1352088597193,
+      "treatment": 1495.9502501919999,
+      "gain": 436.81504133228054
+    },
+    {
+      "speed": 0,
+      "train_seed": 211,
+      "scenario": 103002,
+      "reference": 974.8021555835784,
+      "treatment": 1637.7317176164963,
+      "gain": 662.9295620329179
+    },
+    {
+      "speed": 0,
+      "train_seed": 211,
+      "scenario": 103003,
+      "reference": 922.2630161871933,
+      "treatment": 1547.8596896272038,
+      "gain": 625.5966734400105
+    },
+    {
+      "speed": 0,
+      "train_seed": 211,
+      "scenario": 103004,
+      "reference": 1059.7408185477732,
+      "treatment": 1693.627968508774,
+      "gain": 633.8871499610009
+    },
+    {
+      "speed": 0,
+      "train_seed": 211,
+      "scenario": 103005,
+      "reference": 936.2457716195489,
+      "treatment": 1597.874529333897,
+      "gain": 661.6287577143481
+    },
+    {
+      "speed": 0,
+      "train_seed": 211,
+      "scenario": 103006,
+      "reference": 1206.773225633845,
+      "treatment": 1599.2311262093772,
+      "gain": 392.4579005755322
+    },
+    {
+      "speed": 0,
+      "train_seed": 211,
+      "scenario": 103007,
+      "reference": 1051.859851174366,
+      "treatment": 1453.9789224296744,
+      "gain": 402.1190712553084
+    },
+    {
+      "speed": 0,
+      "train_seed": 211,
+      "scenario": 103008,
+      "reference": 1273.9381397213142,
+      "treatment": 1572.4963232624514,
+      "gain": 298.55818354113717
+    },
+    {
+      "speed": 0,
+      "train_seed": 211,
+      "scenario": 103009,
+      "reference": 935.6686772579566,
+      "treatment": 1437.0622396324993,
+      "gain": 501.39356237454274
+    },
+    {
+      "speed": 0,
+      "train_seed": 211,
+      "scenario": 103010,
+      "reference": 1532.78678681078,
+      "treatment": 1844.5710512230858,
+      "gain": 311.7842644123057
+    },
+    {
+      "speed": 0,
+      "train_seed": 211,
+      "scenario": 103011,
+      "reference": 1251.5194087874077,
+      "treatment": 1873.0508472822708,
+      "gain": 621.5314384948631
+    },
+    {
+      "speed": 0,
+      "train_seed": 211,
+      "scenario": 103012,
+      "reference": 1380.8829779683128,
+      "treatment": 1702.8395979681763,
+      "gain": 321.9566199998635
+    },
+    {
+      "speed": 0,
+      "train_seed": 211,
+      "scenario": 103013,
+      "reference": 1188.667086969195,
+      "treatment": 1759.795104549437,
+      "gain": 571.1280175802419
+    },
+    {
+      "speed": 0,
+      "train_seed": 211,
+      "scenario": 103014,
+      "reference": 1095.5766363765533,
+      "treatment": 1355.2514195748843,
+      "gain": 259.67478319833094
+    },
+    {
+      "speed": 0,
+      "train_seed": 211,
+      "scenario": 103015,
+      "reference": 964.6949418132526,
+      "treatment": 1562.92206360958,
+      "gain": 598.2271217963273
+    },
+    {
+      "speed": 0,
+      "train_seed": 211,
+      "scenario": 103016,
+      "reference": 1018.7382092653617,
+      "treatment": 1517.4817120313442,
+      "gain": 498.7435027659825
+    },
+    {
+      "speed": 0,
+      "train_seed": 211,
+      "scenario": 103017,
+      "reference": 1361.0479163889893,
+      "treatment": 2039.2221260621352,
+      "gain": 678.1742096731459
+    },
+    {
+      "speed": 0,
+      "train_seed": 211,
+      "scenario": 103018,
+      "reference": 1068.4053904448874,
+      "treatment": 1626.107634743611,
+      "gain": 557.7022442987236
+    },
+    {
+      "speed": 0,
+      "train_seed": 211,
+      "scenario": 103019,
+      "reference": 1144.527500121933,
+      "treatment": 1584.6189392218812,
+      "gain": 440.0914390999483
+    },
+    {
+      "speed": 0,
+      "train_seed": 307,
+      "scenario": 103000,
+      "reference": 905.1168883409315,
+      "treatment": 1519.6437390987653,
+      "gain": 614.5268507578338
+    },
+    {
+      "speed": 0,
+      "train_seed": 307,
+      "scenario": 103001,
+      "reference": 1131.192819932483,
+      "treatment": 1495.9502501919999,
+      "gain": 364.7574302595169
+    },
+    {
+      "speed": 0,
+      "train_seed": 307,
+      "scenario": 103002,
+      "reference": 1086.543629040962,
+      "treatment": 1637.7317176164963,
+      "gain": 551.1880885755343
+    },
+    {
+      "speed": 0,
+      "train_seed": 307,
+      "scenario": 103003,
+      "reference": 892.6224793738064,
+      "treatment": 1547.8596896272038,
+      "gain": 655.2372102533974
+    },
+    {
+      "speed": 0,
+      "train_seed": 307,
+      "scenario": 103004,
+      "reference": 1016.3523105193788,
+      "treatment": 1693.627968508774,
+      "gain": 677.2756579893953
+    },
+    {
+      "speed": 0,
+      "train_seed": 307,
+      "scenario": 103005,
+      "reference": 1091.6479764902344,
+      "treatment": 1597.874529333897,
+      "gain": 506.2265528436626
+    },
+    {
+      "speed": 0,
+      "train_seed": 307,
+      "scenario": 103006,
+      "reference": 972.5288649916782,
+      "treatment": 1599.2311262093772,
+      "gain": 626.702261217699
+    },
+    {
+      "speed": 0,
+      "train_seed": 307,
+      "scenario": 103007,
+      "reference": 1064.9572541832301,
+      "treatment": 1453.9789224296744,
+      "gain": 389.0216682464443
+    },
+    {
+      "speed": 0,
+      "train_seed": 307,
+      "scenario": 103008,
+      "reference": 914.1018516833923,
+      "treatment": 1572.4963232624514,
+      "gain": 658.3944715790591
+    },
+    {
+      "speed": 0,
+      "train_seed": 307,
+      "scenario": 103009,
+      "reference": 879.1106533406866,
+      "treatment": 1437.0622396324993,
+      "gain": 557.9515862918128
+    },
+    {
+      "speed": 0,
+      "train_seed": 307,
+      "scenario": 103010,
+      "reference": 1200.7190839573504,
+      "treatment": 1844.5710512230858,
+      "gain": 643.8519672657353
+    },
+    {
+      "speed": 0,
+      "train_seed": 307,
+      "scenario": 103011,
+      "reference": 1197.7066714286402,
+      "treatment": 1873.0508472822708,
+      "gain": 675.3441758536305
+    },
+    {
+      "speed": 0,
+      "train_seed": 307,
+      "scenario": 103012,
+      "reference": 796.6986326067569,
+      "treatment": 1702.8395979681763,
+      "gain": 906.1409653614195
+    },
+    {
+      "speed": 0,
+      "train_seed": 307,
+      "scenario": 103013,
+      "reference": 963.5560024382427,
+      "treatment": 1759.795104549437,
+      "gain": 796.2391021111943
+    },
+    {
+      "speed": 0,
+      "train_seed": 307,
+      "scenario": 103014,
+      "reference": 758.5886732095364,
+      "treatment": 1355.2514195748843,
+      "gain": 596.6627463653479
+    },
+    {
+      "speed": 0,
+      "train_seed": 307,
+      "scenario": 103015,
+      "reference": 863.8415396697519,
+      "treatment": 1562.92206360958,
+      "gain": 699.080523939828
+    },
+    {
+      "speed": 0,
+      "train_seed": 307,
+      "scenario": 103016,
+      "reference": 1014.4102518525679,
+      "treatment": 1517.4817120313442,
+      "gain": 503.0714601787763
+    },
+    {
+      "speed": 0,
+      "train_seed": 307,
+      "scenario": 103017,
+      "reference": 1352.3799338788283,
+      "treatment": 2039.2221260621352,
+      "gain": 686.8421921833069
+    },
+    {
+      "speed": 0,
+      "train_seed": 307,
+      "scenario": 103018,
+      "reference": 1096.9299069236208,
+      "treatment": 1626.107634743611,
+      "gain": 529.1777278199902
+    },
+    {
+      "speed": 0,
+      "train_seed": 307,
+      "scenario": 103019,
+      "reference": 857.505377042834,
+      "treatment": 1584.6189392218812,
+      "gain": 727.1135621790472
+    },
+    {
+      "speed": 0,
+      "train_seed": 419,
+      "scenario": 103000,
+      "reference": 768.8748838323822,
+      "treatment": 1519.6437390987653,
+      "gain": 750.7688552663831
+    },
+    {
+      "speed": 0,
+      "train_seed": 419,
+      "scenario": 103001,
+      "reference": 939.3939094544919,
+      "treatment": 1495.9502501919999,
+      "gain": 556.556340737508
+    },
+    {
+      "speed": 0,
+      "train_seed": 419,
+      "scenario": 103002,
+      "reference": 924.641401034425,
+      "treatment": 1637.7317176164963,
+      "gain": 713.0903165820713
+    },
+    {
+      "speed": 0,
+      "train_seed": 419,
+      "scenario": 103003,
+      "reference": 961.334785172488,
+      "treatment": 1547.8596896272038,
+      "gain": 586.5249044547159
+    },
+    {
+      "speed": 0,
+      "train_seed": 419,
+      "scenario": 103004,
+      "reference": 957.4293995054738,
+      "treatment": 1693.627968508774,
+      "gain": 736.1985690033002
+    },
+    {
+      "speed": 0,
+      "train_seed": 419,
+      "scenario": 103005,
+      "reference": 801.9827293339969,
+      "treatment": 1597.874529333897,
+      "gain": 795.8917999999002
+    },
+    {
+      "speed": 0,
+      "train_seed": 419,
+      "scenario": 103006,
+      "reference": 676.1536254073327,
+      "treatment": 1599.2311262093772,
+      "gain": 923.0775008020445
+    },
+    {
+      "speed": 0,
+      "train_seed": 419,
+      "scenario": 103007,
+      "reference": 879.1937227947483,
+      "treatment": 1453.9789224296744,
+      "gain": 574.7851996349261
+    },
+    {
+      "speed": 0,
+      "train_seed": 419,
+      "scenario": 103008,
+      "reference": 837.5765030379672,
+      "treatment": 1572.4963232624514,
+      "gain": 734.9198202244842
+    },
+    {
+      "speed": 0,
+      "train_seed": 419,
+      "scenario": 103009,
+      "reference": 850.7836849574935,
+      "treatment": 1437.0622396324993,
+      "gain": 586.2785546750058
+    },
+    {
+      "speed": 0,
+      "train_seed": 419,
+      "scenario": 103010,
+      "reference": 952.7414952209167,
+      "treatment": 1844.5710512230858,
+      "gain": 891.829556002169
+    },
+    {
+      "speed": 0,
+      "train_seed": 419,
+      "scenario": 103011,
+      "reference": 1129.076337436634,
+      "treatment": 1873.0508472822708,
+      "gain": 743.9745098456367
+    },
+    {
+      "speed": 0,
+      "train_seed": 419,
+      "scenario": 103012,
+      "reference": 1058.014460214898,
+      "treatment": 1702.8395979681763,
+      "gain": 644.8251377532783
+    },
+    {
+      "speed": 0,
+      "train_seed": 419,
+      "scenario": 103013,
+      "reference": 843.0944897877864,
+      "treatment": 1759.795104549437,
+      "gain": 916.7006147616505
+    },
+    {
+      "speed": 0,
+      "train_seed": 419,
+      "scenario": 103014,
+      "reference": 810.8713721313997,
+      "treatment": 1355.2514195748843,
+      "gain": 544.3800474434846
+    },
+    {
+      "speed": 0,
+      "train_seed": 419,
+      "scenario": 103015,
+      "reference": 852.0041843477851,
+      "treatment": 1562.92206360958,
+      "gain": 710.9178792617948
+    },
+    {
+      "speed": 0,
+      "train_seed": 419,
+      "scenario": 103016,
+      "reference": 877.3163860005131,
+      "treatment": 1517.4817120313442,
+      "gain": 640.165326030831
+    },
+    {
+      "speed": 0,
+      "train_seed": 419,
+      "scenario": 103017,
+      "reference": 1068.2982548712116,
+      "treatment": 2039.2221260621352,
+      "gain": 970.9238711909236
+    },
+    {
+      "speed": 0,
+      "train_seed": 419,
+      "scenario": 103018,
+      "reference": 879.9247797902266,
+      "treatment": 1626.107634743611,
+      "gain": 746.1828549533844
+    },
+    {
+      "speed": 0,
+      "train_seed": 419,
+      "scenario": 103019,
+      "reference": 710.1457696638624,
+      "treatment": 1584.6189392218812,
+      "gain": 874.4731695580188
+    },
+    {
+      "speed": 0,
+      "train_seed": 523,
+      "scenario": 103000,
+      "reference": 955.3836031249325,
+      "treatment": 1488.8957521539496,
+      "gain": 533.5121490290171
+    },
+    {
+      "speed": 0,
+      "train_seed": 523,
+      "scenario": 103001,
+      "reference": 1119.5736962820918,
+      "treatment": 1456.7095388492341,
+      "gain": 337.1358425671424
+    },
+    {
+      "speed": 0,
+      "train_seed": 523,
+      "scenario": 103002,
+      "reference": 1148.0757933723012,
+      "treatment": 1593.6572752422187,
+      "gain": 445.5814818699175
+    },
+    {
+      "speed": 0,
+      "train_seed": 523,
+      "scenario": 103003,
+      "reference": 862.2794654313276,
+      "treatment": 1551.9939821690198,
+      "gain": 689.7145167376922
+    },
+    {
+      "speed": 0,
+      "train_seed": 523,
+      "scenario": 103004,
+      "reference": 1124.8012699730098,
+      "treatment": 1676.5345407878076,
+      "gain": 551.7332708147978
+    },
+    {
+      "speed": 0,
+      "train_seed": 523,
+      "scenario": 103005,
+      "reference": 1024.3183573915621,
+      "treatment": 1565.1514719932047,
+      "gain": 540.8331146016426
+    },
+    {
+      "speed": 0,
+      "train_seed": 523,
+      "scenario": 103006,
+      "reference": 1061.4176778098306,
+      "treatment": 1581.2202818233511,
+      "gain": 519.8026040135205
+    },
+    {
+      "speed": 0,
+      "train_seed": 523,
+      "scenario": 103007,
+      "reference": 991.8821101048254,
+      "treatment": 1442.838462576381,
+      "gain": 450.95635247155565
+    },
+    {
+      "speed": 0,
+      "train_seed": 523,
+      "scenario": 103008,
+      "reference": 1068.6678916130593,
+      "treatment": 1565.2651513666851,
+      "gain": 496.59725975362585
+    },
+    {
+      "speed": 0,
+      "train_seed": 523,
+      "scenario": 103009,
+      "reference": 1009.0008185934292,
+      "treatment": 1405.3820845849643,
+      "gain": 396.3812659915351
+    },
+    {
+      "speed": 0,
+      "train_seed": 523,
+      "scenario": 103010,
+      "reference": 1331.009607714149,
+      "treatment": 1821.7030911545019,
+      "gain": 490.6934834403528
+    },
+    {
+      "speed": 0,
+      "train_seed": 523,
+      "scenario": 103011,
+      "reference": 946.262400647107,
+      "treatment": 1877.2043173160882,
+      "gain": 930.9419166689812
+    },
+    {
+      "speed": 0,
+      "train_seed": 523,
+      "scenario": 103012,
+      "reference": 1051.9863848229877,
+      "treatment": 1702.2710522039397,
+      "gain": 650.284667380952
+    },
+    {
+      "speed": 0,
+      "train_seed": 523,
+      "scenario": 103013,
+      "reference": 1135.094841639366,
+      "treatment": 1790.9416253228992,
+      "gain": 655.8467836835332
+    },
+    {
+      "speed": 0,
+      "train_seed": 523,
+      "scenario": 103014,
+      "reference": 753.2808887215162,
+      "treatment": 1364.586886719983,
+      "gain": 611.3059979984669
+    },
+    {
+      "speed": 0,
+      "train_seed": 523,
+      "scenario": 103015,
+      "reference": 928.9293861753738,
+      "treatment": 1528.671608419006,
+      "gain": 599.7422222436321
+    },
+    {
+      "speed": 0,
+      "train_seed": 523,
+      "scenario": 103016,
+      "reference": 934.2257449991948,
+      "treatment": 1507.5931985986158,
+      "gain": 573.367453599421
+    },
+    {
+      "speed": 0,
+      "train_seed": 523,
+      "scenario": 103017,
+      "reference": 1299.746747560961,
+      "treatment": 2025.2295202214905,
+      "gain": 725.4827726605295
+    },
+    {
+      "speed": 0,
+      "train_seed": 523,
+      "scenario": 103018,
+      "reference": 1019.3519490035278,
+      "treatment": 1610.838166022844,
+      "gain": 591.4862170193162
+    },
+    {
+      "speed": 0,
+      "train_seed": 523,
+      "scenario": 103019,
+      "reference": 1025.4856257125177,
+      "treatment": 1563.6041500193503,
+      "gain": 538.1185243068326
+    },
+    {
+      "speed": 5,
+      "train_seed": 101,
+      "scenario": 103000,
+      "reference": 567.5421427520959,
+      "treatment": 1322.1752110834454,
+      "gain": 754.6330683313496
+    },
+    {
+      "speed": 5,
+      "train_seed": 101,
+      "scenario": 103001,
+      "reference": 680.2223520645292,
+      "treatment": 1486.2993303294515,
+      "gain": 806.0769782649223
+    },
+    {
+      "speed": 5,
+      "train_seed": 101,
+      "scenario": 103002,
+      "reference": 656.441886032228,
+      "treatment": 1439.4826431652205,
+      "gain": 783.0407571329924
+    },
+    {
+      "speed": 5,
+      "train_seed": 101,
+      "scenario": 103003,
+      "reference": 524.6318482526434,
+      "treatment": 1140.141841894006,
+      "gain": 615.5099936413625
+    },
+    {
+      "speed": 5,
+      "train_seed": 101,
+      "scenario": 103004,
+      "reference": 680.1808443168469,
+      "treatment": 1377.4140191472136,
+      "gain": 697.2331748303667
+    },
+    {
+      "speed": 5,
+      "train_seed": 101,
+      "scenario": 103005,
+      "reference": 771.0306771207298,
+      "treatment": 1539.3204508891567,
+      "gain": 768.2897737684269
+    },
+    {
+      "speed": 5,
+      "train_seed": 101,
+      "scenario": 103006,
+      "reference": 578.7918098570565,
+      "treatment": 1212.1857280944894,
+      "gain": 633.3939182374329
+    },
+    {
+      "speed": 5,
+      "train_seed": 101,
+      "scenario": 103007,
+      "reference": 665.3656159976725,
+      "treatment": 1474.1560265509347,
+      "gain": 808.7904105532622
+    },
+    {
+      "speed": 5,
+      "train_seed": 101,
+      "scenario": 103008,
+      "reference": 686.9793245224174,
+      "treatment": 1390.4706508109773,
+      "gain": 703.4913262885599
+    },
+    {
+      "speed": 5,
+      "train_seed": 101,
+      "scenario": 103009,
+      "reference": 612.4823029416089,
+      "treatment": 1320.5574918824545,
+      "gain": 708.0751889408457
+    },
+    {
+      "speed": 5,
+      "train_seed": 101,
+      "scenario": 103010,
+      "reference": 765.5048131196655,
+      "treatment": 1478.285620484603,
+      "gain": 712.7808073649375
+    },
+    {
+      "speed": 5,
+      "train_seed": 101,
+      "scenario": 103011,
+      "reference": 769.0082405110741,
+      "treatment": 1486.072050211769,
+      "gain": 717.063809700695
+    },
+    {
+      "speed": 5,
+      "train_seed": 101,
+      "scenario": 103012,
+      "reference": 690.7250050332809,
+      "treatment": 1464.185578763082,
+      "gain": 773.4605737298011
+    },
+    {
+      "speed": 5,
+      "train_seed": 101,
+      "scenario": 103013,
+      "reference": 773.1571552238613,
+      "treatment": 1517.2020609974268,
+      "gain": 744.0449057735655
+    },
+    {
+      "speed": 5,
+      "train_seed": 101,
+      "scenario": 103014,
+      "reference": 614.0908577987453,
+      "treatment": 1328.723981842497,
+      "gain": 714.6331240437518
+    },
+    {
+      "speed": 5,
+      "train_seed": 101,
+      "scenario": 103015,
+      "reference": 600.3692475348254,
+      "treatment": 1263.2966183483284,
+      "gain": 662.927370813503
+    },
+    {
+      "speed": 5,
+      "train_seed": 101,
+      "scenario": 103016,
+      "reference": 640.5105919193891,
+      "treatment": 1297.097190351299,
+      "gain": 656.58659843191
+    },
+    {
+      "speed": 5,
+      "train_seed": 101,
+      "scenario": 103017,
+      "reference": 702.6280429502503,
+      "treatment": 1599.8828239178558,
+      "gain": 897.2547809676055
+    },
+    {
+      "speed": 5,
+      "train_seed": 101,
+      "scenario": 103018,
+      "reference": 706.4477560366216,
+      "treatment": 1402.2660842572277,
+      "gain": 695.8183282206061
+    },
+    {
+      "speed": 5,
+      "train_seed": 101,
+      "scenario": 103019,
+      "reference": 726.1217609144669,
+      "treatment": 1426.8156178595818,
+      "gain": 700.6938569451149
+    },
+    {
+      "speed": 5,
+      "train_seed": 211,
+      "scenario": 103000,
+      "reference": 962.1722354648629,
+      "treatment": 1340.0965931185465,
+      "gain": 377.9243576536836
+    },
+    {
+      "speed": 5,
+      "train_seed": 211,
+      "scenario": 103001,
+      "reference": 1168.8610173280892,
+      "treatment": 1501.255008983108,
+      "gain": 332.3939916550187
+    },
+    {
+      "speed": 5,
+      "train_seed": 211,
+      "scenario": 103002,
+      "reference": 1151.6390072855743,
+      "treatment": 1455.375699191794,
+      "gain": 303.7366919062197
+    },
+    {
+      "speed": 5,
+      "train_seed": 211,
+      "scenario": 103003,
+      "reference": 873.735608733324,
+      "treatment": 1150.192639716843,
+      "gain": 276.45703098351885
+    },
+    {
+      "speed": 5,
+      "train_seed": 211,
+      "scenario": 103004,
+      "reference": 1073.1395039201923,
+      "treatment": 1390.1208597765105,
+      "gain": 316.98135585631826
+    },
+    {
+      "speed": 5,
+      "train_seed": 211,
+      "scenario": 103005,
+      "reference": 1178.0482686769528,
+      "treatment": 1541.0481793087688,
+      "gain": 362.99991063181596
+    },
+    {
+      "speed": 5,
+      "train_seed": 211,
+      "scenario": 103006,
+      "reference": 939.46930256714,
+      "treatment": 1219.5976165416694,
+      "gain": 280.1283139745294
+    },
+    {
+      "speed": 5,
+      "train_seed": 211,
+      "scenario": 103007,
+      "reference": 1129.1819036834836,
+      "treatment": 1487.9914257730786,
+      "gain": 358.809522089595
+    },
+    {
+      "speed": 5,
+      "train_seed": 211,
+      "scenario": 103008,
+      "reference": 1086.4426410846897,
+      "treatment": 1405.4635536643484,
+      "gain": 319.02091257965867
+    },
+    {
+      "speed": 5,
+      "train_seed": 211,
+      "scenario": 103009,
+      "reference": 989.8537554264873,
+      "treatment": 1333.022632182326,
+      "gain": 343.1688767558388
+    },
+    {
+      "speed": 5,
+      "train_seed": 211,
+      "scenario": 103010,
+      "reference": 1179.035519570759,
+      "treatment": 1484.9935397288666,
+      "gain": 305.9580201581075
+    },
+    {
+      "speed": 5,
+      "train_seed": 211,
+      "scenario": 103011,
+      "reference": 1150.766154000387,
+      "treatment": 1510.0893596095207,
+      "gain": 359.32320560913377
+    },
+    {
+      "speed": 5,
+      "train_seed": 211,
+      "scenario": 103012,
+      "reference": 1064.9882284297628,
+      "treatment": 1467.4790047582924,
+      "gain": 402.4907763285296
+    },
+    {
+      "speed": 5,
+      "train_seed": 211,
+      "scenario": 103013,
+      "reference": 1161.6002296518488,
+      "treatment": 1537.971610292837,
+      "gain": 376.37138064098826
+    },
+    {
+      "speed": 5,
+      "train_seed": 211,
+      "scenario": 103014,
+      "reference": 1068.699093095776,
+      "treatment": 1341.4112116001745,
+      "gain": 272.7121185043984
+    },
+    {
+      "speed": 5,
+      "train_seed": 211,
+      "scenario": 103015,
+      "reference": 994.4429339795798,
+      "treatment": 1285.9446660619183,
+      "gain": 291.50173208233844
+    },
+    {
+      "speed": 5,
+      "train_seed": 211,
+      "scenario": 103016,
+      "reference": 1003.3035500057525,
+      "treatment": 1315.9116329605063,
+      "gain": 312.60808295475374
+    },
+    {
+      "speed": 5,
+      "train_seed": 211,
+      "scenario": 103017,
+      "reference": 1181.3089137951747,
+      "treatment": 1613.0924658939502,
+      "gain": 431.78355209877554
+    },
+    {
+      "speed": 5,
+      "train_seed": 211,
+      "scenario": 103018,
+      "reference": 1041.8471459455861,
+      "treatment": 1419.1612533071702,
+      "gain": 377.3141073615841
+    },
+    {
+      "speed": 5,
+      "train_seed": 211,
+      "scenario": 103019,
+      "reference": 1083.7178698406033,
+      "treatment": 1432.263240813334,
+      "gain": 348.5453709727308
+    },
+    {
+      "speed": 5,
+      "train_seed": 307,
+      "scenario": 103000,
+      "reference": 700.9214691398511,
+      "treatment": 1300.740373007182,
+      "gain": 599.8189038673308
+    },
+    {
+      "speed": 5,
+      "train_seed": 307,
+      "scenario": 103001,
+      "reference": 853.478810579005,
+      "treatment": 1479.6661858389787,
+      "gain": 626.1873752599737
+    },
+    {
+      "speed": 5,
+      "train_seed": 307,
+      "scenario": 103002,
+      "reference": 811.5920738681755,
+      "treatment": 1427.008428054596,
+      "gain": 615.4163541864204
+    },
+    {
+      "speed": 5,
+      "train_seed": 307,
+      "scenario": 103003,
+      "reference": 687.9150532012209,
+      "treatment": 1122.0304813230475,
+      "gain": 434.11542812182665
+    },
+    {
+      "speed": 5,
+      "train_seed": 307,
+      "scenario": 103004,
+      "reference": 804.8895909650953,
+      "treatment": 1352.4970132814874,
+      "gain": 547.6074223163921
+    },
+    {
+      "speed": 5,
+      "train_seed": 307,
+      "scenario": 103005,
+      "reference": 830.8265807572477,
+      "treatment": 1534.43826065866,
+      "gain": 703.6116799014123
+    },
+    {
+      "speed": 5,
+      "train_seed": 307,
+      "scenario": 103006,
+      "reference": 705.8745329587246,
+      "treatment": 1199.7974860491706,
+      "gain": 493.9229530904461
+    },
+    {
+      "speed": 5,
+      "train_seed": 307,
+      "scenario": 103007,
+      "reference": 854.3826631706129,
+      "treatment": 1464.0605872962612,
+      "gain": 609.6779241256484
+    },
+    {
+      "speed": 5,
+      "train_seed": 307,
+      "scenario": 103008,
+      "reference": 788.1024029082761,
+      "treatment": 1366.2989384505258,
+      "gain": 578.1965355422498
+    },
+    {
+      "speed": 5,
+      "train_seed": 307,
+      "scenario": 103009,
+      "reference": 719.4995321212459,
+      "treatment": 1307.7043838454076,
+      "gain": 588.2048517241617
+    },
+    {
+      "speed": 5,
+      "train_seed": 307,
+      "scenario": 103010,
+      "reference": 876.5905820324182,
+      "treatment": 1466.938602754213,
+      "gain": 590.3480207217948
+    },
+    {
+      "speed": 5,
+      "train_seed": 307,
+      "scenario": 103011,
+      "reference": 908.1326704688967,
+      "treatment": 1467.0236415327295,
+      "gain": 558.8909710638328
+    },
+    {
+      "speed": 5,
+      "train_seed": 307,
+      "scenario": 103012,
+      "reference": 847.3597889996148,
+      "treatment": 1430.7619179951143,
+      "gain": 583.4021289954995
+    },
+    {
+      "speed": 5,
+      "train_seed": 307,
+      "scenario": 103013,
+      "reference": 889.5788309418209,
+      "treatment": 1501.1100770861794,
+      "gain": 611.5312461443585
+    },
+    {
+      "speed": 5,
+      "train_seed": 307,
+      "scenario": 103014,
+      "reference": 755.7932908058303,
+      "treatment": 1308.4821241732186,
+      "gain": 552.6888333673883
+    },
+    {
+      "speed": 5,
+      "train_seed": 307,
+      "scenario": 103015,
+      "reference": 756.5861171970013,
+      "treatment": 1260.2872242804367,
+      "gain": 503.70110708343543
+    },
+    {
+      "speed": 5,
+      "train_seed": 307,
+      "scenario": 103016,
+      "reference": 778.4723829721571,
+      "treatment": 1273.3889820884558,
+      "gain": 494.9165991162987
+    },
+    {
+      "speed": 5,
+      "train_seed": 307,
+      "scenario": 103017,
+      "reference": 886.0667954301213,
+      "treatment": 1588.7200167189014,
+      "gain": 702.6532212887802
+    },
+    {
+      "speed": 5,
+      "train_seed": 307,
+      "scenario": 103018,
+      "reference": 829.0039433781917,
+      "treatment": 1379.1878340212686,
+      "gain": 550.1838906430769
+    },
+    {
+      "speed": 5,
+      "train_seed": 307,
+      "scenario": 103019,
+      "reference": 795.85443646454,
+      "treatment": 1406.4780880789208,
+      "gain": 610.6236516143808
+    },
+    {
+      "speed": 5,
+      "train_seed": 419,
+      "scenario": 103000,
+      "reference": 892.6704642751165,
+      "treatment": 1340.0965931185465,
+      "gain": 447.42612884343
+    },
+    {
+      "speed": 5,
+      "train_seed": 419,
+      "scenario": 103001,
+      "reference": 1039.3562927775884,
+      "treatment": 1501.255008983108,
+      "gain": 461.8987162055196
+    },
+    {
+      "speed": 5,
+      "train_seed": 419,
+      "scenario": 103002,
+      "reference": 961.7790922286138,
+      "treatment": 1455.375699191794,
+      "gain": 493.5966069631802
+    },
+    {
+      "speed": 5,
+      "train_seed": 419,
+      "scenario": 103003,
+      "reference": 750.9587245626259,
+      "treatment": 1150.192639716843,
+      "gain": 399.233915154217
+    },
+    {
+      "speed": 5,
+      "train_seed": 419,
+      "scenario": 103004,
+      "reference": 933.0180903496193,
+      "treatment": 1390.1208597765105,
+      "gain": 457.1027694268912
+    },
+    {
+      "speed": 5,
+      "train_seed": 419,
+      "scenario": 103005,
+      "reference": 1020.253647556097,
+      "treatment": 1541.0481793087688,
+      "gain": 520.7945317526718
+    },
+    {
+      "speed": 5,
+      "train_seed": 419,
+      "scenario": 103006,
+      "reference": 851.3411096484232,
+      "treatment": 1219.5976165416694,
+      "gain": 368.2565068932462
+    },
+    {
+      "speed": 5,
+      "train_seed": 419,
+      "scenario": 103007,
+      "reference": 1032.6271907963458,
+      "treatment": 1487.9914257730786,
+      "gain": 455.36423497673286
+    },
+    {
+      "speed": 5,
+      "train_seed": 419,
+      "scenario": 103008,
+      "reference": 979.4527994602312,
+      "treatment": 1405.4635536643484,
+      "gain": 426.01075420411723
+    },
+    {
+      "speed": 5,
+      "train_seed": 419,
+      "scenario": 103009,
+      "reference": 901.604527280404,
+      "treatment": 1333.022632182326,
+      "gain": 431.4181049019221
+    },
+    {
+      "speed": 5,
+      "train_seed": 419,
+      "scenario": 103010,
+      "reference": 1059.7867454535246,
+      "treatment": 1484.9935397288666,
+      "gain": 425.20679427534196
+    },
+    {
+      "speed": 5,
+      "train_seed": 419,
+      "scenario": 103011,
+      "reference": 1011.5777270040472,
+      "treatment": 1510.0893596095207,
+      "gain": 498.51163260547344
+    },
+    {
+      "speed": 5,
+      "train_seed": 419,
+      "scenario": 103012,
+      "reference": 968.7209609667891,
+      "treatment": 1467.4790047582924,
+      "gain": 498.75804379150327
+    },
+    {
+      "speed": 5,
+      "train_seed": 419,
+      "scenario": 103013,
+      "reference": 1060.0793718983125,
+      "treatment": 1537.971610292837,
+      "gain": 477.8922383945246
+    },
+    {
+      "speed": 5,
+      "train_seed": 419,
+      "scenario": 103014,
+      "reference": 854.8157630697434,
+      "treatment": 1341.4112116001745,
+      "gain": 486.5954485304311
+    },
+    {
+      "speed": 5,
+      "train_seed": 419,
+      "scenario": 103015,
+      "reference": 890.550752187994,
+      "treatment": 1285.9446660619183,
+      "gain": 395.39391387392425
+    },
+    {
+      "speed": 5,
+      "train_seed": 419,
+      "scenario": 103016,
+      "reference": 887.574748994672,
+      "treatment": 1315.9116329605063,
+      "gain": 428.3368839658343
+    },
+    {
+      "speed": 5,
+      "train_seed": 419,
+      "scenario": 103017,
+      "reference": 1178.9944081497422,
+      "treatment": 1613.0924658939502,
+      "gain": 434.09805774420806
+    },
+    {
+      "speed": 5,
+      "train_seed": 419,
+      "scenario": 103018,
+      "reference": 948.6980419205715,
+      "treatment": 1419.1612533071702,
+      "gain": 470.4632113865987
+    },
+    {
+      "speed": 5,
+      "train_seed": 419,
+      "scenario": 103019,
+      "reference": 978.5166578531879,
+      "treatment": 1432.263240813334,
+      "gain": 453.74658296014616
+    },
+    {
+      "speed": 5,
+      "train_seed": 523,
+      "scenario": 103000,
+      "reference": 877.1566165617193,
+      "treatment": 1322.1752110834454,
+      "gain": 445.0185945217262
+    },
+    {
+      "speed": 5,
+      "train_seed": 523,
+      "scenario": 103001,
+      "reference": 1060.9858895243374,
+      "treatment": 1486.2993303294515,
+      "gain": 425.31344080511417
+    },
+    {
+      "speed": 5,
+      "train_seed": 523,
+      "scenario": 103002,
+      "reference": 970.6407651519406,
+      "treatment": 1439.4826431652205,
+      "gain": 468.8418780132798
+    },
+    {
+      "speed": 5,
+      "train_seed": 523,
+      "scenario": 103003,
+      "reference": 819.4166682102517,
+      "treatment": 1140.141841894006,
+      "gain": 320.7251736837542
+    },
+    {
+      "speed": 5,
+      "train_seed": 523,
+      "scenario": 103004,
+      "reference": 969.3687001140721,
+      "treatment": 1377.4140191472136,
+      "gain": 408.0453190331415
+    },
+    {
+      "speed": 5,
+      "train_seed": 523,
+      "scenario": 103005,
+      "reference": 1060.9038695346005,
+      "treatment": 1539.3204508891567,
+      "gain": 478.41658135455623
+    },
+    {
+      "speed": 5,
+      "train_seed": 523,
+      "scenario": 103006,
+      "reference": 914.4448990488393,
+      "treatment": 1212.1857280944894,
+      "gain": 297.7408290456501
+    },
+    {
+      "speed": 5,
+      "train_seed": 523,
+      "scenario": 103007,
+      "reference": 1023.9326896881112,
+      "treatment": 1474.1560265509347,
+      "gain": 450.22333686282354
+    },
+    {
+      "speed": 5,
+      "train_seed": 523,
+      "scenario": 103008,
+      "reference": 1079.1827472517962,
+      "treatment": 1390.4706508109773,
+      "gain": 311.28790355918113
+    },
+    {
+      "speed": 5,
+      "train_seed": 523,
+      "scenario": 103009,
+      "reference": 956.2252327064502,
+      "treatment": 1320.5574918824545,
+      "gain": 364.3322591760043
+    },
+    {
+      "speed": 5,
+      "train_seed": 523,
+      "scenario": 103010,
+      "reference": 1040.4999070411664,
+      "treatment": 1478.285620484603,
+      "gain": 437.78571344343663
+    },
+    {
+      "speed": 5,
+      "train_seed": 523,
+      "scenario": 103011,
+      "reference": 1064.1133058952068,
+      "treatment": 1486.072050211769,
+      "gain": 421.95874431656216
+    },
+    {
+      "speed": 5,
+      "train_seed": 523,
+      "scenario": 103012,
+      "reference": 1063.0376771882472,
+      "treatment": 1464.185578763082,
+      "gain": 401.1479015748348
+    },
+    {
+      "speed": 5,
+      "train_seed": 523,
+      "scenario": 103013,
+      "reference": 1115.9731895510188,
+      "treatment": 1517.2020609974268,
+      "gain": 401.228871446408
+    },
+    {
+      "speed": 5,
+      "train_seed": 523,
+      "scenario": 103014,
+      "reference": 979.8474691829813,
+      "treatment": 1328.723981842497,
+      "gain": 348.8765126595158
+    },
+    {
+      "speed": 5,
+      "train_seed": 523,
+      "scenario": 103015,
+      "reference": 915.6494787819908,
+      "treatment": 1263.2966183483284,
+      "gain": 347.6471395663376
+    },
+    {
+      "speed": 5,
+      "train_seed": 523,
+      "scenario": 103016,
+      "reference": 912.4359085272865,
+      "treatment": 1297.097190351299,
+      "gain": 384.6612818240126
+    },
+    {
+      "speed": 5,
+      "train_seed": 523,
+      "scenario": 103017,
+      "reference": 1116.791806922989,
+      "treatment": 1599.8828239178558,
+      "gain": 483.0910169948668
+    },
+    {
+      "speed": 5,
+      "train_seed": 523,
+      "scenario": 103018,
+      "reference": 998.6497485011423,
+      "treatment": 1402.2660842572277,
+      "gain": 403.6163357560854
+    },
+    {
+      "speed": 5,
+      "train_seed": 523,
+      "scenario": 103019,
+      "reference": 1085.0078310262063,
+      "treatment": 1426.8156178595818,
+      "gain": 341.80778683337553
+    },
+    {
+      "speed": 15,
+      "train_seed": 101,
+      "scenario": 103000,
+      "reference": 796.9361872860353,
+      "treatment": 1200.0470532048687,
+      "gain": 403.1108659188334
+    },
+    {
+      "speed": 15,
+      "train_seed": 101,
+      "scenario": 103001,
+      "reference": 868.2753856856824,
+      "treatment": 1273.808453252851,
+      "gain": 405.5330675671686
+    },
+    {
+      "speed": 15,
+      "train_seed": 101,
+      "scenario": 103002,
+      "reference": 772.0192853077123,
+      "treatment": 1164.2345092015028,
+      "gain": 392.2152238937905
+    },
+    {
+      "speed": 15,
+      "train_seed": 101,
+      "scenario": 103003,
+      "reference": 694.4878315197933,
+      "treatment": 1023.8386388236171,
+      "gain": 329.3508073038238
+    },
+    {
+      "speed": 15,
+      "train_seed": 101,
+      "scenario": 103004,
+      "reference": 815.3834232026005,
+      "treatment": 1205.924943737071,
+      "gain": 390.5415205344706
+    },
+    {
+      "speed": 15,
+      "train_seed": 101,
+      "scenario": 103005,
+      "reference": 839.8805840038663,
+      "treatment": 1263.6708980716694,
+      "gain": 423.79031406780314
+    },
+    {
+      "speed": 15,
+      "train_seed": 101,
+      "scenario": 103006,
+      "reference": 750.874687058242,
+      "treatment": 1081.5953568757327,
+      "gain": 330.7206698174907
+    },
+    {
+      "speed": 15,
+      "train_seed": 101,
+      "scenario": 103007,
+      "reference": 850.3555847042524,
+      "treatment": 1259.5041839840478,
+      "gain": 409.14859927979546
+    },
+    {
+      "speed": 15,
+      "train_seed": 101,
+      "scenario": 103008,
+      "reference": 810.6597295591963,
+      "treatment": 1207.0092814538114,
+      "gain": 396.34955189461505
+    },
+    {
+      "speed": 15,
+      "train_seed": 101,
+      "scenario": 103009,
+      "reference": 748.3914583939369,
+      "treatment": 1104.2095694718291,
+      "gain": 355.81811107789224
+    },
+    {
+      "speed": 15,
+      "train_seed": 101,
+      "scenario": 103010,
+      "reference": 808.8528862194803,
+      "treatment": 1159.8485621095438,
+      "gain": 350.99567589006347
+    },
+    {
+      "speed": 15,
+      "train_seed": 101,
+      "scenario": 103011,
+      "reference": 847.0709920574371,
+      "treatment": 1287.9440999980584,
+      "gain": 440.87310794062125
+    },
+    {
+      "speed": 15,
+      "train_seed": 101,
+      "scenario": 103012,
+      "reference": 814.8902443860591,
+      "treatment": 1192.2205398693268,
+      "gain": 377.3302954832677
+    },
+    {
+      "speed": 15,
+      "train_seed": 101,
+      "scenario": 103013,
+      "reference": 845.3157447119199,
+      "treatment": 1245.9854718000392,
+      "gain": 400.6697270881193
+    },
+    {
+      "speed": 15,
+      "train_seed": 101,
+      "scenario": 103014,
+      "reference": 691.4840754243379,
+      "treatment": 1073.253242581333,
+      "gain": 381.7691671569952
+    },
+    {
+      "speed": 15,
+      "train_seed": 101,
+      "scenario": 103015,
+      "reference": 783.4307267092944,
+      "treatment": 1144.3299587986105,
+      "gain": 360.8992320893161
+    },
+    {
+      "speed": 15,
+      "train_seed": 101,
+      "scenario": 103016,
+      "reference": 724.6871480296127,
+      "treatment": 972.6850589514139,
+      "gain": 247.99791092180124
+    },
+    {
+      "speed": 15,
+      "train_seed": 101,
+      "scenario": 103017,
+      "reference": 879.8182668217476,
+      "treatment": 1304.1210468507206,
+      "gain": 424.3027800289731
+    },
+    {
+      "speed": 15,
+      "train_seed": 101,
+      "scenario": 103018,
+      "reference": 789.041865085563,
+      "treatment": 1138.5392749541422,
+      "gain": 349.4974098685792
+    },
+    {
+      "speed": 15,
+      "train_seed": 101,
+      "scenario": 103019,
+      "reference": 785.291185267605,
+      "treatment": 1189.1150145563647,
+      "gain": 403.8238292887597
+    },
+    {
+      "speed": 15,
+      "train_seed": 211,
+      "scenario": 103000,
+      "reference": 857.7112953207388,
+      "treatment": 1203.158237978391,
+      "gain": 345.44694265765224
+    },
+    {
+      "speed": 15,
+      "train_seed": 211,
+      "scenario": 103001,
+      "reference": 935.6222548201789,
+      "treatment": 1293.4854818845693,
+      "gain": 357.86322706439034
+    },
+    {
+      "speed": 15,
+      "train_seed": 211,
+      "scenario": 103002,
+      "reference": 857.2254640081723,
+      "treatment": 1163.0779804026924,
+      "gain": 305.8525163945202
+    },
+    {
+      "speed": 15,
+      "train_seed": 211,
+      "scenario": 103003,
+      "reference": 720.2248200145536,
+      "treatment": 1006.1503604836503,
+      "gain": 285.92554046909663
+    },
+    {
+      "speed": 15,
+      "train_seed": 211,
+      "scenario": 103004,
+      "reference": 865.3990626201291,
+      "treatment": 1210.0079162776626,
+      "gain": 344.6088536575335
+    },
+    {
+      "speed": 15,
+      "train_seed": 211,
+      "scenario": 103005,
+      "reference": 887.3803804991256,
+      "treatment": 1274.9194332782884,
+      "gain": 387.5390527791627
+    },
+    {
+      "speed": 15,
+      "train_seed": 211,
+      "scenario": 103006,
+      "reference": 807.4771083640501,
+      "treatment": 1067.6032659439254,
+      "gain": 260.1261575798753
+    },
+    {
+      "speed": 15,
+      "train_seed": 211,
+      "scenario": 103007,
+      "reference": 933.209262716353,
+      "treatment": 1261.399808643341,
+      "gain": 328.19054592698797
+    },
+    {
+      "speed": 15,
+      "train_seed": 211,
+      "scenario": 103008,
+      "reference": 899.2741881815651,
+      "treatment": 1214.6762329827386,
+      "gain": 315.4020448011735
+    },
+    {
+      "speed": 15,
+      "train_seed": 211,
+      "scenario": 103009,
+      "reference": 812.2192284994057,
+      "treatment": 1107.2423228916675,
+      "gain": 295.0230943922618
+    },
+    {
+      "speed": 15,
+      "train_seed": 211,
+      "scenario": 103010,
+      "reference": 882.240498475786,
+      "treatment": 1157.0182860280404,
+      "gain": 274.7777875522544
+    },
+    {
+      "speed": 15,
+      "train_seed": 211,
+      "scenario": 103011,
+      "reference": 972.8248828326233,
+      "treatment": 1276.759543539825,
+      "gain": 303.9346607072017
+    },
+    {
+      "speed": 15,
+      "train_seed": 211,
+      "scenario": 103012,
+      "reference": 860.8660969273172,
+      "treatment": 1183.595079005812,
+      "gain": 322.7289820784948
+    },
+    {
+      "speed": 15,
+      "train_seed": 211,
+      "scenario": 103013,
+      "reference": 931.462426720806,
+      "treatment": 1252.0327625439975,
+      "gain": 320.5703358231915
+    },
+    {
+      "speed": 15,
+      "train_seed": 211,
+      "scenario": 103014,
+      "reference": 772.5586649754483,
+      "treatment": 1059.7124679485082,
+      "gain": 287.1538029730599
+    },
+    {
+      "speed": 15,
+      "train_seed": 211,
+      "scenario": 103015,
+      "reference": 809.4621320216935,
+      "treatment": 1152.5854777591067,
+      "gain": 343.12334573741316
+    },
+    {
+      "speed": 15,
+      "train_seed": 211,
+      "scenario": 103016,
+      "reference": 735.4715089526621,
+      "treatment": 952.1922518913576,
+      "gain": 216.72074293869548
+    },
+    {
+      "speed": 15,
+      "train_seed": 211,
+      "scenario": 103017,
+      "reference": 896.4053450395933,
+      "treatment": 1302.7203969959376,
+      "gain": 406.3150519563443
+    },
+    {
+      "speed": 15,
+      "train_seed": 211,
+      "scenario": 103018,
+      "reference": 826.2770220923977,
+      "treatment": 1130.3007290921967,
+      "gain": 304.02370699979895
+    },
+    {
+      "speed": 15,
+      "train_seed": 211,
+      "scenario": 103019,
+      "reference": 848.279488647051,
+      "treatment": 1213.4008796115436,
+      "gain": 365.12139096449255
+    },
+    {
+      "speed": 15,
+      "train_seed": 307,
+      "scenario": 103000,
+      "reference": 758.4257842007568,
+      "treatment": 1198.7604814725341,
+      "gain": 440.3346972717774
+    },
+    {
+      "speed": 15,
+      "train_seed": 307,
+      "scenario": 103001,
+      "reference": 832.8321483230079,
+      "treatment": 1272.8250249309046,
+      "gain": 439.99287660789673
+    },
+    {
+      "speed": 15,
+      "train_seed": 307,
+      "scenario": 103002,
+      "reference": 755.7634151565954,
+      "treatment": 1154.9188595780518,
+      "gain": 399.1554444214563
+    },
+    {
+      "speed": 15,
+      "train_seed": 307,
+      "scenario": 103003,
+      "reference": 645.402147072429,
+      "treatment": 1015.5961065181614,
+      "gain": 370.1939594457324
+    },
+    {
+      "speed": 15,
+      "train_seed": 307,
+      "scenario": 103004,
+      "reference": 819.3498183011444,
+      "treatment": 1195.022420737889,
+      "gain": 375.67260243674457
+    },
+    {
+      "speed": 15,
+      "train_seed": 307,
+      "scenario": 103005,
+      "reference": 771.4271403262464,
+      "treatment": 1265.0034356842182,
+      "gain": 493.57629535797173
+    },
+    {
+      "speed": 15,
+      "train_seed": 307,
+      "scenario": 103006,
+      "reference": 690.395395014346,
+      "treatment": 1073.3470565015837,
+      "gain": 382.95166148723763
+    },
+    {
+      "speed": 15,
+      "train_seed": 307,
+      "scenario": 103007,
+      "reference": 857.2950036382256,
+      "treatment": 1253.0034614160538,
+      "gain": 395.70845777782824
+    },
+    {
+      "speed": 15,
+      "train_seed": 307,
+      "scenario": 103008,
+      "reference": 829.4466034977254,
+      "treatment": 1194.9972582297767,
+      "gain": 365.55065473205127
+    },
+    {
+      "speed": 15,
+      "train_seed": 307,
+      "scenario": 103009,
+      "reference": 734.2695093700078,
+      "treatment": 1097.9987110517511,
+      "gain": 363.72920168174335
+    },
+    {
+      "speed": 15,
+      "train_seed": 307,
+      "scenario": 103010,
+      "reference": 800.9384107223907,
+      "treatment": 1152.882828149509,
+      "gain": 351.9444174271182
+    },
+    {
+      "speed": 15,
+      "train_seed": 307,
+      "scenario": 103011,
+      "reference": 895.2476413219479,
+      "treatment": 1280.9856800231482,
+      "gain": 385.73803870120037
+    },
+    {
+      "speed": 15,
+      "train_seed": 307,
+      "scenario": 103012,
+      "reference": 756.1678672540752,
+      "treatment": 1175.6796241627717,
+      "gain": 419.5117569086965
+    },
+    {
+      "speed": 15,
+      "train_seed": 307,
+      "scenario": 103013,
+      "reference": 832.6931846808224,
+      "treatment": 1238.1329301807073,
+      "gain": 405.4397454998849
+    },
+    {
+      "speed": 15,
+      "train_seed": 307,
+      "scenario": 103014,
+      "reference": 725.3695475247782,
+      "treatment": 1064.6203337249622,
+      "gain": 339.25078620018394
+    },
+    {
+      "speed": 15,
+      "train_seed": 307,
+      "scenario": 103015,
+      "reference": 731.2044724550718,
+      "treatment": 1136.9505852472596,
+      "gain": 405.7461127921878
+    },
+    {
+      "speed": 15,
+      "train_seed": 307,
+      "scenario": 103016,
+      "reference": 666.9168411763828,
+      "treatment": 957.0823363035382,
+      "gain": 290.1654951271554
+    },
+    {
+      "speed": 15,
+      "train_seed": 307,
+      "scenario": 103017,
+      "reference": 879.5212021258391,
+      "treatment": 1295.1784340997974,
+      "gain": 415.65723197395835
+    },
+    {
+      "speed": 15,
+      "train_seed": 307,
+      "scenario": 103018,
+      "reference": 727.8768002654401,
+      "treatment": 1130.456858946597,
+      "gain": 402.58005868115697
+    },
+    {
+      "speed": 15,
+      "train_seed": 307,
+      "scenario": 103019,
+      "reference": 757.1920982814914,
+      "treatment": 1194.1402466941336,
+      "gain": 436.9481484126421
+    },
+    {
+      "speed": 15,
+      "train_seed": 419,
+      "scenario": 103000,
+      "reference": 873.854279715765,
+      "treatment": 1203.158237978391,
+      "gain": 329.3039582626261
+    },
+    {
+      "speed": 15,
+      "train_seed": 419,
+      "scenario": 103001,
+      "reference": 960.1826831549082,
+      "treatment": 1293.4854818845693,
+      "gain": 333.30279872966105
+    },
+    {
+      "speed": 15,
+      "train_seed": 419,
+      "scenario": 103002,
+      "reference": 850.33096394895,
+      "treatment": 1163.0779804026924,
+      "gain": 312.7470164537425
+    },
+    {
+      "speed": 15,
+      "train_seed": 419,
+      "scenario": 103003,
+      "reference": 746.613814366326,
+      "treatment": 1006.1503604836503,
+      "gain": 259.5365461173243
+    },
+    {
+      "speed": 15,
+      "train_seed": 419,
+      "scenario": 103004,
+      "reference": 902.4236816438678,
+      "treatment": 1210.0079162776626,
+      "gain": 307.58423463379484
+    },
+    {
+      "speed": 15,
+      "train_seed": 419,
+      "scenario": 103005,
+      "reference": 943.6015950577337,
+      "treatment": 1274.9194332782884,
+      "gain": 331.3178382205547
+    },
+    {
+      "speed": 15,
+      "train_seed": 419,
+      "scenario": 103006,
+      "reference": 802.8886359011717,
+      "treatment": 1067.6032659439254,
+      "gain": 264.7146300427537
+    },
+    {
+      "speed": 15,
+      "train_seed": 419,
+      "scenario": 103007,
+      "reference": 961.8274833603582,
+      "treatment": 1261.399808643341,
+      "gain": 299.5723252829828
+    },
+    {
+      "speed": 15,
+      "train_seed": 419,
+      "scenario": 103008,
+      "reference": 954.6116655818842,
+      "treatment": 1214.6762329827386,
+      "gain": 260.06456740085446
+    },
+    {
+      "speed": 15,
+      "train_seed": 419,
+      "scenario": 103009,
+      "reference": 856.8141103613285,
+      "treatment": 1107.2423228916675,
+      "gain": 250.428212530339
+    },
+    {
+      "speed": 15,
+      "train_seed": 419,
+      "scenario": 103010,
+      "reference": 904.0470088721622,
+      "treatment": 1157.0182860280404,
+      "gain": 252.97127715587817
+    },
+    {
+      "speed": 15,
+      "train_seed": 419,
+      "scenario": 103011,
+      "reference": 934.9784211170005,
+      "treatment": 1276.759543539825,
+      "gain": 341.7811224228245
+    },
+    {
+      "speed": 15,
+      "train_seed": 419,
+      "scenario": 103012,
+      "reference": 858.1467039810834,
+      "treatment": 1183.595079005812,
+      "gain": 325.44837502472865
+    },
+    {
+      "speed": 15,
+      "train_seed": 419,
+      "scenario": 103013,
+      "reference": 946.2824757020435,
+      "treatment": 1252.0327625439975,
+      "gain": 305.750286841954
+    },
+    {
+      "speed": 15,
+      "train_seed": 419,
+      "scenario": 103014,
+      "reference": 801.694408172177,
+      "treatment": 1059.7124679485082,
+      "gain": 258.01805977633126
+    },
+    {
+      "speed": 15,
+      "train_seed": 419,
+      "scenario": 103015,
+      "reference": 884.5333363277733,
+      "treatment": 1152.5854777591067,
+      "gain": 268.0521414313333
+    },
+    {
+      "speed": 15,
+      "train_seed": 419,
+      "scenario": 103016,
+      "reference": 734.2652114904635,
+      "treatment": 952.1922518913576,
+      "gain": 217.92704040089416
+    },
+    {
+      "speed": 15,
+      "train_seed": 419,
+      "scenario": 103017,
+      "reference": 941.1998806535476,
+      "treatment": 1302.7203969959376,
+      "gain": 361.52051634239
+    },
+    {
+      "speed": 15,
+      "train_seed": 419,
+      "scenario": 103018,
+      "reference": 841.047708627073,
+      "treatment": 1130.3007290921967,
+      "gain": 289.25302046512365
+    },
+    {
+      "speed": 15,
+      "train_seed": 419,
+      "scenario": 103019,
+      "reference": 865.9325248718302,
+      "treatment": 1213.4008796115436,
+      "gain": 347.4683547397134
+    },
+    {
+      "speed": 15,
+      "train_seed": 523,
+      "scenario": 103000,
+      "reference": 852.4072988126075,
+      "treatment": 1200.0470532048687,
+      "gain": 347.63975439226124
+    },
+    {
+      "speed": 15,
+      "train_seed": 523,
+      "scenario": 103001,
+      "reference": 926.8099343807637,
+      "treatment": 1273.808453252851,
+      "gain": 346.9985188720873
+    },
+    {
+      "speed": 15,
+      "train_seed": 523,
+      "scenario": 103002,
+      "reference": 853.1330638481674,
+      "treatment": 1164.2345092015028,
+      "gain": 311.1014453533354
+    },
+    {
+      "speed": 15,
+      "train_seed": 523,
+      "scenario": 103003,
+      "reference": 749.4271944197206,
+      "treatment": 1023.8386388236171,
+      "gain": 274.41144440389644
+    },
+    {
+      "speed": 15,
+      "train_seed": 523,
+      "scenario": 103004,
+      "reference": 876.095816843851,
+      "treatment": 1205.924943737071,
+      "gain": 329.82912689322006
+    },
+    {
+      "speed": 15,
+      "train_seed": 523,
+      "scenario": 103005,
+      "reference": 903.8858113343778,
+      "treatment": 1263.6708980716694,
+      "gain": 359.78508673729164
+    },
+    {
+      "speed": 15,
+      "train_seed": 523,
+      "scenario": 103006,
+      "reference": 815.5223329206457,
+      "treatment": 1081.5953568757327,
+      "gain": 266.073023955087
+    },
+    {
+      "speed": 15,
+      "train_seed": 523,
+      "scenario": 103007,
+      "reference": 916.4309684263845,
+      "treatment": 1259.5041839840478,
+      "gain": 343.0732155576633
+    },
+    {
+      "speed": 15,
+      "train_seed": 523,
+      "scenario": 103008,
+      "reference": 956.074813995678,
+      "treatment": 1207.0092814538114,
+      "gain": 250.93446745813333
+    },
+    {
+      "speed": 15,
+      "train_seed": 523,
+      "scenario": 103009,
+      "reference": 815.7649617396897,
+      "treatment": 1104.2095694718291,
+      "gain": 288.4446077321394
+    },
+    {
+      "speed": 15,
+      "train_seed": 523,
+      "scenario": 103010,
+      "reference": 864.732389531273,
+      "treatment": 1159.8485621095438,
+      "gain": 295.1161725782707
+    },
+    {
+      "speed": 15,
+      "train_seed": 523,
+      "scenario": 103011,
+      "reference": 923.9157486083583,
+      "treatment": 1287.9440999980584,
+      "gain": 364.0283513897001
+    },
+    {
+      "speed": 15,
+      "train_seed": 523,
+      "scenario": 103012,
+      "reference": 866.1766059504703,
+      "treatment": 1192.2205398693268,
+      "gain": 326.0439339188565
+    },
+    {
+      "speed": 15,
+      "train_seed": 523,
+      "scenario": 103013,
+      "reference": 942.0671281436272,
+      "treatment": 1245.9854718000392,
+      "gain": 303.91834365641205
+    },
+    {
+      "speed": 15,
+      "train_seed": 523,
+      "scenario": 103014,
+      "reference": 753.7664578442386,
+      "treatment": 1073.253242581333,
+      "gain": 319.48678473709447
+    },
+    {
+      "speed": 15,
+      "train_seed": 523,
+      "scenario": 103015,
+      "reference": 834.5305708559521,
+      "treatment": 1144.3299587986105,
+      "gain": 309.7993879426584
+    },
+    {
+      "speed": 15,
+      "train_seed": 523,
+      "scenario": 103016,
+      "reference": 731.494514425251,
+      "treatment": 972.6850589514139,
+      "gain": 241.19054452616285
+    },
+    {
+      "speed": 15,
+      "train_seed": 523,
+      "scenario": 103017,
+      "reference": 921.6207001010499,
+      "treatment": 1304.1210468507206,
+      "gain": 382.5003467496707
+    },
+    {
+      "speed": 15,
+      "train_seed": 523,
+      "scenario": 103018,
+      "reference": 858.3897183139457,
+      "treatment": 1138.5392749541422,
+      "gain": 280.1495566401966
+    },
+    {
+      "speed": 15,
+      "train_seed": 523,
+      "scenario": 103019,
+      "reference": 865.2874994741712,
+      "treatment": 1189.1150145563647,
+      "gain": 323.8275150821935
+    },
+    {
+      "speed": 30,
+      "train_seed": 101,
+      "scenario": 103000,
+      "reference": 510.7334404030893,
+      "treatment": 869.7671541546869,
+      "gain": 359.0337137515976
+    },
+    {
+      "speed": 30,
+      "train_seed": 101,
+      "scenario": 103001,
+      "reference": 578.4198775627103,
+      "treatment": 937.3715466697728,
+      "gain": 358.95166910706246
+    },
+    {
+      "speed": 30,
+      "train_seed": 101,
+      "scenario": 103002,
+      "reference": 549.8119197241555,
+      "treatment": 918.6006859788118,
+      "gain": 368.78876625465637
+    },
+    {
+      "speed": 30,
+      "train_seed": 101,
+      "scenario": 103003,
+      "reference": 484.98107986558375,
+      "treatment": 838.582005043168,
+      "gain": 353.60092517758426
+    },
+    {
+      "speed": 30,
+      "train_seed": 101,
+      "scenario": 103004,
+      "reference": 572.5330240026238,
+      "treatment": 970.5841709118479,
+      "gain": 398.05114690922403
+    },
+    {
+      "speed": 30,
+      "train_seed": 101,
+      "scenario": 103005,
+      "reference": 549.8343453339882,
+      "treatment": 954.6583066793063,
+      "gain": 404.82396134531814
+    },
+    {
+      "speed": 30,
+      "train_seed": 101,
+      "scenario": 103006,
+      "reference": 495.4195857303525,
+      "treatment": 841.4475222929088,
+      "gain": 346.02793656255636
+    },
+    {
+      "speed": 30,
+      "train_seed": 101,
+      "scenario": 103007,
+      "reference": 594.6164583050564,
+      "treatment": 1001.6266512696055,
+      "gain": 407.0101929645491
+    },
+    {
+      "speed": 30,
+      "train_seed": 101,
+      "scenario": 103008,
+      "reference": 576.3438960675913,
+      "treatment": 962.9667431032093,
+      "gain": 386.62284703561795
+    },
+    {
+      "speed": 30,
+      "train_seed": 101,
+      "scenario": 103009,
+      "reference": 550.3992376349656,
+      "treatment": 941.2676947406745,
+      "gain": 390.8684571057089
+    },
+    {
+      "speed": 30,
+      "train_seed": 101,
+      "scenario": 103010,
+      "reference": 565.0610722006506,
+      "treatment": 925.0710675884432,
+      "gain": 360.0099953877925
+    },
+    {
+      "speed": 30,
+      "train_seed": 101,
+      "scenario": 103011,
+      "reference": 586.6611385228107,
+      "treatment": 946.7538506282374,
+      "gain": 360.0927121054267
+    },
+    {
+      "speed": 30,
+      "train_seed": 101,
+      "scenario": 103012,
+      "reference": 537.3323692413637,
+      "treatment": 919.7686128821889,
+      "gain": 382.4362436408252
+    },
+    {
+      "speed": 30,
+      "train_seed": 101,
+      "scenario": 103013,
+      "reference": 594.4875648005689,
+      "treatment": 959.6814665231558,
+      "gain": 365.19390172258693
+    },
+    {
+      "speed": 30,
+      "train_seed": 101,
+      "scenario": 103014,
+      "reference": 498.287677634094,
+      "treatment": 816.4502697838002,
+      "gain": 318.1625921497062
+    },
+    {
+      "speed": 30,
+      "train_seed": 101,
+      "scenario": 103015,
+      "reference": 570.4196560682266,
+      "treatment": 923.6655254774279,
+      "gain": 353.2458694092013
+    },
+    {
+      "speed": 30,
+      "train_seed": 101,
+      "scenario": 103016,
+      "reference": 490.6873143504989,
+      "treatment": 757.8375935723999,
+      "gain": 267.150279221901
+    },
+    {
+      "speed": 30,
+      "train_seed": 101,
+      "scenario": 103017,
+      "reference": 676.1972941122298,
+      "treatment": 1060.2235752031584,
+      "gain": 384.0262810909286
+    },
+    {
+      "speed": 30,
+      "train_seed": 101,
+      "scenario": 103018,
+      "reference": 500.80714475836663,
+      "treatment": 801.816496240893,
+      "gain": 301.00935148252637
+    },
+    {
+      "speed": 30,
+      "train_seed": 101,
+      "scenario": 103019,
+      "reference": 539.7916669194128,
+      "treatment": 909.4990617398836,
+      "gain": 369.70739482047077
+    },
+    {
+      "speed": 30,
+      "train_seed": 211,
+      "scenario": 103000,
+      "reference": 578.3503989611776,
+      "treatment": 869.7671541546869,
+      "gain": 291.4167551935093
+    },
+    {
+      "speed": 30,
+      "train_seed": 211,
+      "scenario": 103001,
+      "reference": 621.8699415284667,
+      "treatment": 937.3715466697728,
+      "gain": 315.5016051413061
+    },
+    {
+      "speed": 30,
+      "train_seed": 211,
+      "scenario": 103002,
+      "reference": 592.5542920037354,
+      "treatment": 918.6006859788118,
+      "gain": 326.0463939750764
+    },
+    {
+      "speed": 30,
+      "train_seed": 211,
+      "scenario": 103003,
+      "reference": 542.0554266015217,
+      "treatment": 838.582005043168,
+      "gain": 296.5265784416463
+    },
+    {
+      "speed": 30,
+      "train_seed": 211,
+      "scenario": 103004,
+      "reference": 638.837590240286,
+      "treatment": 970.5841709118479,
+      "gain": 331.7465806715619
+    },
+    {
+      "speed": 30,
+      "train_seed": 211,
+      "scenario": 103005,
+      "reference": 605.6828357581638,
+      "treatment": 954.6583066793063,
+      "gain": 348.97547092114246
+    },
+    {
+      "speed": 30,
+      "train_seed": 211,
+      "scenario": 103006,
+      "reference": 549.3507649257809,
+      "treatment": 841.4475222929088,
+      "gain": 292.0967573671279
+    },
+    {
+      "speed": 30,
+      "train_seed": 211,
+      "scenario": 103007,
+      "reference": 669.3398500390828,
+      "treatment": 1001.6266512696055,
+      "gain": 332.28680123052277
+    },
+    {
+      "speed": 30,
+      "train_seed": 211,
+      "scenario": 103008,
+      "reference": 631.0000026106026,
+      "treatment": 962.9667431032093,
+      "gain": 331.96674049260673
+    },
+    {
+      "speed": 30,
+      "train_seed": 211,
+      "scenario": 103009,
+      "reference": 610.9012534802677,
+      "treatment": 941.2676947406745,
+      "gain": 330.3664412604069
+    },
+    {
+      "speed": 30,
+      "train_seed": 211,
+      "scenario": 103010,
+      "reference": 612.7522185002208,
+      "treatment": 925.0710675884432,
+      "gain": 312.31884908822235
+    },
+    {
+      "speed": 30,
+      "train_seed": 211,
+      "scenario": 103011,
+      "reference": 648.496311314003,
+      "treatment": 946.7538506282374,
+      "gain": 298.25753931423435
+    },
+    {
+      "speed": 30,
+      "train_seed": 211,
+      "scenario": 103012,
+      "reference": 590.2600382146915,
+      "treatment": 919.7686128821889,
+      "gain": 329.50857466749744
+    },
+    {
+      "speed": 30,
+      "train_seed": 211,
+      "scenario": 103013,
+      "reference": 645.8660857222192,
+      "treatment": 959.6814665231558,
+      "gain": 313.8153808009366
+    },
+    {
+      "speed": 30,
+      "train_seed": 211,
+      "scenario": 103014,
+      "reference": 551.6536763910866,
+      "treatment": 816.4502697838002,
+      "gain": 264.7965933927136
+    },
+    {
+      "speed": 30,
+      "train_seed": 211,
+      "scenario": 103015,
+      "reference": 600.1381906209401,
+      "treatment": 923.6655254774279,
+      "gain": 323.52733485648776
+    },
+    {
+      "speed": 30,
+      "train_seed": 211,
+      "scenario": 103016,
+      "reference": 522.0541642689312,
+      "treatment": 757.8375935723999,
+      "gain": 235.78342930346867
+    },
+    {
+      "speed": 30,
+      "train_seed": 211,
+      "scenario": 103017,
+      "reference": 707.8762587982998,
+      "treatment": 1060.2235752031584,
+      "gain": 352.3473164048586
+    },
+    {
+      "speed": 30,
+      "train_seed": 211,
+      "scenario": 103018,
+      "reference": 537.9758624147597,
+      "treatment": 801.816496240893,
+      "gain": 263.8406338261333
+    },
+    {
+      "speed": 30,
+      "train_seed": 211,
+      "scenario": 103019,
+      "reference": 603.6010367031752,
+      "treatment": 909.4990617398836,
+      "gain": 305.8980250367084
+    },
+    {
+      "speed": 30,
+      "train_seed": 307,
+      "scenario": 103000,
+      "reference": 510.9862021514363,
+      "treatment": 869.7671541546869,
+      "gain": 358.78095200325055
+    },
+    {
+      "speed": 30,
+      "train_seed": 307,
+      "scenario": 103001,
+      "reference": 571.7116226835609,
+      "treatment": 937.3715466697728,
+      "gain": 365.6599239862119
+    },
+    {
+      "speed": 30,
+      "train_seed": 307,
+      "scenario": 103002,
+      "reference": 557.7296801309444,
+      "treatment": 918.6006859788118,
+      "gain": 360.8710058478674
+    },
+    {
+      "speed": 30,
+      "train_seed": 307,
+      "scenario": 103003,
+      "reference": 494.18811764656306,
+      "treatment": 838.582005043168,
+      "gain": 344.39388739660495
+    },
+    {
+      "speed": 30,
+      "train_seed": 307,
+      "scenario": 103004,
+      "reference": 574.76407309976,
+      "treatment": 970.5841709118479,
+      "gain": 395.82009781208785
+    },
+    {
+      "speed": 30,
+      "train_seed": 307,
+      "scenario": 103005,
+      "reference": 551.7770858722527,
+      "treatment": 954.6583066793063,
+      "gain": 402.88122080705364
+    },
+    {
+      "speed": 30,
+      "train_seed": 307,
+      "scenario": 103006,
+      "reference": 496.0550995136896,
+      "treatment": 841.4475222929088,
+      "gain": 345.39242277921926
+    },
+    {
+      "speed": 30,
+      "train_seed": 307,
+      "scenario": 103007,
+      "reference": 614.1453011439964,
+      "treatment": 1001.6266512696055,
+      "gain": 387.4813501256091
+    },
+    {
+      "speed": 30,
+      "train_seed": 307,
+      "scenario": 103008,
+      "reference": 591.0882488700561,
+      "treatment": 962.9667431032093,
+      "gain": 371.8784942331532
+    },
+    {
+      "speed": 30,
+      "train_seed": 307,
+      "scenario": 103009,
+      "reference": 565.3824932108785,
+      "treatment": 941.2676947406745,
+      "gain": 375.88520152979606
+    },
+    {
+      "speed": 30,
+      "train_seed": 307,
+      "scenario": 103010,
+      "reference": 568.9765952813225,
+      "treatment": 925.0710675884432,
+      "gain": 356.09447230712067
+    },
+    {
+      "speed": 30,
+      "train_seed": 307,
+      "scenario": 103011,
+      "reference": 611.5674045466885,
+      "treatment": 946.7538506282374,
+      "gain": 335.18644608154887
+    },
+    {
+      "speed": 30,
+      "train_seed": 307,
+      "scenario": 103012,
+      "reference": 544.1067613996065,
+      "treatment": 919.7686128821889,
+      "gain": 375.6618514825824
+    },
+    {
+      "speed": 30,
+      "train_seed": 307,
+      "scenario": 103013,
+      "reference": 608.7038021398256,
+      "treatment": 959.6814665231558,
+      "gain": 350.9776643833302
+    },
+    {
+      "speed": 30,
+      "train_seed": 307,
+      "scenario": 103014,
+      "reference": 518.1782871423247,
+      "treatment": 816.4502697838002,
+      "gain": 298.27198264147546
+    },
+    {
+      "speed": 30,
+      "train_seed": 307,
+      "scenario": 103015,
+      "reference": 570.9854049632179,
+      "treatment": 923.6655254774279,
+      "gain": 352.68012051421
+    },
+    {
+      "speed": 30,
+      "train_seed": 307,
+      "scenario": 103016,
+      "reference": 491.60886062462225,
+      "treatment": 757.8375935723999,
+      "gain": 266.22873294777764
+    },
+    {
+      "speed": 30,
+      "train_seed": 307,
+      "scenario": 103017,
+      "reference": 637.2304254981401,
+      "treatment": 1060.2235752031584,
+      "gain": 422.99314970501825
+    },
+    {
+      "speed": 30,
+      "train_seed": 307,
+      "scenario": 103018,
+      "reference": 505.59841577221624,
+      "treatment": 801.816496240893,
+      "gain": 296.21808046867676
+    },
+    {
+      "speed": 30,
+      "train_seed": 307,
+      "scenario": 103019,
+      "reference": 537.9584358216488,
+      "treatment": 909.4990617398836,
+      "gain": 371.5406259182348
+    },
+    {
+      "speed": 30,
+      "train_seed": 419,
+      "scenario": 103000,
+      "reference": 601.7543884753214,
+      "treatment": 869.7671541546869,
+      "gain": 268.01276567936543
+    },
+    {
+      "speed": 30,
+      "train_seed": 419,
+      "scenario": 103001,
+      "reference": 665.3801369426781,
+      "treatment": 937.3715466697728,
+      "gain": 271.9914097270947
+    },
+    {
+      "speed": 30,
+      "train_seed": 419,
+      "scenario": 103002,
+      "reference": 594.9489414949583,
+      "treatment": 918.6006859788118,
+      "gain": 323.6517444838536
+    },
+    {
+      "speed": 30,
+      "train_seed": 419,
+      "scenario": 103003,
+      "reference": 564.1258029591897,
+      "treatment": 838.582005043168,
+      "gain": 274.45620208397827
+    },
+    {
+      "speed": 30,
+      "train_seed": 419,
+      "scenario": 103004,
+      "reference": 680.0877024553478,
+      "treatment": 970.5841709118479,
+      "gain": 290.4964684565001
+    },
+    {
+      "speed": 30,
+      "train_seed": 419,
+      "scenario": 103005,
+      "reference": 651.3263531921036,
+      "treatment": 954.6583066793063,
+      "gain": 303.33195348720267
+    },
+    {
+      "speed": 30,
+      "train_seed": 419,
+      "scenario": 103006,
+      "reference": 585.3999603281595,
+      "treatment": 841.4475222929088,
+      "gain": 256.0475619647493
+    },
+    {
+      "speed": 30,
+      "train_seed": 419,
+      "scenario": 103007,
+      "reference": 688.3973545745716,
+      "treatment": 1001.6266512696055,
+      "gain": 313.2292966950339
+    },
+    {
+      "speed": 30,
+      "train_seed": 419,
+      "scenario": 103008,
+      "reference": 679.332996306695,
+      "treatment": 962.9667431032093,
+      "gain": 283.6337467965143
+    },
+    {
+      "speed": 30,
+      "train_seed": 419,
+      "scenario": 103009,
+      "reference": 650.4879626117123,
+      "treatment": 941.2676947406745,
+      "gain": 290.7797321289622
+    },
+    {
+      "speed": 30,
+      "train_seed": 419,
+      "scenario": 103010,
+      "reference": 653.5132097859654,
+      "treatment": 925.0710675884432,
+      "gain": 271.55785780247777
+    },
+    {
+      "speed": 30,
+      "train_seed": 419,
+      "scenario": 103011,
+      "reference": 664.7724454606921,
+      "treatment": 946.7538506282374,
+      "gain": 281.9814051675453
+    },
+    {
+      "speed": 30,
+      "train_seed": 419,
+      "scenario": 103012,
+      "reference": 626.7206570492103,
+      "treatment": 919.7686128821889,
+      "gain": 293.0479558329786
+    },
+    {
+      "speed": 30,
+      "train_seed": 419,
+      "scenario": 103013,
+      "reference": 682.2627992291381,
+      "treatment": 959.6814665231558,
+      "gain": 277.4186672940177
+    },
+    {
+      "speed": 30,
+      "train_seed": 419,
+      "scenario": 103014,
+      "reference": 570.7330896763622,
+      "treatment": 816.4502697838002,
+      "gain": 245.71718010743803
+    },
+    {
+      "speed": 30,
+      "train_seed": 419,
+      "scenario": 103015,
+      "reference": 635.1368433531646,
+      "treatment": 923.6655254774279,
+      "gain": 288.52868212426324
+    },
+    {
+      "speed": 30,
+      "train_seed": 419,
+      "scenario": 103016,
+      "reference": 544.6135697916613,
+      "treatment": 757.8375935723999,
+      "gain": 213.22402378073855
+    },
+    {
+      "speed": 30,
+      "train_seed": 419,
+      "scenario": 103017,
+      "reference": 735.0431126257815,
+      "treatment": 1060.2235752031584,
+      "gain": 325.18046257737683
+    },
+    {
+      "speed": 30,
+      "train_seed": 419,
+      "scenario": 103018,
+      "reference": 560.4835726818656,
+      "treatment": 801.816496240893,
+      "gain": 241.33292355902745
+    },
+    {
+      "speed": 30,
+      "train_seed": 419,
+      "scenario": 103019,
+      "reference": 598.5453619386298,
+      "treatment": 909.4990617398836,
+      "gain": 310.95369980125383
+    },
+    {
+      "speed": 30,
+      "train_seed": 523,
+      "scenario": 103000,
+      "reference": 621.3738827278694,
+      "treatment": 869.7671541546869,
+      "gain": 248.39327142681748
+    },
+    {
+      "speed": 30,
+      "train_seed": 523,
+      "scenario": 103001,
+      "reference": 662.2173437982515,
+      "treatment": 937.3715466697728,
+      "gain": 275.1542028715213
+    },
+    {
+      "speed": 30,
+      "train_seed": 523,
+      "scenario": 103002,
+      "reference": 647.4263976072953,
+      "treatment": 918.6006859788118,
+      "gain": 271.1742883715166
+    },
+    {
+      "speed": 30,
+      "train_seed": 523,
+      "scenario": 103003,
+      "reference": 573.9553640291301,
+      "treatment": 838.582005043168,
+      "gain": 264.6266410140379
+    },
+    {
+      "speed": 30,
+      "train_seed": 523,
+      "scenario": 103004,
+      "reference": 698.5091729741471,
+      "treatment": 970.5841709118479,
+      "gain": 272.0749979377008
+    },
+    {
+      "speed": 30,
+      "train_seed": 523,
+      "scenario": 103005,
+      "reference": 678.8989090274667,
+      "treatment": 954.6583066793063,
+      "gain": 275.75939765183955
+    },
+    {
+      "speed": 30,
+      "train_seed": 523,
+      "scenario": 103006,
+      "reference": 601.402679349794,
+      "treatment": 841.4475222929088,
+      "gain": 240.04484294311487
+    },
+    {
+      "speed": 30,
+      "train_seed": 523,
+      "scenario": 103007,
+      "reference": 722.6242467121923,
+      "treatment": 1001.6266512696055,
+      "gain": 279.00240455741323
+    },
+    {
+      "speed": 30,
+      "train_seed": 523,
+      "scenario": 103008,
+      "reference": 714.3771875905185,
+      "treatment": 962.9667431032093,
+      "gain": 248.58955551269082
+    },
+    {
+      "speed": 30,
+      "train_seed": 523,
+      "scenario": 103009,
+      "reference": 662.651160553715,
+      "treatment": 941.2676947406745,
+      "gain": 278.6165341869595
+    },
+    {
+      "speed": 30,
+      "train_seed": 523,
+      "scenario": 103010,
+      "reference": 668.2934051420029,
+      "treatment": 925.0710675884432,
+      "gain": 256.7776624464402
+    },
+    {
+      "speed": 30,
+      "train_seed": 523,
+      "scenario": 103011,
+      "reference": 664.9786440507773,
+      "treatment": 946.7538506282374,
+      "gain": 281.77520657746004
+    },
+    {
+      "speed": 30,
+      "train_seed": 523,
+      "scenario": 103012,
+      "reference": 646.2804372674749,
+      "treatment": 919.7686128821889,
+      "gain": 273.488175614714
+    },
+    {
+      "speed": 30,
+      "train_seed": 523,
+      "scenario": 103013,
+      "reference": 689.3938655949277,
+      "treatment": 959.6814665231558,
+      "gain": 270.28760092822813
+    },
+    {
+      "speed": 30,
+      "train_seed": 523,
+      "scenario": 103014,
+      "reference": 585.8914423551271,
+      "treatment": 816.4502697838002,
+      "gain": 230.5588274286731
+    },
+    {
+      "speed": 30,
+      "train_seed": 523,
+      "scenario": 103015,
+      "reference": 663.6424296352695,
+      "treatment": 923.6655254774279,
+      "gain": 260.02309584215834
+    },
+    {
+      "speed": 30,
+      "train_seed": 523,
+      "scenario": 103016,
+      "reference": 573.7975911778288,
+      "treatment": 757.8375935723999,
+      "gain": 184.04000239457105
+    },
+    {
+      "speed": 30,
+      "train_seed": 523,
+      "scenario": 103017,
+      "reference": 751.7120106937823,
+      "treatment": 1060.2235752031584,
+      "gain": 308.51156450937606
+    },
+    {
+      "speed": 30,
+      "train_seed": 523,
+      "scenario": 103018,
+      "reference": 578.4668830919196,
+      "treatment": 801.816496240893,
+      "gain": 223.3496131489734
+    },
+    {
+      "speed": 30,
+      "train_seed": 523,
+      "scenario": 103019,
+      "reference": 649.5908734342165,
+      "treatment": 909.4990617398836,
+      "gain": 259.90818830566707
+    }
+  ]
+}

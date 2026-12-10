@@ -1,0 +1,53 @@
+{
+  "seeds": [
+    137,
+    251,
+    353,
+    467
+  ],
+  "validation": [
+    90500,
+    90501,
+    90502,
+    90503,
+    90504,
+    90505,
+    90506,
+    90507,
+    90600,
+    90601,
+    90602,
+    90603,
+    90604,
+    90605,
+    90606,
+    90607
+  ],
+  "speeds": [
+    0,
+    5,
+    15,
+    30
+  ],
+  "fitted_teacher_scenes": [
+    410000,
+    410001,
+    410002,
+    410003,
+    410004,
+    410005,
+    410006,
+    410007,
+    410008,
+    410009,
+    410010,
+    410011,
+    410012,
+    410013,
+    410014,
+    410015
+  ],
+  "model": "initial sequential decoder, final 9600-step policies",
+  "initial_archive_sha256": "cf73a2ff46b07871776e86ba1b1d00da1e9de9c45f250304c206b05d2153c2b6",
+  "endpoint": "matched actor difference, paired two-way resampling; both scene panels and training cohorts previously used separately"
+}

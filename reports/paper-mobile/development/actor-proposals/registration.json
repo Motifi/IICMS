@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "config": {
+    "experiment": "paper_actor_proposals",
+    "version": 1,
+    "panel": "analysis_outputs/paper_mobile/history_ablation_build/src/analysis_outputs/paper_mobile/credit_551532706a_f4/credit_551532706a_f4_p0",
+    "teacher_data": "analysis_outputs/paper_mobile/causal_teacher_training_v1",
+    "regression": "analysis_outputs/paper_mobile/causal_score_regression_checked",
+    "device": "cuda",
+    "speeds": [
+      30,
+      15,
+      5,
+      0
+    ],
+    "train_seeds": [
+      137,
+      251
+    ],
+    "scenarios": [
+      90500,
+      90501,
+      90502,
+      90503,
+      90504,
+      90505,
+      90506,
+      90507
+    ],
+    "methods": [
+      "prior",
+      "tf",
+      "mlp"
+    ],
+    "anchors": {
+      "0": "CB_L5",
+      "5": "CB_L5",
+      "15": "CB_L5",
+      "30": "NC"
+    },
+    "candidate_count": 8,
+    "sampled_candidates": 6,
+    "temperature": 5.0,
+    "decision_steps": 200,
+    "decision_seed": 137,
+    "candidate_rule": "anchor + proposer argmax + 6 inverse-CDF softmax(score/5) samples",
+    "channel_rule": "8 synthetic gain/rho pairs from the arrived report; same random index for all proposers",
+    "center_rule": "mean initial-policy logits over causal_teacher_training_v1 training observations only",
+    "selection_rule": "highest mean synthetic-channel delivered rate; anchor wins ties"
+  },
+  "config_hash": "9be4d88e0d51c0ec9d9878e6091600b7deb3e0085619a870075cb8dfd182b2d2",
+  "source": {
+    "files": {
+      "scripts/evaluate_paper_actor_proposals.py": "8cab0f0f2c53febdae935e3754b622665b5884bfe6a4b9c2e22fd299edb9c8c5",
+      "scripts/probe_radio_prior_policy.py": "a292e702692838d0cf0c83d5307a91ad0067f2271615a484e79661ff3638cc27",
+      "scripts/probe_paper_causal_channel_search.py": "602c4727801f7c6893fa4e060a147bfabea69f7953125110a0c9d98a00529d4e",
+      "scripts/diagnose_paper_joint_search.py": "bc57f8f696143385a5e3d197bb7235a6842533ade4b38e4cae2bcb837ce0d2bc",
+      "scripts/probe_paper_actor_history.py": "715ee7036d4668dc864ea0128fd0a39a78991ca800e6b9262c1bf5651a0ad318",
+      "scripts/probe_teacher_information.py": "cf4d406df6ce541f07ad8075064c0aab35ef9bf0c8cf310433f14fbaf4bb49e1",
+      "scripts/probe_causal_score_regression.py": "9ebf91125be38b0720c8fdd45f1c60cc44bb9d7617696fe29e4f1fec3ac7595d",
+      "evaluate_iicms.py": "074618185878320245cf42c5653c2bbb7b18f12cf6a12e7fe98641b562eb5b9e",
+      "run_mobile_study.py": "4939497691aacb3b2bf5c5475262e75c96496879b6d8c39ec80a81bf3ac79fdf",
+      "envs/paper_torch.py": "1a93d6ab1e4f536f4de5c22bdcacee646858a9839e1b096a08a246a892303cc5",
+      "envs/physical_downlink.py": "4e8bba2a2d31f808c649cd9658ef76ca4f8ea7da9e43907ff839d4327e222065"
+    },
+    "tree_sha256": "f7796ffa5c95b4897ad5cdf0a0077848840c09a2447e35f5b87714c1d08714fd"
+  },
+  "anchors": {
+    "0": "CB_L5",
+    "5": "CB_L5",
+    "15": "CB_L5",
+    "30": "NC"
+  },
+  "teacher_registration": "analysis_outputs/paper_mobile/causal_teacher_training_v1/registration.json",
+  "regression_files": {
+    "30": "ef260056df9f8fd3cd7ed25b318f147a3a56229bd2be3dd1008d021d85735cef",
+    "15": "8944ef3c2fe3ee9489df74edfc88a79f770e5d1e28e5618bc1ae33cf14d49900",
+    "5": "7e9010b16c3b7d50ae6252541ac53331014be4efdb90026b1f18ad0ca23cf04b",
+    "0": "dbeed9d236263e1cc2826e9668ef645055b14597d4945d768ba3c8b74d0e7c12"
+  }
+}

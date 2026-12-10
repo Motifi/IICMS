@@ -1,0 +1,44 @@
+{
+  "repeats": 3,
+  "menu_calls": 400,
+  "decision_steps": 200,
+  "scenario_result": {
+    "speed": 30,
+    "train_seed": 137,
+    "actor": "transformer",
+    "scenario": 90500,
+    "digest": "65cb927cfa1ddb44f9ac558a6cd027dd0db381aa410d8af9d03797113255cc0a",
+    "rate_mbps": 951.6695172273066,
+    "nonanchor_decisions": 1025
+  },
+  "measurements": {
+    "scalar": [
+      {
+        "menu_us": 735.8337499317713,
+        "rollout_seconds": 0.8576460999902338
+      },
+      {
+        "menu_us": 3053.494500054512,
+        "rollout_seconds": 2.1967183999950066
+      },
+      {
+        "menu_us": 2305.459749768488,
+        "rollout_seconds": 2.2061553000239655
+      }
+    ],
+    "vectorized": [
+      {
+        "menu_us": 43.73100004158914,
+        "rollout_seconds": 1.5604767999611795
+      },
+      {
+        "menu_us": 121.48974987212569,
+        "rollout_seconds": 1.8398997000185773
+      },
+      {
+        "menu_us": 124.73849987145513,
+        "rollout_seconds": 1.7620649000164121
+      }
+    ]
+  }
+}

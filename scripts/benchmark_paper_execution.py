@@ -18,11 +18,15 @@ def main():
     parser.add_argument('--radio', choices=('numpy', 'cpu', 'cuda'), default='numpy')
     parser.add_argument('--horizon', type=int, default=32)
     parser.add_argument('--workers', type=int, default=2, help='environments per vectorized rollout')
+    parser.add_argument('--matched-actor', choices=('track_mlp','transformer'),
+                        help='benchmark a shared actor on the four-frame one-step team-rate protocol')
     args = parser.parse_args()
     stride = args.horizon * args.workers
     if args.workers < 1 or args.horizon < 1 or stride < 4:
         parser.error('four minibatches require at least four worker-steps per update')
     name = f'{args.device}_{args.radio}_w{args.workers}_h{args.horizon}_{time.time_ns()}'
+    if args.matched_actor:
+        name = f'{args.matched_actor}_{name}'
     out = ROOT / 'analysis_outputs' / 'execution_audit' / name
     settings = dict(algorithm_name='mappo', scenario_name='ExecutionAudit', env_name='Engineering',
                     radio_model='paper', paper_actor='mobility', reward_mode='paper',
@@ -31,6 +35,12 @@ def main():
                     n_rollout_threads=args.workers, n_training_threads=1, vec_env='dummy', episode_length=args.horizon,
                     num_env_steps=stride * 3, ppo_epoch=5, num_mini_batch=4, experiment_name=name,
                     device=args.device, paper_radio_device=args.radio)
+    if args.matched_actor:
+        from run_paper_mobile import COMMON
+        settings = COMMON | settings | dict(paper_actor=args.matched_actor,paper_share_actor=1,
+            ap_min_distance=0, gamma=0, reward_mode='team_rate',paper_peer_baseline=1)
+        if args.workers < 2:
+            parser.error('matched peer-credit protocol requires at least two rollout workers')
     execute('train_main.py', settings, ['no_training_validation'], out / 'train.log')
     run = ROOT / 'results/Engineering/ExecutionAudit/mappo' / name / 'run1'
     with (run / 'logs/curve.csv').open(encoding='utf-8-sig') as handle:

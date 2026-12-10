@@ -1,0 +1,47 @@
+{
+  "train": [
+    410000,
+    410001,
+    410002,
+    410003,
+    410004,
+    410005,
+    410006,
+    410007,
+    410008,
+    410009,
+    410010,
+    410011,
+    410012,
+    410013,
+    410014,
+    410015
+  ],
+  "validation": [
+    90500,
+    90501,
+    90502,
+    90503,
+    90504,
+    90505,
+    90506,
+    90507
+  ],
+  "actor_free": false,
+  "repeat_actor_frame": true,
+  "seeds": [
+    137,
+    251
+  ],
+  "penalty": 3,
+  "actor_logit_scale": 5,
+  "permutation_seed": 71104,
+  "anchors": {
+    "0": "CB_L5",
+    "5": "CB_L5",
+    "15": "CB_L5",
+    "30": "NC"
+  },
+  "decoding": "each UE conditions on earlier chosen peers; pending peers stay at anchor; common randomized order each slot",
+  "ablation": "use same fitted weights and freeze the prefix at the anchor throughout"
+}

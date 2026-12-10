@@ -1,0 +1,803 @@
+{
+  "meta": {
+    "scope": "development-only geometry x aging 2x2 diagnostic; no protocol change",
+    "methods": [
+      "shared_tf",
+      "paper_original"
+    ],
+    "speeds": [
+      0,
+      5,
+      15,
+      30
+    ],
+    "train_seeds": [
+      137,
+      251
+    ],
+    "scenarios": [
+      90500,
+      90501,
+      90502,
+      90503,
+      90504,
+      90505,
+      90506,
+      90507
+    ],
+    "episode_steps": 200,
+    "episode_seconds": 100,
+    "combos": [
+      {
+        "geometry": 1,
+        "aging": 1
+      },
+      {
+        "geometry": 0,
+        "aging": 1
+      },
+      {
+        "geometry": 1,
+        "aging": 0
+      },
+      {
+        "geometry": 0,
+        "aging": 0
+      }
+    ],
+    "geometry_0": "after reset/digest, core._advance_positions is a no-op",
+    "aging_0": "after reset/digest, radio.rho=1 and radio.age_s=0; actual codebook/RNG untouched",
+    "bootstrap": "paired resampling of training seeds and scenes; steps are averaged before resampling",
+    "reproduction": {
+      "max_abs_error_mbps": 4.274625098332763e-11,
+      "tolerance_mbps": 1e-07,
+      "passed": true
+    },
+    "speed0_equivalence": {
+      "max_abs_error_mbps": 0.0,
+      "passed": true
+    },
+    "closure": {
+      "max_abs_error_mbps": 4.547473508864641e-13,
+      "passed": true
+    },
+    "manifests": [
+      {
+        "method": "shared_tf",
+        "speed": 0,
+        "train_seed": 137,
+        "model_identity": "shared four-frame Transformer",
+        "actor": "transformer",
+        "backbone": "transformer",
+        "run_dir": "analysis_outputs/paper_mobile/history_ablation_build/src/results/IICMSMobility/PaperMobile/mappo/credit_551532706a_f4_p0_v0_transformer_s137/run1",
+        "checkpoint_files": [
+          "actor_agent0.pt"
+        ]
+      },
+      {
+        "method": "shared_tf",
+        "speed": 0,
+        "train_seed": 251,
+        "model_identity": "shared four-frame Transformer",
+        "actor": "transformer",
+        "backbone": "transformer",
+        "run_dir": "analysis_outputs/paper_mobile/history_ablation_build/src/results/IICMSMobility/PaperMobile/mappo/credit_551532706a_f4_p0_v0_transformer_s251/run1",
+        "checkpoint_files": [
+          "actor_agent0.pt"
+        ]
+      },
+      {
+        "method": "shared_tf",
+        "speed": 5,
+        "train_seed": 137,
+        "model_identity": "shared four-frame Transformer",
+        "actor": "transformer",
+        "backbone": "transformer",
+        "run_dir": "analysis_outputs/paper_mobile/history_ablation_build/src/results/IICMSMobility/PaperMobile/mappo/credit_551532706a_f4_p0_v5_transformer_s137/run1",
+        "checkpoint_files": [
+          "actor_agent0.pt"
+        ]
+      },
+      {
+        "method": "shared_tf",
+        "speed": 5,
+        "train_seed": 251,
+        "model_identity": "shared four-frame Transformer",
+        "actor": "transformer",
+        "backbone": "transformer",
+        "run_dir": "analysis_outputs/paper_mobile/history_ablation_build/src/results/IICMSMobility/PaperMobile/mappo/credit_551532706a_f4_p0_v5_transformer_s251/run1",
+        "checkpoint_files": [
+          "actor_agent0.pt"
+        ]
+      },
+      {
+        "method": "shared_tf",
+        "speed": 15,
+        "train_seed": 137,
+        "model_identity": "shared four-frame Transformer",
+        "actor": "transformer",
+        "backbone": "transformer",
+        "run_dir": "analysis_outputs/paper_mobile/history_ablation_build/src/results/IICMSMobility/PaperMobile/mappo/credit_551532706a_f4_p0_v15_transformer_s137/run1",
+        "checkpoint_files": [
+          "actor_agent0.pt"
+        ]
+      },
+      {
+        "method": "shared_tf",
+        "speed": 15,
+        "train_seed": 251,
+        "model_identity": "shared four-frame Transformer",
+        "actor": "transformer",
+        "backbone": "transformer",
+        "run_dir": "analysis_outputs/paper_mobile/history_ablation_build/src/results/IICMSMobility/PaperMobile/mappo/credit_551532706a_f4_p0_v15_transformer_s251/run1",
+        "checkpoint_files": [
+          "actor_agent0.pt"
+        ]
+      },
+      {
+        "method": "shared_tf",
+        "speed": 30,
+        "train_seed": 137,
+        "model_identity": "shared four-frame Transformer",
+        "actor": "transformer",
+        "backbone": "transformer",
+        "run_dir": "analysis_outputs/paper_mobile/history_ablation_build/src/results/IICMSMobility/PaperMobile/mappo/credit_551532706a_f4_p0_v30_transformer_s137/run1",
+        "checkpoint_files": [
+          "actor_agent0.pt"
+        ]
+      },
+      {
+        "method": "shared_tf",
+        "speed": 30,
+        "train_seed": 251,
+        "model_identity": "shared four-frame Transformer",
+        "actor": "transformer",
+        "backbone": "transformer",
+        "run_dir": "analysis_outputs/paper_mobile/history_ablation_build/src/results/IICMSMobility/PaperMobile/mappo/credit_551532706a_f4_p0_v30_transformer_s251/run1",
+        "checkpoint_files": [
+          "actor_agent0.pt"
+        ]
+      },
+      {
+        "method": "paper_original",
+        "speed": 0,
+        "train_seed": 137,
+        "model_identity": "paper 30 independent actors",
+        "actor": "original",
+        "backbone": "original",
+        "run_dir": "results/IICMSMobility/PaperMobile/mappo/sharing_dev_9600_3b4f16f8d4f7_cpu_numpy_reference_v0_original_s137/run1",
+        "checkpoint_files": [
+          "actor_agent0.pt",
+          "actor_agent1.pt",
+          "actor_agent2.pt",
+          "actor_agent3.pt",
+          "actor_agent4.pt",
+          "actor_agent5.pt",
+          "actor_agent6.pt",
+          "actor_agent7.pt",
+          "actor_agent8.pt",
+          "actor_agent9.pt",
+          "actor_agent10.pt",
+          "actor_agent11.pt",
+          "actor_agent12.pt",
+          "actor_agent13.pt",
+          "actor_agent14.pt",
+          "actor_agent15.pt",
+          "actor_agent16.pt",
+          "actor_agent17.pt",
+          "actor_agent18.pt",
+          "actor_agent19.pt",
+          "actor_agent20.pt",
+          "actor_agent21.pt",
+          "actor_agent22.pt",
+          "actor_agent23.pt",
+          "actor_agent24.pt",
+          "actor_agent25.pt",
+          "actor_agent26.pt",
+          "actor_agent27.pt",
+          "actor_agent28.pt",
+          "actor_agent29.pt"
+        ]
+      },
+      {
+        "method": "paper_original",
+        "speed": 0,
+        "train_seed": 251,
+        "model_identity": "paper 30 independent actors",
+        "actor": "original",
+        "backbone": "original",
+        "run_dir": "results/IICMSMobility/PaperMobile/mappo/sharing_dev_9600_3b4f16f8d4f7_cpu_numpy_reference_v0_original_s251/run1",
+        "checkpoint_files": [
+          "actor_agent0.pt",
+          "actor_agent1.pt",
+          "actor_agent2.pt",
+          "actor_agent3.pt",
+          "actor_agent4.pt",
+          "actor_agent5.pt",
+          "actor_agent6.pt",
+          "actor_agent7.pt",
+          "actor_agent8.pt",
+          "actor_agent9.pt",
+          "actor_agent10.pt",
+          "actor_agent11.pt",
+          "actor_agent12.pt",
+          "actor_agent13.pt",
+          "actor_agent14.pt",
+          "actor_agent15.pt",
+          "actor_agent16.pt",
+          "actor_agent17.pt",
+          "actor_agent18.pt",
+          "actor_agent19.pt",
+          "actor_agent20.pt",
+          "actor_agent21.pt",
+          "actor_agent22.pt",
+          "actor_agent23.pt",
+          "actor_agent24.pt",
+          "actor_agent25.pt",
+          "actor_agent26.pt",
+          "actor_agent27.pt",
+          "actor_agent28.pt",
+          "actor_agent29.pt"
+        ]
+      },
+      {
+        "method": "paper_original",
+        "speed": 5,
+        "train_seed": 137,
+        "model_identity": "paper 30 independent actors",
+        "actor": "original",
+        "backbone": "original",
+        "run_dir": "results/IICMSMobility/PaperMobile/mappo/sharing_dev_9600_3b4f16f8d4f7_cpu_numpy_reference_v5_original_s137/run1",
+        "checkpoint_files": [
+          "actor_agent0.pt",
+          "actor_agent1.pt",
+          "actor_agent2.pt",
+          "actor_agent3.pt",
+          "actor_agent4.pt",
+          "actor_agent5.pt",
+          "actor_agent6.pt",
+          "actor_agent7.pt",
+          "actor_agent8.pt",
+          "actor_agent9.pt",
+          "actor_agent10.pt",
+          "actor_agent11.pt",
+          "actor_agent12.pt",
+          "actor_agent13.pt",
+          "actor_agent14.pt",
+          "actor_agent15.pt",
+          "actor_agent16.pt",
+          "actor_agent17.pt",
+          "actor_agent18.pt",
+          "actor_agent19.pt",
+          "actor_agent20.pt",
+          "actor_agent21.pt",
+          "actor_agent22.pt",
+          "actor_agent23.pt",
+          "actor_agent24.pt",
+          "actor_agent25.pt",
+          "actor_agent26.pt",
+          "actor_agent27.pt",
+          "actor_agent28.pt",
+          "actor_agent29.pt"
+        ]
+      },
+      {
+        "method": "paper_original",
+        "speed": 5,
+        "train_seed": 251,
+        "model_identity": "paper 30 independent actors",
+        "actor": "original",
+        "backbone": "original",
+        "run_dir": "results/IICMSMobility/PaperMobile/mappo/sharing_dev_9600_3b4f16f8d4f7_cpu_numpy_reference_v5_original_s251/run1",
+        "checkpoint_files": [
+          "actor_agent0.pt",
+          "actor_agent1.pt",
+          "actor_agent2.pt",
+          "actor_agent3.pt",
+          "actor_agent4.pt",
+          "actor_agent5.pt",
+          "actor_agent6.pt",
+          "actor_agent7.pt",
+          "actor_agent8.pt",
+          "actor_agent9.pt",
+          "actor_agent10.pt",
+          "actor_agent11.pt",
+          "actor_agent12.pt",
+          "actor_agent13.pt",
+          "actor_agent14.pt",
+          "actor_agent15.pt",
+          "actor_agent16.pt",
+          "actor_agent17.pt",
+          "actor_agent18.pt",
+          "actor_agent19.pt",
+          "actor_agent20.pt",
+          "actor_agent21.pt",
+          "actor_agent22.pt",
+          "actor_agent23.pt",
+          "actor_agent24.pt",
+          "actor_agent25.pt",
+          "actor_agent26.pt",
+          "actor_agent27.pt",
+          "actor_agent28.pt",
+          "actor_agent29.pt"
+        ]
+      },
+      {
+        "method": "paper_original",
+        "speed": 15,
+        "train_seed": 137,
+        "model_identity": "paper 30 independent actors",
+        "actor": "original",
+        "backbone": "original",
+        "run_dir": "results/IICMSMobility/PaperMobile/mappo/sharing_dev_9600_3b4f16f8d4f7_cpu_numpy_reference_v15_original_s137/run1",
+        "checkpoint_files": [
+          "actor_agent0.pt",
+          "actor_agent1.pt",
+          "actor_agent2.pt",
+          "actor_agent3.pt",
+          "actor_agent4.pt",
+          "actor_agent5.pt",
+          "actor_agent6.pt",
+          "actor_agent7.pt",
+          "actor_agent8.pt",
+          "actor_agent9.pt",
+          "actor_agent10.pt",
+          "actor_agent11.pt",
+          "actor_agent12.pt",
+          "actor_agent13.pt",
+          "actor_agent14.pt",
+          "actor_agent15.pt",
+          "actor_agent16.pt",
+          "actor_agent17.pt",
+          "actor_agent18.pt",
+          "actor_agent19.pt",
+          "actor_agent20.pt",
+          "actor_agent21.pt",
+          "actor_agent22.pt",
+          "actor_agent23.pt",
+          "actor_agent24.pt",
+          "actor_agent25.pt",
+          "actor_agent26.pt",
+          "actor_agent27.pt",
+          "actor_agent28.pt",
+          "actor_agent29.pt"
+        ]
+      },
+      {
+        "method": "paper_original",
+        "speed": 15,
+        "train_seed": 251,
+        "model_identity": "paper 30 independent actors",
+        "actor": "original",
+        "backbone": "original",
+        "run_dir": "results/IICMSMobility/PaperMobile/mappo/sharing_dev_9600_3b4f16f8d4f7_cpu_numpy_reference_v15_original_s251/run1",
+        "checkpoint_files": [
+          "actor_agent0.pt",
+          "actor_agent1.pt",
+          "actor_agent2.pt",
+          "actor_agent3.pt",
+          "actor_agent4.pt",
+          "actor_agent5.pt",
+          "actor_agent6.pt",
+          "actor_agent7.pt",
+          "actor_agent8.pt",
+          "actor_agent9.pt",
+          "actor_agent10.pt",
+          "actor_agent11.pt",
+          "actor_agent12.pt",
+          "actor_agent13.pt",
+          "actor_agent14.pt",
+          "actor_agent15.pt",
+          "actor_agent16.pt",
+          "actor_agent17.pt",
+          "actor_agent18.pt",
+          "actor_agent19.pt",
+          "actor_agent20.pt",
+          "actor_agent21.pt",
+          "actor_agent22.pt",
+          "actor_agent23.pt",
+          "actor_agent24.pt",
+          "actor_agent25.pt",
+          "actor_agent26.pt",
+          "actor_agent27.pt",
+          "actor_agent28.pt",
+          "actor_agent29.pt"
+        ]
+      },
+      {
+        "method": "paper_original",
+        "speed": 30,
+        "train_seed": 137,
+        "model_identity": "paper 30 independent actors",
+        "actor": "original",
+        "backbone": "original",
+        "run_dir": "results/IICMSMobility/PaperMobile/mappo/sharing_dev_9600_3b4f16f8d4f7_cpu_numpy_reference_v30_original_s137/run1",
+        "checkpoint_files": [
+          "actor_agent0.pt",
+          "actor_agent1.pt",
+          "actor_agent2.pt",
+          "actor_agent3.pt",
+          "actor_agent4.pt",
+          "actor_agent5.pt",
+          "actor_agent6.pt",
+          "actor_agent7.pt",
+          "actor_agent8.pt",
+          "actor_agent9.pt",
+          "actor_agent10.pt",
+          "actor_agent11.pt",
+          "actor_agent12.pt",
+          "actor_agent13.pt",
+          "actor_agent14.pt",
+          "actor_agent15.pt",
+          "actor_agent16.pt",
+          "actor_agent17.pt",
+          "actor_agent18.pt",
+          "actor_agent19.pt",
+          "actor_agent20.pt",
+          "actor_agent21.pt",
+          "actor_agent22.pt",
+          "actor_agent23.pt",
+          "actor_agent24.pt",
+          "actor_agent25.pt",
+          "actor_agent26.pt",
+          "actor_agent27.pt",
+          "actor_agent28.pt",
+          "actor_agent29.pt"
+        ]
+      },
+      {
+        "method": "paper_original",
+        "speed": 30,
+        "train_seed": 251,
+        "model_identity": "paper 30 independent actors",
+        "actor": "original",
+        "backbone": "original",
+        "run_dir": "results/IICMSMobility/PaperMobile/mappo/sharing_dev_9600_3b4f16f8d4f7_cpu_numpy_reference_v30_original_s251/run1",
+        "checkpoint_files": [
+          "actor_agent0.pt",
+          "actor_agent1.pt",
+          "actor_agent2.pt",
+          "actor_agent3.pt",
+          "actor_agent4.pt",
+          "actor_agent5.pt",
+          "actor_agent6.pt",
+          "actor_agent7.pt",
+          "actor_agent8.pt",
+          "actor_agent9.pt",
+          "actor_agent10.pt",
+          "actor_agent11.pt",
+          "actor_agent12.pt",
+          "actor_agent13.pt",
+          "actor_agent14.pt",
+          "actor_agent15.pt",
+          "actor_agent16.pt",
+          "actor_agent17.pt",
+          "actor_agent18.pt",
+          "actor_agent19.pt",
+          "actor_agent20.pt",
+          "actor_agent21.pt",
+          "actor_agent22.pt",
+          "actor_agent23.pt",
+          "actor_agent24.pt",
+          "actor_agent25.pt",
+          "actor_agent26.pt",
+          "actor_agent27.pt",
+          "actor_agent28.pt",
+          "actor_agent29.pt"
+        ]
+      }
+    ]
+  },
+  "effects": {
+    "shared_tf": {
+      "0": {
+        "geometry_main_effect_mbps": 0.0,
+        "geometry_main_effect_ci95": [
+          0.0,
+          0.0
+        ],
+        "aging_main_effect_mbps": 0.0,
+        "aging_main_effect_ci95": [
+          0.0,
+          0.0
+        ],
+        "interaction_mbps": 0.0,
+        "interaction_ci95": [
+          0.0,
+          0.0
+        ],
+        "definition": {
+          "geometry_main": "(Y11+Y10-Y01-Y00)/2",
+          "aging_main": "(Y11+Y01-Y10-Y00)/2",
+          "interaction": "Y11-Y10-Y01+Y00",
+          "cell_order": "geometry=1/aging=1, geometry=0/aging=1, geometry=1/aging=0, geometry=0/aging=0"
+        }
+      },
+      "5": {
+        "geometry_main_effect_mbps": -233.32561105697795,
+        "geometry_main_effect_ci95": [
+          -373.12844436898087,
+          -67.63046097766255
+        ],
+        "aging_main_effect_mbps": -46.65596599576642,
+        "aging_main_effect_ci95": [
+          -57.59636178364743,
+          -36.76080191215071
+        ],
+        "interaction_mbps": 6.949617737928648,
+        "interaction_ci95": [
+          -12.209656545379643,
+          25.764971796064714
+        ],
+        "definition": {
+          "geometry_main": "(Y11+Y10-Y01-Y00)/2",
+          "aging_main": "(Y11+Y01-Y10-Y00)/2",
+          "interaction": "Y11-Y10-Y01+Y00",
+          "cell_order": "geometry=1/aging=1, geometry=0/aging=1, geometry=1/aging=0, geometry=0/aging=0"
+        }
+      },
+      "15": {
+        "geometry_main_effect_mbps": -221.39594425668548,
+        "geometry_main_effect_ci95": [
+          -367.4745717337003,
+          -75.44174367196902
+        ],
+        "aging_main_effect_mbps": -276.0959213582175,
+        "aging_main_effect_ci95": [
+          -319.7728463416471,
+          -236.2815483570559
+        ],
+        "interaction_mbps": 46.471803691461304,
+        "interaction_ci95": [
+          -26.286372603139483,
+          117.15984598697264
+        ],
+        "definition": {
+          "geometry_main": "(Y11+Y10-Y01-Y00)/2",
+          "aging_main": "(Y11+Y01-Y10-Y00)/2",
+          "interaction": "Y11-Y10-Y01+Y00",
+          "cell_order": "geometry=1/aging=1, geometry=0/aging=1, geometry=1/aging=0, geometry=0/aging=0"
+        }
+      },
+      "30": {
+        "geometry_main_effect_mbps": -149.11004391234187,
+        "geometry_main_effect_ci95": [
+          -291.0431034733112,
+          -1.9838426536637215
+        ],
+        "aging_main_effect_mbps": -279.11670603055984,
+        "aging_main_effect_ci95": [
+          -289.1532445511239,
+          -270.6760593904494
+        ],
+        "interaction_mbps": 22.08182021968122,
+        "interaction_ci95": [
+          5.546159354913401,
+          38.33507831110032
+        ],
+        "definition": {
+          "geometry_main": "(Y11+Y10-Y01-Y00)/2",
+          "aging_main": "(Y11+Y01-Y10-Y00)/2",
+          "interaction": "Y11-Y10-Y01+Y00",
+          "cell_order": "geometry=1/aging=1, geometry=0/aging=1, geometry=1/aging=0, geometry=0/aging=0"
+        }
+      }
+    },
+    "paper_original": {
+      "0": {
+        "geometry_main_effect_mbps": 0.0,
+        "geometry_main_effect_ci95": [
+          0.0,
+          0.0
+        ],
+        "aging_main_effect_mbps": 0.0,
+        "aging_main_effect_ci95": [
+          0.0,
+          0.0
+        ],
+        "interaction_mbps": 0.0,
+        "interaction_ci95": [
+          0.0,
+          0.0
+        ],
+        "definition": {
+          "geometry_main": "(Y11+Y10-Y01-Y00)/2",
+          "aging_main": "(Y11+Y01-Y10-Y00)/2",
+          "interaction": "Y11-Y10-Y01+Y00",
+          "cell_order": "geometry=1/aging=1, geometry=0/aging=1, geometry=1/aging=0, geometry=0/aging=0"
+        }
+      },
+      "5": {
+        "geometry_main_effect_mbps": -141.29403334082588,
+        "geometry_main_effect_ci95": [
+          -250.9396099062742,
+          -40.63898716922686
+        ],
+        "aging_main_effect_mbps": -8.26135273577863,
+        "aging_main_effect_ci95": [
+          -14.851815466109798,
+          -2.323728587872011
+        ],
+        "interaction_mbps": -0.8312784244887297,
+        "interaction_ci95": [
+          -4.898365956804948,
+          2.693037677240622
+        ],
+        "definition": {
+          "geometry_main": "(Y11+Y10-Y01-Y00)/2",
+          "aging_main": "(Y11+Y01-Y10-Y00)/2",
+          "interaction": "Y11-Y10-Y01+Y00",
+          "cell_order": "geometry=1/aging=1, geometry=0/aging=1, geometry=1/aging=0, geometry=0/aging=0"
+        }
+      },
+      "15": {
+        "geometry_main_effect_mbps": -169.20964417055654,
+        "geometry_main_effect_ci95": [
+          -265.14122698994476,
+          -67.89671220884985
+        ],
+        "aging_main_effect_mbps": -78.75271322227073,
+        "aging_main_effect_ci95": [
+          -94.259671446318,
+          -64.9528671137192
+        ],
+        "interaction_mbps": 2.1920534471637083,
+        "interaction_ci95": [
+          -21.999123620036926,
+          24.74904471819057
+        ],
+        "definition": {
+          "geometry_main": "(Y11+Y10-Y01-Y00)/2",
+          "aging_main": "(Y11+Y01-Y10-Y00)/2",
+          "interaction": "Y11-Y10-Y01+Y00",
+          "cell_order": "geometry=1/aging=1, geometry=0/aging=1, geometry=1/aging=0, geometry=0/aging=0"
+        }
+      },
+      "30": {
+        "geometry_main_effect_mbps": -99.85226350179599,
+        "geometry_main_effect_ci95": [
+          -199.71411887051346,
+          1.5910814811495737
+        ],
+        "aging_main_effect_mbps": -197.85361463442976,
+        "aging_main_effect_ci95": [
+          -226.56033029825113,
+          -168.66896528301592
+        ],
+        "interaction_mbps": -4.028994948538859,
+        "interaction_ci95": [
+          -45.74938781018484,
+          37.92423954244555
+        ],
+        "definition": {
+          "geometry_main": "(Y11+Y10-Y01-Y00)/2",
+          "aging_main": "(Y11+Y01-Y10-Y00)/2",
+          "interaction": "Y11-Y10-Y01+Y00",
+          "cell_order": "geometry=1/aging=1, geometry=0/aging=1, geometry=1/aging=0, geometry=0/aging=0"
+        }
+      }
+    }
+  },
+  "tf_minus_paper": {
+    "0": {
+      "g1a1": {
+        "mean_mbps": 613.0760038007668,
+        "ci95": [
+          442.82198088559176,
+          791.4771404338483
+        ]
+      },
+      "g0a1": {
+        "mean_mbps": 613.0760038007668,
+        "ci95": [
+          442.82198088559176,
+          791.4771404338483
+        ]
+      },
+      "g1a0": {
+        "mean_mbps": 613.0760038007668,
+        "ci95": [
+          442.82198088559176,
+          791.4771404338483
+        ]
+      },
+      "g0a0": {
+        "mean_mbps": 613.0760038007668,
+        "ci95": [
+          442.82198088559176,
+          791.4771404338483
+        ]
+      }
+    },
+    "5": {
+      "g1a1": {
+        "mean_mbps": 492.7996575925804,
+        "ci95": [
+          335.9312953844126,
+          669.287126668911
+        ]
+      },
+      "g0a1": {
+        "mean_mbps": 580.9407872275237,
+        "ci95": [
+          342.1235831647534,
+          844.3939414442051
+        ]
+      },
+      "g1a0": {
+        "mean_mbps": 527.3038227713595,
+        "ci95": [
+          362.35349824010666,
+          709.9934124136554
+        ]
+      },
+      "g0a0": {
+        "mean_mbps": 623.2258485687203,
+        "ci95": [
+          371.988416363372,
+          899.4065707959563
+        ]
+      }
+    },
+    "15": {
+      "g1a1": {
+        "mean_mbps": 340.6126307085249,
+        "ci95": [
+          310.00518257411807,
+          368.88625251981443
+        ]
+      },
+      "g0a1": {
+        "mean_mbps": 370.65905567250496,
+        "ci95": [
+          288.493003261108,
+          451.0192915901393
+        ]
+      },
+      "g1a0": {
+        "mean_mbps": 515.8159637223227,
+        "ci95": [
+          476.5849690038456,
+          553.4307132701575
+        ]
+      },
+      "g0a0": {
+        "mean_mbps": 590.1421389306006,
+        "ci95": [
+          460.7551008828719,
+          714.994294821454
+        ]
+      }
+    },
+    "30": {
+      "g1a1": {
+        "mean_mbps": 303.6912946631242,
+        "ci95": [
+          288.5214770252883,
+          317.77412491303295
+        ]
+      },
+      "g0a1": {
+        "mean_mbps": 339.89366748956013,
+        "ci95": [
+          270.44558104887716,
+          413.45453941010953
+        ]
+      },
+      "g1a0": {
+        "mean_mbps": 371.89897847514425,
+        "ci95": [
+          346.69652909193746,
+          396.5711725507522
+        ]
+      },
+      "g0a0": {
+        "mean_mbps": 434.2121664698002,
+        "ci95": [
+          320.3750934110511,
+          540.777156318206
+        ]
+      }
+    }
+  }
+}

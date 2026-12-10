@@ -1,0 +1,50 @@
+{
+  "new_steps": 1600,
+  "greedy_credit": true,
+  "training_pool": [
+    450000,
+    450001,
+    450002,
+    450003,
+    450004,
+    450005,
+    450006,
+    450007,
+    450008,
+    450009,
+    450010,
+    450011,
+    450012,
+    450013,
+    450014,
+    450015
+  ],
+  "eval_scenes": [
+    90500,
+    90501,
+    90502,
+    90503,
+    90504,
+    90505,
+    90506,
+    90507
+  ],
+  "seeds": [
+    137,
+    251
+  ],
+  "new_parameters": 180,
+  "train_backbone": true,
+  "center_updates": true,
+  "centering_bank_size": 256,
+  "backbone_lr": 0.0001,
+  "lr": 0.001,
+  "clip": 0.2,
+  "entropy": 0.01,
+  "epochs": 5,
+  "rollout": 400,
+  "minibatches": 4,
+  "focal_users": 2,
+  "profiles_per_training_step": 18,
+  "rule": "train the zero-initialized common peer-context linear correction; optionally update the 9600-step PPO encoder and action head; keep fitted causal radio scores fixed; if center_updates is set, project out changes in the average backbone logits on 256 training observations; enumerate each focal action; greedy_credit uses greedy behavior and downstream reactions with a clipped all-action surrogate; otherwise sample with common uniforms; gamma zero conditional baseline"
+}
