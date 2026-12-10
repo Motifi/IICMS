@@ -16,9 +16,9 @@ from utils.training_state import atomic_torch_save
 
 
 class IndependentResumeTest(unittest.TestCase):
-    def run_case(self, directory, device):
+    def run_case(self, directory, device, *, actor='mobility', shared=False):
         common = ['--env_name', str(directory), '--scenario_name', 'resume_test', '--algorithm_name', 'mappo',
-                  '--radio_model', 'paper', '--paper_actor', 'mobility', '--reward_mode', 'paper',
+                  '--radio_model', 'paper', '--paper_actor', actor, '--reward_mode', 'team_rate' if shared else 'paper',
                   '--obs_frames', '4', '--obs_neighbor_ues', '0', '--num_aps', '5', '--num_agents', '3',
                   '--seed', '8487', '--episode_length', '2', '--objective_horizon', '2',
                   '--n_rollout_threads', '2', '--n_training_threads', '1', '--vec_env', 'dummy',
@@ -27,6 +27,9 @@ class IndependentResumeTest(unittest.TestCase):
                   '--validation_interval_steps', '4', '--validation_episodes', '1',
                   '--validation_horizon', '2', '--validation_seed_start', '8488', '--log_interval', '1',
                   '--save_training_state']
+        if shared:
+            common.extend(['--paper_share_actor', '1', '--paper_update_backend', 'batched',
+                           '--gamma', '0', '--paper_peer_baseline', '0'])
 
         def train(name, steps, extra=()):
             with redirect_stdout(io.StringIO()):
@@ -65,6 +68,11 @@ class IndependentResumeTest(unittest.TestCase):
     def test_cpu_two_updates(self):
         with tempfile.TemporaryDirectory() as folder:
             self.run_case(Path(folder), 'cpu')
+
+    def test_cpu_shared_actor_budget_resume(self):
+        for actor in ('transformer', 'track_mlp'):
+            with self.subTest(actor=actor), tempfile.TemporaryDirectory() as folder:
+                self.run_case(Path(folder), 'cpu', actor=actor, shared=True)
 
     @unittest.skipUnless(torch.cuda.is_available(), 'CUDA unavailable')
     def test_cuda_two_updates(self):
