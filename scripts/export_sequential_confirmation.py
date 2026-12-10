@@ -18,7 +18,7 @@ and requires the recomputed summary to equal the existing summary within a
 floating-point tolerance.  It writes only after every validation succeeds:
 
     report.md, summary.json, scenarios.csv, learning-curves.csv,
-    sum-rate-vs-speed.{pdf,png}, training-curves.{pdf,png}
+    sum-rate-vs-speed.{pdf,png}, training-curves.{pdf,png}, paired-gains.{pdf,png}
 
 The frozen ``freeze.json`` is read-only and is never written or replaced.
 
@@ -75,7 +75,7 @@ SCENARIO_FIELDS = (
     "sum_rate_mbps", "mode_JT", "mode_CB", "mode_NC", "air_sum_rate_mbps",
     "data_fronthaul_mbps", "csi_age_p95_ms", "fronthaul_service_utilization",
     "nonanchor_decisions", "decision_steps", "mean_decision_s", "p95_decision_s",
-    "within_500ms",
+    "within_500ms", *ACTION_NAMES,
 )
 CURVE_FIELDS = ("actor", "speed", "training_seed", "environment_steps", "sum_rate_mbps")
 
@@ -210,6 +210,7 @@ def load_baselines(run: Path, phase: str) -> tuple[dict, dict]:
             source = next((s for s in panels[name][speed]["scenarios"]
                            if int(s["scenario_seed"]) == scene), None)
             require(source is not None, f"{name} record {key}: scene missing from panel")
+            require(counts == source.get("joint_action_counts"), f"{name} record {key}: panel actions differ")
             require(source["initial_state_digest"] == digest,
                     f"{name} record {key}: digest differs from panel")
             rate = finite(record.get("planner_mbps" if name == "planner" else "fixed_mbps"),
@@ -367,6 +368,7 @@ def learned_scenario_rows(learned: dict) -> list[dict]:
                         "nonanchor_decisions": optional_int(scene, "nonanchor_decisions"),
                         "decision_steps": HORIZON,
                         "mean_decision_s": "", "p95_decision_s": "", "within_500ms": "",
+                        **counts,
                     })
     return rows
 
@@ -398,6 +400,7 @@ def baseline_scenario_rows(records: dict) -> list[dict]:
                 "mean_decision_s": record["mean_decision_s"] if name == "planner" else "",
                 "p95_decision_s": record["p95_decision_s"] if name == "planner" else "",
                 "within_500ms": int(record["within_500ms"]) if name == "planner" else "",
+                **record["_counts"],
             }
             rows.append(row)
     return rows
@@ -411,7 +414,7 @@ def write_csv(path: Path, fields: tuple[str, ...], rows: list[dict]) -> None:
             writer.writerow({field: row.get(field, "") for field in fields})
 
 
-def write_figures(out: Path, rates: dict, curves: list[dict]) -> None:
+def write_figures(out: Path, rates: dict, curves: list[dict], summaries: dict) -> None:
     import matplotlib
     matplotlib.use("Agg")
     from matplotlib import pyplot as plt
@@ -426,6 +429,20 @@ def write_figures(out: Path, rates: dict, curves: list[dict]) -> None:
     ax.legend(fontsize=8)
     fig.savefig(out / "sum-rate-vs-speed.png", dpi=180)
     fig.savefig(out / "sum-rate-vs-speed.pdf")
+    plt.close(fig)
+
+    fig, axes = plt.subplots(1, 2, figsize=(9, 3.5), layout="constrained")
+    for ax, reference in zip(axes, ("original", "track_mlp"), strict=True):
+        values = summaries[f"transformer_minus_{reference}"]
+        lower, upper = np.asarray(values["gain_ci95"]).T
+        ax.vlines(SPEEDS, lower, upper, linewidth=2)
+        ax.plot(SPEEDS, values["gain_mbps"], "o-")
+        ax.axhline(0, color="grey", linestyle=":", linewidth=1)
+        ax.set(xticks=SPEEDS, xlabel="UE speed (m/s)", ylabel="Gain (Mbps)",
+               title=f"Transformer minus {LABELS[reference]}")
+    fig.suptitle("Mean gain and paired 95% intervals")
+    for suffix in ("png", "pdf"):
+        fig.savefig(out / f"paired-gains.{suffix}", dpi=180)
     plt.close(fig)
 
     by = {}
@@ -457,15 +474,31 @@ def report_text(summaries: dict, rates: dict, records: dict, freeze: dict) -> st
     lines = [
         "# 初始顺序解码 MAPPO 独立确认", "",
         f"独立面板：场景 **107500–107519**，训练种子 **{list(SEEDS)}**，四档速度 0/5/15/30 m/s；"
-        "每个学习策略 5 种子 × 20 场景 × 4 速度 = 60 个 cell。"
+        "三种学习策略各训练 5 个种子 × 4 档速度，共 60 个模型。每个模型评估 20 个场景。"
         "每条轨迹连续 200 步、100 秒，主指标为实际交付、JT 去重后的系统 Sum Rate。"
-        "本报告只读取已完成的确认产物，未访问盲测或启动训练。", "",
+        "代码、超参数与训练预算在开启此测试面板前冻结。", "",
         "## 四档速度绝对速率（Mbps）", "",
         "| 方法 | 0 m/s | 5 m/s | 15 m/s | 30 m/s |",
         "|---|---:|---:|---:|---:|",
     ]
     for method in ("transformer", "track_mlp", "original", "planner", "fixed"):
         lines.append(f"| {LABELS[method]} | " + " | ".join(f"{v:.2f}" for v in rates[method]) + " |")
+    matched = summaries["transformer_minus_track_mlp"]
+    slope_lo, slope_hi = matched["slope_ci95"]
+    trend = ("整体增益随速度上升" if slope_lo > 0 else
+             "整体增益随速度下降" if slope_hi < 0 else "整体斜率区间覆盖零，方向仍不确定")
+    static_contrasts = ("transformer_minus_track_mlp", "track_mlp_minus_planner", "track_mlp_minus_fixed")
+    static_supported = all(summaries[name]["gain_ci95"][0][0] > 0 for name in static_contrasts)
+    paper_support = [str(speed) for speed, interval in
+                     zip(SPEEDS, summaries["transformer_minus_original"]["gain_ci95"], strict=True)
+                     if interval[0] > 0]
+    lines.extend(["", "## 假设检验", "",
+                  f"Transformer 相对论文版 MAPPO 的逐档配对区间下界大于零的速度为 "
+                  f"{', '.join(paper_support) + ' m/s' if paper_support else '无'}。",
+                  "在 0 m/s 下，Transformer 高于匹配 MLP 且 MLP 高于固定和因果搜索基线的排序"
+                  f"{'得到三项逐项配对区间支持' if static_supported else '未获三项逐项配对区间完整支持'}。",
+                  f"以匹配 MLP 为参照，{trend}。三个相邻速度差中，"
+                  f"{sum(low > 0 for low, high in matched['adjacent_familywise_ci95'])} 个同时区间完全高于零。"])
     lines.extend([
         "", "## 主对照：绝对差、相对差与配对 95% 区间", "",
         "| 对照 | 速度 | Δ Mbps [95% CI] | 相对差 % [95% CI] |",
@@ -496,36 +529,40 @@ def report_text(summaries: dict, rates: dict, records: dict, freeze: dict) -> st
             f"{summary['adjacent_mbps'][1]:+.2f} [{adjacent[1][0]:+.2f}, {adjacent[1][1]:+.2f}] | "
             f"{summary['adjacent_mbps'][2]:+.2f} [{adjacent[2][0]:+.2f}, {adjacent[2][1]:+.2f}] | "
             f"{nonpositive}/{len(summary['paired_scenes'])} |")
-    order_rows = []
-    for index, speed in enumerate(SPEEDS):
-        order = sorted(rates, key=lambda method: -rates[method][index])
-        order_rows.append(order)
-    strict = all(order == order_rows[0] for order in order_rows[1:]) and all(
-        abs(rates[a][i] - rates[b][i]) > 1e-9
-        for i in range(len(SPEEDS)) for a, b in zip(order_rows[i], order_rows[i][1:]))
-    order_text = " > ".join(LABELS[name] for name in order_rows[0])
+    static = sorted(rates, key=lambda method: -rates[method][0])
+    order_text = LABELS[static[0]]
+    for a, b in zip(static, static[1:]):
+        order_text += (" = " if abs(rates[a][0] - rates[b][0]) < 1e-9 else " > ") + LABELS[b]
     lines.extend([
         "", "## 严格静态排序", "",
-        f"各速度按均值降序为：**{order_text}**。"
-        f"四档顺序{'一致且无并列' if strict else '并非严格一致'}（每个速度均按均值排序；"
-        "该排序只是面板描述，不构成统计显著性或策略约束）。", "",
+        f"0 m/s 的实测均值排序为 **{order_text}**。各方法间差异的不确定性见上表。", "",
         "## 训练数据额外成本与测时限制", "",
         f"单列训练数据额外成本：`{freeze.get('shared_teacher_cost', '未登记')}`；"
         f"教师训练场景 `{freeze.get('teacher_training_scenes', '未登记')}`。"
-        "所有学习策略复用同一份冻结序列解码器和 ridge 分数，没有为每个方法重新训练特征。", "",
+        "Transformer 和匹配 MLP 共用冻结的顺序解码规则和 ridge 分数。论文版 MAPPO 按原策略执行。", "",
         f"planner 的逐场 wall-clock 均值/P95 延迟在 `scenarios.csv` 中归档；"
         f"本次 planner 查询超过 500 ms 的记录共 "
         f"{sum(1 for record in records['planner'].values() if int(record.get('within_500ms', 0)) < HORIZON)}"
         "（`within_500ms` 小于 200 即存在超时查询），且延迟不抵扣吞吐。"
-        "固定基线没有 planner 查询，延迟列不表示在线 planner 开销。", "",
-        "**限制**：确认面板只有五个训练种子、二十个固定场景；不能外推为盲测或全体速度结论。"
+        "固定策略的决策延迟未单独计时，该列留空。", "",
+        "本次独立测试覆盖五个训练种子、二十个场景和四个离散速度。"
         "静态排序、CI 和相邻区间均按训练种子×场景配对；延迟是本机 wall-clock 测量，"
         "不代表部署时限保证。", "",
         "## 生成文件", "",
         "- `summary.json`：六对主对照的复算结果（与输入 summary 完全一致）",
         "- `scenarios.csv`：逐场模式占比、CSI 年龄、前传诊断和基线延迟；基线缺失字段留空",
         "- `learning-curves.csv`、`training-curves.pdf/png`：5 个训练种子的训练曲线",
-        "- `sum-rate-vs-speed.pdf/png`：四档速度的 100 秒平均 Sum Rate", "",
+        "- `sum-rate-vs-speed.pdf/png`：四档速度的 100 秒平均 Sum Rate",
+        "- `paired-gains.pdf/png`：Transformer 相对两种 MAPPO 对照的增益与配对 95% 区间",
+        "- `scenarios.csv` 的九个动作列记录每场 6000 次 UE 决策的模式和对应簇规模计数。", "",
+        "## 在仓库根目录复现", "",
+        "```powershell",
+        "python scripts/confirm_sequential_decoder.py freeze",
+        "python scripts/confirm_sequential_decoder.py evaluate --jobs 3",
+        "python scripts/confirm_sequential_baselines.py --run analysis_outputs/paper_mobile/sequential_confirmation_107500",
+        "python scripts/confirm_sequential_decoder.py report",
+        "python scripts/export_sequential_confirmation.py --run analysis_outputs/paper_mobile/sequential_confirmation_107500 --out reports/paper-mobile/sequential-confirmation",
+        "```", "",
     ])
     return "\n".join(lines)
 
@@ -540,6 +577,7 @@ def export(run: Path, out: Path) -> None:
     require(list(freeze.get("speeds", ())) == list(SPEEDS), "freeze speeds differ")
     require(int(freeze.get("steps", -1)) == STEPS, "freeze steps must be 9600")
     existing = read_json(run / "summary.json")
+    require(existing["transformer_minus_original"]["phase"] == "test", "expected independent test phase")
     learned = load_learned(run, existing["transformer_minus_original"]["phase"])
     baselines, records = load_baselines(run, existing["transformer_minus_original"]["phase"])
     validate_digests(learned, baselines)
@@ -556,7 +594,7 @@ def export(run: Path, out: Path) -> None:
         json.dumps(summaries, indent=2, ensure_ascii=False) + "\n", encoding="utf8")
     write_csv(out / "scenarios.csv", SCENARIO_FIELDS, scenarios)
     write_csv(out / "learning-curves.csv", CURVE_FIELDS, curves)
-    write_figures(out, rates, curves)
+    write_figures(out, rates, curves, summaries)
     (out / "report.md").write_text(report_text(summaries, rates, records, freeze), encoding="utf8")
     print(f"wrote {out / 'report.md'}")
 
