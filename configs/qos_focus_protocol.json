@@ -1,0 +1,14 @@
+{
+  "stage": "independent development confirmation of single-UE targeting",
+  "speed_mps": 15, "aps": 30, "ues": 30, "steps": 200,
+  "training": [511000,511047], "validation": [512000,512015], "new_panel": [514000,514019],
+  "models": ["reported_weakest","current","aligned_history"],
+  "focus": "nominate exactly one UE; reported_weakest minimizes latest reported rate/requirement. Learned focus uses a shared per-UE AP-identity-aligned 4-frame MLP. Current sees the same current frame repeated four times; history sees the genuine frames. Identical parameter shapes, initialization, optimizer, examples and update count.",
+  "target": "factual all-CB_L5 user shortfall indicator and relative deficit max(0,1-rate/requirement); 0.5*sigmoid(logit)+0.5*predicted relative deficit ranks users. Fit weighted Bernoulli loss plus deficit squared error weighted by the same positive-class weight, capped at 100.",
+  "budget": "one ensemble member per seed 211 and 419; 20 epochs, 10 equal minibatches of entire time slots per epoch, Adam lr 0.001, choose lowest validation objective per seed; no new-scenario model/threshold selection",
+  "gate": "common frozen reported_weakest gate: strict negative minimum reported service ratio above the validation cutoff in ../models/policy.json. Gate is independent of the selected UE on a common history.",
+  "action": "common frozen current_mlp direct-risk ranking in ../models; choose highest ranked non-CB_L5 proposal for selected UE only when gate opens, otherwise all CB_L5",
+  "common_state": "on all-CB_L5 trajectories assess whether the selected UE is actually below its own target; under each proposed focus enumerate nine actions on baseline failure to separate focus repairability from ranking and gate failures; measure gated realized repair and damage",
+  "closed_loop": "deploy each complete selector; before every step compare feasible status and sum rate against an all-CB_L5 counterfactual on exactly the same current state and channel. Report actual full 200-step feasibility, per-UE changes and unconditional delivered sum Mbps.",
+  "uncertainty": "10000 paired scene bootstrap replicates, seed 727013, comparing four-frame to current selector. Thresholds and substitutions do not use current unobserved channels."
+}
