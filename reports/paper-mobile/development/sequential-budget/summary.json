@@ -1,0 +1,719 @@
+{
+  "study": "analysis_outputs/paper_mobile/sequential_budget_dev",
+  "report": "reports/paper-mobile/development/sequential-budget",
+  "registration_sha256": "7efa648251e28a9ec03f04385e8e369fc25125b6c2b4dba7df4f3654afc94ecf",
+  "frozen_sha256": "45b964816b31420d4772a4dac07d94326321677c499fa30fd1077d6531448e40",
+  "code_sha256": "140e75ad182f5b915af1fbb402b1fafb37e9c06e589e2ab9e02ae8aa921f49ce",
+  "decoder_source": {
+    "protocol": "scripts.confirm_sequential_decoder.protocol",
+    "frozen_freeze": "reports/paper-mobile/sequential-confirmation/freeze.json",
+    "frozen_freeze_sha256": "2110cc777214cba86d029c7c513d729cc8d327e02ae4cdfde9bbac677deaca82",
+    "frozen_freeze_matches_protocol": true,
+    "upstream_freeze": "reports/paper-mobile/confirmation-92f8eaafc694/freeze.json",
+    "upstream_freeze_sha256": "0bf286c9d50d97f6f17767d1fb6ffbef8a02d500881b020d1185ecfd1b1dce55",
+    "teacher_sha256": "6891aba19a031e8fd1712781b16fe89f514af0169b594ad7f64ca77b8e5d45a6",
+    "ridge_archive_sha256": "cf73a2ff46b07871776e86ba1b1d00da1e9de9c45f250304c206b05d2153c2b6"
+  },
+  "frozen_panel": {
+    "training_seeds": [
+      593,
+      661,
+      743,
+      829,
+      947
+    ],
+    "scenarios": [
+      107500,
+      107501,
+      107502,
+      107503,
+      107504,
+      107505,
+      107506,
+      107507,
+      107508,
+      107509,
+      107510,
+      107511,
+      107512,
+      107513,
+      107514,
+      107515,
+      107516,
+      107517,
+      107518,
+      107519
+    ],
+    "steps": 9600
+  },
+  "budget": {
+    "unit": "environment steps",
+    "from_scratch": 9600,
+    "resume": 19200,
+    "rule": "the 19,200-step run restores the exact training_state.pt saved at the final 9,600-step update; optimizer, environment snapshot and RNG state continue; no other setting changes"
+  },
+  "method": {
+    "policy": "initial sequential decoder; causal ridge scores and fixed per-speed anchor; greedy conditional choices",
+    "order_rng": 71104,
+    "logit_scale": 5,
+    "anchors": {
+      "0": "CB_L5",
+      "5": "CB_L5",
+      "15": "CB_L5",
+      "30": "NC"
+    },
+    "teacher_training_scenes": [
+      410000,
+      410001,
+      410002,
+      410003,
+      410004,
+      410005,
+      410006,
+      410007,
+      410008,
+      410009,
+      410010,
+      410011,
+      410012,
+      410013,
+      410014,
+      410015
+    ],
+    "teacher_sha256": "6891aba19a031e8fd1712781b16fe89f514af0169b594ad7f64ca77b8e5d45a6",
+    "ridge_archive_sha256": "cf73a2ff46b07871776e86ba1b1d00da1e9de9c45f250304c206b05d2153c2b6",
+    "shared_teacher_cost": "16 x 200 slots per speed; 10 sampled slots per scene with Monte Carlo coordinate-action labels; both sequential methods reuse the same fitted ridge",
+    "calibration": "final 9600-step checkpoint; no intermediate selection",
+    "decoder_steps": 9600,
+    "budget_calibration": "final checkpoint at the registered budget (9,600 or 19,200); no intermediate selection",
+    "decoded_output": "frozen initial sequential decoder on the budget-trained actor network: causal ridge scores plus the centered actor-logit offset, fixed per-speed anchor, greedy conditional choices"
+  },
+  "panel": {
+    "phase": "validation",
+    "scenarios": [
+      90500,
+      90501,
+      90502,
+      90503,
+      90504,
+      90505,
+      90506,
+      90507
+    ],
+    "speeds": [
+      0,
+      5,
+      15,
+      30
+    ],
+    "training_seeds": [
+      137,
+      251
+    ],
+    "actors": [
+      "track_mlp",
+      "transformer"
+    ],
+    "horizon": 200,
+    "decision_steps": 200,
+    "objective_seconds": 100.0,
+    "metric": "delivered team Sum Rate in Mbps; each JT payload counted once (deduplicated); deterministic execution"
+  },
+  "folders": {
+    "from_scratch": "from_scratch_9600",
+    "resume": "resume_19200"
+  },
+  "experiment_prefixes": {
+    "from_scratch": "seq_budget_dev_9600",
+    "resume": "seq_budget_dev_19200"
+  },
+  "no_independent_test": "only development scenes 90500-90507 with evaluation_phase=validation are accepted; independent confirmation panels and weights are never read",
+  "counts": {
+    "cells": 16,
+    "evaluations": 32,
+    "decoded_panels": 32,
+    "paired_scenarios": 128
+  },
+  "checks": {
+    "registration": "freeze compared with confirm_sequential_decoder.protocol() before and after every training cell and again before reporting",
+    "evaluations": "evaluation phase/seeds/horizon/duration, independent_test=false, experiment name, run directory, 9,600/19,200 budget and every frozen common/settings key verified",
+    "decoded": "each frozen-decoder record re-verified against its training evaluation (config, evaluation protocol, run directory, scenario seeds/digests, decision steps and mean rate)",
+    "continuation": "each 19,200-step run restores the exact 9,600-step training state; the complete logged curve prefix matches row-for-row; configurations differ only in experiment_name, num_env_steps and resume_training_state"
+  },
+  "training_curves": {
+    "track_mlp": {
+      "v0_s137": {
+        "actor": "track_mlp",
+        "speed": 0,
+        "train_seed": 137,
+        "prefix_rows": 24,
+        "full_rows": 48,
+        "prefix_last_step": 9600,
+        "full_last_step": 19200,
+        "config_differences": [
+          "experiment_name",
+          "num_env_steps",
+          "resume_training_state"
+        ],
+        "early_curve_sha256": "eb178e942179cf2d1076ee8f2ec7f6f6a719a0c7b12d5833110fe82f65432e3a",
+        "late_curve_sha256": "79b7045fcd6ca21f05d84d7a614b10367e1089901b73c9fab20f6d7ad33060fb"
+      },
+      "v0_s251": {
+        "actor": "track_mlp",
+        "speed": 0,
+        "train_seed": 251,
+        "prefix_rows": 24,
+        "full_rows": 48,
+        "prefix_last_step": 9600,
+        "full_last_step": 19200,
+        "config_differences": [
+          "experiment_name",
+          "num_env_steps",
+          "resume_training_state"
+        ],
+        "early_curve_sha256": "4cc4e752376d87fe13ab620e2758d34f2afed652888b6a31fb2d5a52329b0c6c",
+        "late_curve_sha256": "374952ee1f69319ba1515a46bfb5a41924de74822921b6f603f77ef53b284962"
+      },
+      "v5_s137": {
+        "actor": "track_mlp",
+        "speed": 5,
+        "train_seed": 137,
+        "prefix_rows": 24,
+        "full_rows": 48,
+        "prefix_last_step": 9600,
+        "full_last_step": 19200,
+        "config_differences": [
+          "experiment_name",
+          "num_env_steps",
+          "resume_training_state"
+        ],
+        "early_curve_sha256": "b3649e8c74ac11eb4153cb196e6efb26e20038dc81a28ec3eaf7fa8f6096ef73",
+        "late_curve_sha256": "2beef8e70faf25bf59c44d42268f6d5d54626cd15abf54d4ab4226dac49602fd"
+      },
+      "v5_s251": {
+        "actor": "track_mlp",
+        "speed": 5,
+        "train_seed": 251,
+        "prefix_rows": 24,
+        "full_rows": 48,
+        "prefix_last_step": 9600,
+        "full_last_step": 19200,
+        "config_differences": [
+          "experiment_name",
+          "num_env_steps",
+          "resume_training_state"
+        ],
+        "early_curve_sha256": "54bdd13bef912bd2eb8c5bb21b4774980849684c49fa564ee4bd6a7da4eb97eb",
+        "late_curve_sha256": "3816528e689b818e5c060825490ba78fbe6a61836fa608ea2b23d02fad1b0a42"
+      },
+      "v15_s137": {
+        "actor": "track_mlp",
+        "speed": 15,
+        "train_seed": 137,
+        "prefix_rows": 24,
+        "full_rows": 48,
+        "prefix_last_step": 9600,
+        "full_last_step": 19200,
+        "config_differences": [
+          "experiment_name",
+          "num_env_steps",
+          "resume_training_state"
+        ],
+        "early_curve_sha256": "31f5b3582ee9a04993f7a62ddf9124e2b2f226c9867e8566f79b07e6b59c0e6c",
+        "late_curve_sha256": "0bfecf7a4f3266ed63c1e12bd622f71b2a989570d662989c0790de8848518948"
+      },
+      "v15_s251": {
+        "actor": "track_mlp",
+        "speed": 15,
+        "train_seed": 251,
+        "prefix_rows": 24,
+        "full_rows": 48,
+        "prefix_last_step": 9600,
+        "full_last_step": 19200,
+        "config_differences": [
+          "experiment_name",
+          "num_env_steps",
+          "resume_training_state"
+        ],
+        "early_curve_sha256": "a2914b43b48c336f4cefcfb51d6465a5f22b70e7d0c4fd1734b277b762cbf007",
+        "late_curve_sha256": "ae90e4f8bfd758e700612068d080333f81d44add8e00933d4912809e29b29965"
+      },
+      "v30_s137": {
+        "actor": "track_mlp",
+        "speed": 30,
+        "train_seed": 137,
+        "prefix_rows": 24,
+        "full_rows": 48,
+        "prefix_last_step": 9600,
+        "full_last_step": 19200,
+        "config_differences": [
+          "experiment_name",
+          "num_env_steps",
+          "resume_training_state"
+        ],
+        "early_curve_sha256": "f544af404326e0ddef277dbe815e2c2d09c224adac3a44a3634a57aab9371747",
+        "late_curve_sha256": "f37044a9461691635e3bdf349cddab84e0828d8e1868553b6086219eadd3d521"
+      },
+      "v30_s251": {
+        "actor": "track_mlp",
+        "speed": 30,
+        "train_seed": 251,
+        "prefix_rows": 24,
+        "full_rows": 48,
+        "prefix_last_step": 9600,
+        "full_last_step": 19200,
+        "config_differences": [
+          "experiment_name",
+          "num_env_steps",
+          "resume_training_state"
+        ],
+        "early_curve_sha256": "a779d62c2266e7d55fd37f9f561b7094c963d8e5cf82b0c96403e63863f4cde8",
+        "late_curve_sha256": "dda011508bba156847e9e3f845bc1215ac1c5bc6dac5d7cecb353f31f14d6280"
+      }
+    },
+    "transformer": {
+      "v0_s137": {
+        "actor": "transformer",
+        "speed": 0,
+        "train_seed": 137,
+        "prefix_rows": 24,
+        "full_rows": 48,
+        "prefix_last_step": 9600,
+        "full_last_step": 19200,
+        "config_differences": [
+          "experiment_name",
+          "num_env_steps",
+          "resume_training_state"
+        ],
+        "early_curve_sha256": "fc411d5e7c20fb0af791877d5fc285db16f63262c8e57cd81e51ffd6a9fb3b29",
+        "late_curve_sha256": "c4de5ef8da17000f5dabaf2419260a636b5545fdfdfd1f6b9f540375f11fff8b"
+      },
+      "v0_s251": {
+        "actor": "transformer",
+        "speed": 0,
+        "train_seed": 251,
+        "prefix_rows": 24,
+        "full_rows": 48,
+        "prefix_last_step": 9600,
+        "full_last_step": 19200,
+        "config_differences": [
+          "experiment_name",
+          "num_env_steps",
+          "resume_training_state"
+        ],
+        "early_curve_sha256": "8577f50be7542f5060fbe685b023c51b3ddcc2683184871b7baa816f2bd60f4c",
+        "late_curve_sha256": "80010ce6de714bc3c4f164d1c56d6397fd15c678cb63405fee582f266d075b8f"
+      },
+      "v5_s137": {
+        "actor": "transformer",
+        "speed": 5,
+        "train_seed": 137,
+        "prefix_rows": 24,
+        "full_rows": 48,
+        "prefix_last_step": 9600,
+        "full_last_step": 19200,
+        "config_differences": [
+          "experiment_name",
+          "num_env_steps",
+          "resume_training_state"
+        ],
+        "early_curve_sha256": "e88b921a814959ddbed8cb2d91bb7fa4a81f3c93a3da11031318d49dd74e4a8a",
+        "late_curve_sha256": "00583d7e78898896fc9fe0fcbdd87dc545c83e6bb39839187860b92035c3e4a8"
+      },
+      "v5_s251": {
+        "actor": "transformer",
+        "speed": 5,
+        "train_seed": 251,
+        "prefix_rows": 24,
+        "full_rows": 48,
+        "prefix_last_step": 9600,
+        "full_last_step": 19200,
+        "config_differences": [
+          "experiment_name",
+          "num_env_steps",
+          "resume_training_state"
+        ],
+        "early_curve_sha256": "e37cf39b985fecbe023dec557ee7c22ca825a755c23ee45f9608582a8d78fdc2",
+        "late_curve_sha256": "a2dee1e64678481ad260c5224bf8e5a188da1299ba84bd8f54b8e69e8e23f8ed"
+      },
+      "v15_s137": {
+        "actor": "transformer",
+        "speed": 15,
+        "train_seed": 137,
+        "prefix_rows": 24,
+        "full_rows": 48,
+        "prefix_last_step": 9600,
+        "full_last_step": 19200,
+        "config_differences": [
+          "experiment_name",
+          "num_env_steps",
+          "resume_training_state"
+        ],
+        "early_curve_sha256": "8aa2a58fe50e619314b1d6767bd32b922b2c55764b0506719ad163cf7e6c36f5",
+        "late_curve_sha256": "aa4b68ef1574c4eed635142a4674c186a35ac34371b0d2bccfbaff23afb33b8b"
+      },
+      "v15_s251": {
+        "actor": "transformer",
+        "speed": 15,
+        "train_seed": 251,
+        "prefix_rows": 24,
+        "full_rows": 48,
+        "prefix_last_step": 9600,
+        "full_last_step": 19200,
+        "config_differences": [
+          "experiment_name",
+          "num_env_steps",
+          "resume_training_state"
+        ],
+        "early_curve_sha256": "88cb9fda6de9c3fb04318d04dbd5622b762f8a4773e0e4f32b89edce22d366ad",
+        "late_curve_sha256": "5b6c3013bd7d64017a575a3ef4df411df746f9516c967bf6691e99356852a75f"
+      },
+      "v30_s137": {
+        "actor": "transformer",
+        "speed": 30,
+        "train_seed": 137,
+        "prefix_rows": 24,
+        "full_rows": 48,
+        "prefix_last_step": 9600,
+        "full_last_step": 19200,
+        "config_differences": [
+          "experiment_name",
+          "num_env_steps",
+          "resume_training_state"
+        ],
+        "early_curve_sha256": "7ae98db3a2078dc1e41169513b464aff0f4ba4587f36c98ec55d86a49077fde4",
+        "late_curve_sha256": "23ed48f0cd0200ebee4bcc62c49b4ce823b8f85fe4f6656792aace4c368d5782"
+      },
+      "v30_s251": {
+        "actor": "transformer",
+        "speed": 30,
+        "train_seed": 251,
+        "prefix_rows": 24,
+        "full_rows": 48,
+        "prefix_last_step": 9600,
+        "full_last_step": 19200,
+        "config_differences": [
+          "experiment_name",
+          "num_env_steps",
+          "resume_training_state"
+        ],
+        "early_curve_sha256": "efcd3214dced8605d9d192ffe905db72b66cbff0d0cf1c9ea9c0f81ac66279af",
+        "late_curve_sha256": "fee76ef91278de6c6b31e6ebaacc74ffe4aa6d8789ec9d72764432bef623c2c0"
+      }
+    }
+  },
+  "contrasts": {
+    "track_mlp": {
+      "speeds": [
+        0,
+        5,
+        15,
+        30
+      ],
+      "training_seeds": [
+        137,
+        251
+      ],
+      "scenario_seeds": [
+        90500,
+        90501,
+        90502,
+        90503,
+        90504,
+        90505,
+        90506,
+        90507
+      ],
+      "phase": "validation",
+      "reference_mbps": [
+        1618.8375618212451,
+        1339.4477502445504,
+        1127.4195865171519,
+        898.9080508430941
+      ],
+      "treatment_mbps": [
+        1608.3379757291632,
+        1339.3599170079142,
+        1123.6202611205274,
+        897.1883308477617
+      ],
+      "gain_mbps": [
+        -10.499586092081742,
+        -0.08783323663602971,
+        -3.7993253966244893,
+        -1.7197199953324827
+      ],
+      "gain_ci95": [
+        [
+          -19.125411476555374,
+          -3.2498069475096987
+        ],
+        [
+          -1.0141640468236233,
+          1.1080249702368588
+        ],
+        [
+          -5.42498768037899,
+          -2.1052214187630947
+        ],
+        [
+          -4.245622136755365,
+          0.3916836406466899
+        ]
+      ],
+      "gain_percent": [
+        -0.6485879954669056,
+        -0.0065574216403733185,
+        -0.3369930274461032,
+        -0.1913121140387542
+      ],
+      "gain_percent_ci95": [
+        [
+          -1.2443384836871731,
+          -0.20125194560976595
+        ],
+        [
+          -0.07380508749318572,
+          0.08588269033911279
+        ],
+        [
+          -0.48899505154367723,
+          -0.18838338021804812
+        ],
+        [
+          -0.4716432497733784,
+          0.04243675634258922
+        ]
+      ],
+      "slope": 0.17582888003030916,
+      "slope_ci95": [
+        -0.0043684039125726215,
+        0.3837161475739943
+      ],
+      "adjacent_mbps": [
+        10.411752855445712,
+        -3.7114921599884596,
+        2.0796054012920067
+      ],
+      "adjacent_ci95": [
+        [
+          2.83666148673929,
+          19.593472873196276
+        ],
+        [
+          -5.031665872693673,
+          -1.8108130213975546
+        ],
+        [
+          0.45359756293839487,
+          3.8118798807221776
+        ]
+      ],
+      "adjacent_familywise_ci95": [
+        [
+          1.4511522879955265,
+          21.53311846320193
+        ],
+        [
+          -5.210542680074701,
+          -1.461759566367446
+        ],
+        [
+          0.053919081643160297,
+          4.326404231705881
+        ]
+      ],
+      "mean_gain": -4.026616180168686,
+      "mean_gain_ci95": [
+        -6.377056322420971,
+        -1.934323840184308
+      ],
+      "actor": "track_mlp",
+      "budget_before": 9600,
+      "budget_after": 19200,
+      "per_seed_change_mbps": {
+        "0": [
+          -11.929506383101085,
+          -9.0696658010624
+        ],
+        "5": [
+          -0.34524983553311017,
+          0.16958336226105075
+        ],
+        "15": [
+          -4.893125212500166,
+          -2.7055255807488123
+        ],
+        "30": [
+          -3.0390967323549205,
+          -0.4003432583100448
+        ]
+      }
+    },
+    "transformer": {
+      "speeds": [
+        0,
+        5,
+        15,
+        30
+      ],
+      "training_seeds": [
+        137,
+        251
+      ],
+      "scenario_seeds": [
+        90500,
+        90501,
+        90502,
+        90503,
+        90504,
+        90505,
+        90506,
+        90507
+      ],
+      "phase": "validation",
+      "reference_mbps": [
+        1622.1228833134232,
+        1340.3094432978405,
+        1127.5705856479199,
+        902.6371715023722
+      ],
+      "treatment_mbps": [
+        1619.4003302813076,
+        1339.7939451425602,
+        1127.1309581123146,
+        903.0717040656007
+      ],
+      "gain_mbps": [
+        -2.7225530321155844,
+        -0.515498155280298,
+        -0.4396275356050907,
+        0.43453256322845135
+      ],
+      "gain_ci95": [
+        [
+          -5.752983648057372,
+          -0.7468586525259013
+        ],
+        [
+          -1.4814210809715718,
+          0.5551992155842603
+        ],
+        [
+          -1.2340336281246693,
+          0.2554927450401113
+        ],
+        [
+          -0.6932511768657361,
+          1.3522975116070217
+        ]
+      ],
+      "gain_percent": [
+        -0.16783888940364194,
+        -0.03846112984266613,
+        -0.03898891485826351,
+        0.04814033555755347
+      ],
+      "gain_percent_ci95": [
+        [
+          -0.35848222164407867,
+          -0.0464839048184967
+        ],
+        [
+          -0.11488850232571424,
+          0.03918753709687243
+        ],
+        [
+          -0.10823244570905,
+          0.02330844685180645
+        ],
+        [
+          -0.07774006874261162,
+          0.14899538523507388
+        ]
+      ],
+      "slope": 0.08457790492101375,
+      "slope_ci95": [
+        0.017083801454916336,
+        0.16356795919218253
+      ],
+      "adjacent_mbps": [
+        2.2070548768352864,
+        0.07587061967520725,
+        0.8741600988335421
+      ],
+      "adjacent_ci95": [
+        [
+          -0.2756335645476113,
+          6.01471661573505
+        ],
+        [
+          -1.2999094810681626,
+          1.4350901797148765
+        ],
+        [
+          -0.4500485459222872,
+          2.1061742303048274
+        ]
+      ],
+      "adjacent_familywise_ci95": [
+        [
+          -0.7768678024665384,
+          6.937363080752763
+        ],
+        [
+          -1.6637433578096004,
+          1.8025013045827816
+        ],
+        [
+          -0.7814116829892409,
+          2.3729771118927454
+        ]
+      ],
+      "mean_gain": -0.8107865399431304,
+      "mean_gain_ci95": [
+        -1.3851498950964658,
+        -0.3754798468673377
+      ],
+      "actor": "transformer",
+      "budget_before": 9600,
+      "budget_after": 19200,
+      "per_seed_change_mbps": {
+        "0": [
+          -4.0027881476210325,
+          -1.4423179166101363
+        ],
+        "5": [
+          -0.51435173479112,
+          -0.516644575769476
+        ],
+        "15": [
+          -0.15930349598041005,
+          -0.7199515752297714
+        ],
+        "30": [
+          0.7482093652526061,
+          0.12085576120429664
+        ]
+      }
+    }
+  },
+  "steps": [
+    "Freeze the current ``confirm_sequential_decoder.protocol()`` register, the 9,600/19,200 budget pair, the development validation panel 90500-90507, and SHA-256 digests of the code and decoder archives. A different existing registration is never overwritten.",
+    "For every one of the 16 (architecture, training seed, speed) cells, train from scratch for 9,600 environment steps with the frozen ``common | settings[actor]`` through ``run_paper_mobile.run_cell`` and persist the final training state.",
+    "Decode each 9,600-step policy with the frozen initial sequential decoder on the eight development scenes (200 decision slots of 0.5 s) and cache the per-scenario delivered JT-deduplicated rate.",
+    "Restore ``models/training_state.pt`` (optimizer, environment snapshot and RNG) and continue the same cell to 19,200 environment steps with no other setting changed.",
+    "Verify that the complete logged training curve up to 9,600 steps is a row-exact prefix of the 19,200-step curve, that the resumed configuration differs only in the experiment name, the step budget and the resume path, and that both evaluations share one test-protocol id.",
+    "Decode the 19,200-step policy on the same eight scenarios and pair the budgets by architecture, training seed, speed and scenario.",
+    "Report per-seed/scenario before-and-after rates, paired bootstrap intervals over whole training seeds and scenarios with shared draws across speeds, and the recorded checks and limitations."
+  ],
+  "limitations": [
+    "Development evidence only: scenes 90500-90507 and training seeds 137/251 were already used for development. No independent confirmation panel, blind-test evaluation or confirmation-selected weight is read, and these results are not a confirmation of any hypothesis.",
+    "Two training seeds and eight scenarios per speed. The paired interval resamples whole training seeds and scenarios, so it describes this registered panel and seed set rather than a population of training runs; narrow intervals on two seeds are not evidence of a resolved budget effect.",
+    "The decoder is frozen: causal ridge archive, fixed per-speed anchor, greedy conditional decoding and teacher-scene centering. Only the 9,600/19,200-step actor network enters the decoder scores, so this measures the frozen pipeline's sensitivity to budget, not decoder retraining or checkpoint selection.",
+    "The 19,200-step policy is one exact continuation of the 9,600-step policy. The check is a row-exact logged curve prefix plus resumed-state and configuration identity, not a bitwise replay of every internal tensor or RNG draw.",
+    "The metric is deterministic 100-second delivered team Sum Rate with each JT payload counted once (deduplicated). It excludes QoS weighting, stochastic execution and wall-clock timing.",
+    "Cached cells are reused only after re-verification against the frozen registration. A changed source, decoder archive or setting requires a fresh study directory; existing locks are never overwritten.",
+    "The frozen register was registered on its own panel. This study reuses only ``protocol()`` and the development teacher/ridge archives; it does not open the independent confirmation scenes."
+  ]
+}

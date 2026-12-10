@@ -21,10 +21,10 @@ $env:OMP_NUM_THREADS = '1'
 ## 原正式队列的协议与复现
 
 
-工作基线为 `codex/mobile-physical-iicms` 的 `9c5681a`。使用 Windows 本机的 Python 环境，从 `D:\Projects\IICMS_new\project1` 执行。完整参数和种子见 [mobile_protocol.json](mobile_protocol.json)，物理假设和基线见 [RADIO_PROTOCOL.md](RADIO_PROTOCOL.md) 和 [BASELINES.md](BASELINES.md)。
+工作基线为 `codex/mobile-physical-iicms` 的 `9c5681a`。使用 Windows 本机的 Python 环境，从项目根目录 `D:\Projects\IICMS_new` 执行。完整参数和种子见 [mobile_protocol.json](mobile_protocol.json)，物理假设和基线见 [RADIO_PROTOCOL.md](RADIO_PROTOCOL.md) 和 [BASELINES.md](BASELINES.md)。
 
 ```powershell
-$py = (Resolve-Path ..\.venv\Scripts\python.exe).Path
+$py = (Resolve-Path .\.venv\Scripts\python.exe).Path
 $env:OPENBLAS_NUM_THREADS = '1'
 $env:MKL_NUM_THREADS = '1'
 $env:OMP_NUM_THREADS = '1'

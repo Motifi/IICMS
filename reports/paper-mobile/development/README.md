@@ -1,5 +1,7 @@
 # Development measurements on 100-second mobile trajectories
 
+The [exact-resume sequential decoder budget study](sequential-budget/report.md) extends each of 16 matched training runs from 9,600 to 19,200 steps. Retraining the 9,600-step policies reproduced all 128 archived seed/scenario rates exactly. At 0, 5, 15 and 30 m/s the extra steps changed Transformer throughput by −2.72, −0.52, −0.44 and +0.43 Mbps. The 95% interval at rest is below zero and the intervals at the three moving speeds include zero. These two development seeds do not establish convergence or a need for 600,000 steps.
+
 These tables use scenes 90500–90507 for development. The radio equations, parameter choices and stream sensitivity are described in [PAPER_ALIGNMENT.md](../../../PAPER_ALIGNMENT.md). Learning settings, comparator definitions and the history intervention are in [PAPER_TRANSFORMER_STUDY.md](../../../PAPER_TRANSFORMER_STUDY.md).
 
 | File | Unit of observation | Interpretation |
