@@ -441,6 +441,26 @@ def diagnostic_summary(rows: list[dict]) -> list[dict]:
     return summaries
 
 
+def write_paired_gains(out: Path, summaries: dict) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    from matplotlib import pyplot as plt
+
+    fig, axes = plt.subplots(1, 2, figsize=(9, 3.5), layout="constrained")
+    for ax, reference in zip(axes, ("original", "track_mlp"), strict=True):
+        values = summaries[f"transformer_minus_{reference}"]
+        lower, upper = np.asarray(values["gain_ci95"]).T
+        ax.vlines(SPEEDS, lower, upper, linewidth=2)
+        ax.plot(SPEEDS, values["gain_mbps"], "o-")
+        ax.axhline(0, color="grey", linestyle=":", linewidth=1)
+        ax.set(xticks=SPEEDS, xlabel="UE speed (m/s)", ylabel="Gain (Mbps)",
+               title=f"Transformer minus {LABELS[reference]}")
+    fig.suptitle("Mean gain and paired 95% intervals")
+    for suffix in ("png", "pdf"):
+        fig.savefig(out / f"paired-gains.{suffix}", dpi=180)
+    plt.close(fig)
+
+
 def write_figures(out: Path, rates: dict, curves: list[dict], summaries: dict) -> None:
     import matplotlib
     matplotlib.use("Agg")
@@ -458,19 +478,7 @@ def write_figures(out: Path, rates: dict, curves: list[dict], summaries: dict) -
     fig.savefig(out / "sum-rate-vs-speed.pdf")
     plt.close(fig)
 
-    fig, axes = plt.subplots(1, 2, figsize=(9, 3.5), layout="constrained")
-    for ax, reference in zip(axes, ("original", "track_mlp"), strict=True):
-        values = summaries[f"transformer_minus_{reference}"]
-        lower, upper = np.asarray(values["gain_ci95"]).T
-        ax.vlines(SPEEDS, lower, upper, linewidth=2)
-        ax.plot(SPEEDS, values["gain_mbps"], "o-")
-        ax.axhline(0, color="grey", linestyle=":", linewidth=1)
-        ax.set(xticks=SPEEDS, xlabel="UE speed (m/s)", ylabel="Gain (Mbps)",
-               title=f"Transformer minus {LABELS[reference]}")
-    fig.suptitle("Mean gain and paired 95% intervals")
-    for suffix in ("png", "pdf"):
-        fig.savefig(out / f"paired-gains.{suffix}", dpi=180)
-    plt.close(fig)
+    write_paired_gains(out, summaries)
 
     by = {}
     for row in curves:
