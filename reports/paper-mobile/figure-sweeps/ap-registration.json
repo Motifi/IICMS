@@ -1,0 +1,266 @@
+{
+  "figure": "AP count vs 100-second delivered Sum Rate",
+  "speed_mps": 15,
+  "aps": [
+    10,
+    20,
+    30,
+    40,
+    50
+  ],
+  "scenes": [
+    90500,
+    90501,
+    90502,
+    90503,
+    90504,
+    90505,
+    90506,
+    90507
+  ],
+  "horizon": 200,
+  "objective_seconds": 100.0,
+  "num_ues": 30,
+  "antennas_per_ap": 4,
+  "bandwidth_mhz": 20,
+  "cluster_sizes": "2,3,4,5",
+  "confirmed_training_seeds": [
+    101,
+    211,
+    307,
+    419,
+    523
+  ],
+  "training_seed_used": 101,
+  "seed_selection": "first of five confirmed seeds; used only to identify the frozen checkpoint for the scaling-generalization curve, not a five-seed estimate",
+  "expected_policy_ap_cells": 30,
+  "expected_scene_rows": 240,
+  "policies": [
+    {
+      "name": "transformer",
+      "kind": "learned",
+      "run_dir": "D:\\Projects\\IICMS_new\\results\\IICMSMobility\\PaperMobile\\mappo\\final_92f8eaafc694_transformer_v15_transformer_s101\\run1",
+      "fixed_action": null
+    },
+    {
+      "name": "matched_mlp",
+      "kind": "learned",
+      "run_dir": "D:\\Projects\\IICMS_new\\results\\IICMSMobility\\PaperMobile\\mappo\\final_92f8eaafc694_track_mlp_v15_track_mlp_s101\\run1",
+      "fixed_action": null
+    },
+    {
+      "name": "paper_mappo",
+      "kind": "learned",
+      "run_dir": "D:\\Projects\\IICMS_new\\results\\IICMSMobility\\PaperMobile\\mappo\\final_92f8eaafc694_original_v15_original_s101\\run1",
+      "fixed_action": null
+    },
+    {
+      "name": "fixed_CB_L5",
+      "kind": "fixed",
+      "run_dir": "D:\\Projects\\IICMS_new\\results\\IICMSMobility\\PaperMobile\\mappo\\final_92f8eaafc694_transformer_v15_transformer_s101\\run1",
+      "fixed_action": "CB_L5"
+    },
+    {
+      "name": "fixed_NC",
+      "kind": "fixed",
+      "run_dir": "D:\\Projects\\IICMS_new\\results\\IICMSMobility\\PaperMobile\\mappo\\final_92f8eaafc694_transformer_v15_transformer_s101\\run1",
+      "fixed_action": "NC"
+    },
+    {
+      "name": "fixed_JT_L2",
+      "kind": "fixed",
+      "run_dir": "D:\\Projects\\IICMS_new\\results\\IICMSMobility\\PaperMobile\\mappo\\final_92f8eaafc694_transformer_v15_transformer_s101\\run1",
+      "fixed_action": "JT_L2"
+    }
+  ],
+  "method": "frozen confirmed v=15 m/s weights; only num_aps varies, all other physical parameters remain at the frozen run configuration",
+  "rate": "jt_dedup_mbps = evaluation sum_rate_mbps; JT payload counted once per UE",
+  "status": {
+    "transformer__10": {
+      "status": "complete",
+      "message": "ok in 8.7s",
+      "updated_unix": 1796863213.651402
+    },
+    "transformer__20": {
+      "status": "complete",
+      "message": "ok in 8.9s",
+      "updated_unix": 1796863222.5289216
+    },
+    "transformer__30": {
+      "status": "complete",
+      "message": "ok in 9.1s",
+      "updated_unix": 1796863231.6396801
+    },
+    "transformer__40": {
+      "status": "complete",
+      "message": "ok in 9.4s",
+      "updated_unix": 1796863241.0219574
+    },
+    "transformer__50": {
+      "status": "complete",
+      "message": "ok in 9.5s",
+      "updated_unix": 1796863250.5149243
+    },
+    "matched_mlp__10": {
+      "status": "complete",
+      "message": "ok in 7.2s",
+      "updated_unix": 1796863257.7148218
+    },
+    "matched_mlp__20": {
+      "status": "complete",
+      "message": "ok in 7.4s",
+      "updated_unix": 1796863265.1390736
+    },
+    "matched_mlp__30": {
+      "status": "complete",
+      "message": "ok in 7.6s",
+      "updated_unix": 1796863272.7648911
+    },
+    "matched_mlp__40": {
+      "status": "complete",
+      "message": "ok in 7.9s",
+      "updated_unix": 1796863280.6443439
+    },
+    "matched_mlp__50": {
+      "status": "complete",
+      "message": "ok in 8.1s",
+      "updated_unix": 1796863288.7239578
+    },
+    "paper_mappo__10": {
+      "status": "complete",
+      "message": "ok in 6.5s",
+      "updated_unix": 1796863295.1774263
+    },
+    "paper_mappo__20": {
+      "status": "complete",
+      "message": "ok in 6.8s",
+      "updated_unix": 1796863301.9723315
+    },
+    "paper_mappo__30": {
+      "status": "complete",
+      "message": "ok in 7.0s",
+      "updated_unix": 1796863308.9618535
+    },
+    "paper_mappo__40": {
+      "status": "complete",
+      "message": "ok in 7.2s",
+      "updated_unix": 1796863316.1890805
+    },
+    "paper_mappo__50": {
+      "status": "complete",
+      "message": "ok in 7.5s",
+      "updated_unix": 1796863323.718394
+    },
+    "fixed_CB_L5__10": {
+      "status": "complete",
+      "message": "ok in 4.7s",
+      "updated_unix": 1796863328.382976
+    },
+    "fixed_CB_L5__20": {
+      "status": "complete",
+      "message": "ok in 4.9s",
+      "updated_unix": 1796863333.3021195
+    },
+    "fixed_CB_L5__30": {
+      "status": "complete",
+      "message": "ok in 5.1s",
+      "updated_unix": 1796863338.3734562
+    },
+    "fixed_CB_L5__40": {
+      "status": "complete",
+      "message": "ok in 5.3s",
+      "updated_unix": 1796863343.6726115
+    },
+    "fixed_CB_L5__50": {
+      "status": "complete",
+      "message": "ok in 5.5s",
+      "updated_unix": 1796863349.1850789
+    },
+    "fixed_NC__10": {
+      "status": "complete",
+      "message": "ok in 3.9s",
+      "updated_unix": 1796863353.0904803
+    },
+    "fixed_NC__20": {
+      "status": "complete",
+      "message": "ok in 4.2s",
+      "updated_unix": 1796863357.299759
+    },
+    "fixed_NC__30": {
+      "status": "complete",
+      "message": "ok in 4.4s",
+      "updated_unix": 1796863361.7053213
+    },
+    "fixed_NC__40": {
+      "status": "complete",
+      "message": "ok in 4.6s",
+      "updated_unix": 1796863366.3024893
+    },
+    "fixed_NC__50": {
+      "status": "complete",
+      "message": "ok in 4.9s",
+      "updated_unix": 1796863371.1559112
+    },
+    "fixed_JT_L2__10": {
+      "status": "complete",
+      "message": "ok in 4.6s",
+      "updated_unix": 1796863375.802203
+    },
+    "fixed_JT_L2__20": {
+      "status": "complete",
+      "message": "ok in 4.9s",
+      "updated_unix": 1796863380.6982396
+    },
+    "fixed_JT_L2__30": {
+      "status": "complete",
+      "message": "ok in 5.1s",
+      "updated_unix": 1796863385.7810304
+    },
+    "fixed_JT_L2__40": {
+      "status": "complete",
+      "message": "ok in 5.3s",
+      "updated_unix": 1796863391.094029
+    },
+    "fixed_JT_L2__50": {
+      "status": "complete",
+      "message": "ok in 5.5s",
+      "updated_unix": 1796863396.6006646
+    }
+  },
+  "completed_policy_aps": [
+    "fixed_CB_L5__10",
+    "fixed_CB_L5__20",
+    "fixed_CB_L5__30",
+    "fixed_CB_L5__40",
+    "fixed_CB_L5__50",
+    "fixed_JT_L2__10",
+    "fixed_JT_L2__20",
+    "fixed_JT_L2__30",
+    "fixed_JT_L2__40",
+    "fixed_JT_L2__50",
+    "fixed_NC__10",
+    "fixed_NC__20",
+    "fixed_NC__30",
+    "fixed_NC__40",
+    "fixed_NC__50",
+    "matched_mlp__10",
+    "matched_mlp__20",
+    "matched_mlp__30",
+    "matched_mlp__40",
+    "matched_mlp__50",
+    "paper_mappo__10",
+    "paper_mappo__20",
+    "paper_mappo__30",
+    "paper_mappo__40",
+    "paper_mappo__50",
+    "transformer__10",
+    "transformer__20",
+    "transformer__30",
+    "transformer__40",
+    "transformer__50"
+  ],
+  "scene_rows": 240,
+  "digest_validation": "same AP/scene digest across all policies",
+  "jt_dedup_validation": "jt_dedup_mbps copied from evaluation sum_rate_mbps",
+  "completed": true
+}
