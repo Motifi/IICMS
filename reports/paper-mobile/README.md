@@ -1,5 +1,7 @@
 # Paper-aligned mobile cell-free study
 
+[AP-count and user-speed figures with six policies](figure-sweeps/README.md)
+
 [Independent test report](confirmation-92f8eaafc694/report.md) · [Sum rate and paired gain](confirmation-92f8eaafc694/sum-rate-and-gain.pdf) · [Training curves](confirmation-92f8eaafc694/training-curves.png) · [Diagnostic scene table](confirmation-92f8eaafc694/diagnostics/scenarios.csv) · [Development measurements](development/README.md)
 
 The Transformer beats the paper-reference MAPPO in all 400 registered seed/scenario pairs. Its absolute advantage decreases with speed. Matching the training objective, observation and model capacity yields equal Transformer and MLP throughput at 15 and 30 m/s. The validation-selected heuristic has the highest sample mean at every speed.
