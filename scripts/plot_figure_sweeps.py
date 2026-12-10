@@ -23,11 +23,11 @@ def read_csv(path):
         return list(csv.DictReader(stream))
 
 
-def summary(values,scenes,seeds):
+def summary(values,scenes,seeds, *, allow_negative=False):
     if set(values)!={(seed,s) for seed in seeds for s in scenes}:
         raise ValueError("Incomplete or unexpected seed/scenario grid")
     data=np.array([[values[seed,s] for s in scenes] for seed in seeds],dtype=float)
-    if not np.isfinite(data).all() or (data<0).any():
+    if not np.isfinite(data).all() or (not allow_negative and (data<0).any()):
         raise ValueError("Invalid delivered rate")
     rng=np.random.default_rng(811)
     sel_seed=rng.integers(len(seeds),size=(10000,len(seeds),1))
@@ -89,9 +89,25 @@ def ap_points(all_seeds=False):
         if (seed,sid) in cells or r["digest"]!=digests.setdefault((ap,sid),r["digest"]):
             raise ValueError("Duplicate or unpaired trajectory")
         cells[seed,sid]=float(r["jt_dedup_mbps"])
-    return [dict(x=ap,policy=p,**summary(grids[ap,p],range(90500,90508),
+    points = [dict(x=ap,policy=p,**summary(grids[ap,p],range(90500,90508),
                 (101,211,307,419,523) if all_seeds and p in ("original","track_mlp","transformer") else (101,)))
             for ap in (10,20,30,40,50) for p in LABELS]
+    if all_seeds:
+        comparisons=[]
+        for ap in (10,20,30,40,50):
+            treatment=grids[ap,"transformer"]
+            for reference in ("track_mlp","original","CB_L5","JT_L2","NC"):
+                learned=reference in ("track_mlp","original")
+                baseline=grids[ap,reference]
+                gains={(seed,scene):rate-baseline[seed if learned else 101,scene]
+                       for (seed,scene),rate in treatment.items()}
+                comparisons.append(dict(aps=ap,treatment="transformer",reference=reference,
+                    **summary(gains,range(90500,90508),(101,211,307,419,523),allow_negative=True)))
+        with (OUT/"ap-paired-gains.csv").open("w",newline="",encoding="utf8") as stream:
+            writer=csv.DictWriter(stream,fieldnames=list(comparisons[0]))
+            writer.writeheader()
+            writer.writerows(comparisons)
+    return points
 
 
 def render(points,stem,xlabel,subtitle):
