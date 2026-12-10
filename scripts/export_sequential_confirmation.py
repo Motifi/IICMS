@@ -17,7 +17,7 @@ recomputes the six registered contrasts with ``report_paper_pairs.compute``,
 and requires the recomputed summary to equal the existing summary within a
 floating-point tolerance.  It writes only after every validation succeeds:
 
-    report.md, summary.json, scenarios.csv, learning-curves.csv,
+    report.md, summary.json, scenarios.csv, diagnostics-by-speed.csv, learning-curves.csv,
     sum-rate-vs-speed.{pdf,png}, training-curves.{pdf,png}, paired-gains.{pdf,png}
 
 The frozen ``freeze.json`` is read-only and is never written or replaced.
@@ -32,9 +32,11 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import math
 import sys
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -221,6 +223,8 @@ def load_baselines(run: Path, phase: str) -> tuple[dict, dict]:
             if name == "planner":
                 finite(record.get("mean_decision_s"), f"{name} record {key}: mean latency")
                 finite(record.get("p95_decision_s"), f"{name} record {key}: p95 latency")
+                on_time = record.get("within_500ms")
+                require(type(on_time) is int and 0 <= on_time <= HORIZON, f"{name} record {key}: invalid timing count")
             rows[(speed, scene)] = record | {"_counts": counts}
         require(set(rows) == {(speed, scene) for speed in SPEEDS for scene in SCENES},
                 f"{name} records incomplete")
@@ -417,7 +421,7 @@ def write_csv(path: Path, fields: tuple[str, ...], rows: list[dict]) -> None:
             writer.writerow({field: row.get(field, "") for field in fields})
 
 
-def diagnostic_summary(rows: list[dict]) -> list[dict]:
+def diagnostic_summary(rows: list[dict], anchors: dict) -> list[dict]:
     summaries = []
     for method in (*LEARNED, *BASELINES):
         for speed in SPEEDS:
@@ -429,6 +433,12 @@ def diagnostic_summary(rows: list[dict]) -> list[dict]:
             require(total == DECISIONS * expected, "wrong diagnostic decision count")
             shares = {action: n / total for action, n in counts.items()}
             summary = dict(method=method, speed_mps=speed, trajectories=expected, ue_decisions=total)
+            anchor=anchors[str(speed)]
+            changed=total-counts[anchor]
+            if method in ("transformer","track_mlp"):
+                require(changed == sum(r["nonanchor_decisions"] for r in cells),
+                        f"{method} action counts disagree with departures from {anchor}")
+            summary.update(fixed_anchor=anchor, off_anchor_fraction=changed/total)
             summary.update({f"mode_{m}": sum(v for k, v in shares.items() if k.startswith(m))
                             for m in ("NC", "CB", "JT")})
             summary.update({f"share_{action}": shares[action] for action in ACTION_NAMES})
@@ -530,6 +540,8 @@ def report_text(summaries: dict, rates: dict, records: dict, freeze: dict) -> st
     lines.extend(["", "## 假设检验", "",
                   f"Transformer 相对论文版 MAPPO 的逐档配对区间下界大于零的速度为 "
                   f"{', '.join(paper_support) + ' m/s' if paper_support else '无'}。",
+                  "这组差异包含训练目标、参数共享和解码规则的合计影响。匹配 MLP 与 Transformer "
+                  "共享训练预算、奖励、输入历史和解码规则，二者之差用于评估 Actor 架构贡献。",
                   "在 0 m/s 下，Transformer 高于匹配 MLP 且 MLP 高于固定和因果搜索基线的排序"
                   f"{'得到三项逐项配对区间支持' if static_supported else '未获三项逐项配对区间完整支持'}。",
                   f"以匹配 MLP 为参照，{trend}。三个相邻速度差中，"
@@ -550,13 +562,13 @@ def report_text(summaries: dict, rates: dict, records: dict, freeze: dict) -> st
                 f"{summary['gain_percent'][index]:+.2f}% [{rlo:+.2f}, {rhi:+.2f}] |")
     lines.extend([
         "", "## 整体趋势、相邻同时区间与非正场景", "",
-        "| 对照 | 斜率 [95% CI] | 0→5 同时区间 | 5→15 同时区间 | 15→30 同时区间 | 非正/总场景 |",
+        "| 对照 | 斜率 [95% CI] | 0→5 同时区间 | 5→15 同时区间 | 15→30 同时区间 | 四档合计持平或负增益/总配对 |",
         "|---|---|---|---|---|---:|",
     ])
     for name, treatment, reference in CONTRASTS:
         summary = summaries[name]
         adjacent = summary["adjacent_familywise_ci95"]
-        nonpositive = sum(row["gain"] <= 0.0 for row in summary["paired_scenes"])
+        nonpositive = sum(row["gain"] <= 1e-8 for row in summary["paired_scenes"])
         lines.append(
             f"| {LABELS[treatment]} − {LABELS[reference]} | "
             f"{summary['slope']:+.2f} [{summary['slope_ci95'][0]:+.2f}, {summary['slope_ci95'][1]:+.2f}] | "
@@ -580,8 +592,8 @@ def report_text(summaries: dict, rates: dict, records: dict, freeze: dict) -> st
     for a, b in zip(static, static[1:]):
         order_text += (" = " if abs(rates[a][0] - rates[b][0]) < 1e-9 else " > ") + LABELS[b]
     lines.extend([
-        "", "## 严格静态排序", "",
-        f"0 m/s 的实测均值排序为 **{order_text}**。各方法间差异的不确定性见上表。", "",
+        "", "## 静止时的均值排序", "",
+        f"0 m/s 的实测均值排序为 **{order_text}**。上表给出六组预登记对照的配对区间。", "",
         "## 训练数据额外成本与测时限制", "",
         f"单列训练数据额外成本：`{freeze.get('shared_teacher_cost', '未登记')}`；"
         f"教师训练场景 `{freeze.get('teacher_training_scenes', '未登记')}`。"
@@ -590,15 +602,16 @@ def report_text(summaries: dict, rates: dict, records: dict, freeze: dict) -> st
         "和九个合法动作做一轮坐标搜索，共评分 271 个联合配置。固定策略按速度依次为 CB-L5、CB-L5、CB-L5、NC。"
         "所有方法共用论文口径的快层与逐 AP 前传结算。", "",
         f"planner 的逐场 wall-clock 均值/P95 延迟在 `scenarios.csv` 中归档；"
-        f"本次 planner 查询超过 500 ms 的记录共 "
-        f"{sum(1 for record in records['planner'].values() if int(record.get('within_500ms', 0)) < HORIZON)}"
-        "（`within_500ms` 小于 200 即存在超时查询），且延迟不抵扣吞吐。"
+        f"共 {len(records['planner'])} 条轨迹，其中 "
+        f"{sum(int(r['within_500ms']) < HORIZON for r in records['planner'].values())} 条至少一次超时。"
+        f"超过 500 ms 的决策合计 {sum(HORIZON-int(r['within_500ms']) for r in records['planner'].values())}"
+        f"/{HORIZON*len(records['planner'])} 次，吞吐按这些决策实际执行的结果计算。"
         "固定策略的决策延迟未单独计时，该列留空。", "",
         "本次独立测试覆盖五个训练种子、二十个场景和四个离散速度。"
-        "静态排序、CI 和相邻区间均按训练种子×场景配对；延迟是本机 wall-clock 测量，"
-        "不代表部署时限保证。", "",
+        "两个学习策略间的区间按训练种子和场景配对重抽样。固定策略与搜索策略各在每档每场执行一次，"
+        "与它们比较时只对学习策略重抽训练种子，同一场景复用同一份基线结果。延迟在本机测量。", "",
         "## 生成文件", "",
-        "- `summary.json`：六对主对照的复算结果（与输入 summary 完全一致）",
+        "- `summary.json`：六对主对照的复算结果，逐字段核对，数值容差为 1e-8 × max(1, 两值的绝对值)",
         "- `scenarios.csv`：逐场模式占比、CSI 年龄、前传诊断和基线延迟；基线缺失字段留空",
         "- `learning-curves.csv`、`training-curves.pdf/png`：5 个训练种子的训练曲线，CSV 同时保存每 400 环境步的采样和更新实测秒数。选模使用预登记的最后一步。",
         "- `sum-rate-vs-speed.pdf/png`：四档速度的 100 秒平均 Sum Rate",
@@ -608,9 +621,10 @@ def report_text(summaries: dict, rates: dict, records: dict, freeze: dict) -> st
         "前传负载和 CSI 年龄按等长轨迹取平均。顺序解码器的 CSI 列先对每步的 P95 取时间平均，"
         "论文版 MAPPO 则先在每条轨迹内汇集年龄样本计算 P95。", "",
         "## 在仓库根目录复现", "",
-        "冻结的源码见 [source.zip](source.zip)，其中 94 个文件逐项对应 [freeze.json](freeze.json) 的 SHA-256。"
+        f"冻结的源码见 [source.zip](source.zip)，其中 {len(freeze['sources'])} 个文件逐项对应 [freeze.json](freeze.json) 的 SHA-256。"
         "复现时保留归档的原始换行。训练教师数据与已拟合的 ridge 参数分别来自 "
-        "[开发集教师数据](../development/causal-teacher-data.zip) 和[解码器归档](../development/sequential-credit/policies.zip)。", "",
+        "[开发集教师数据](https://github.com/Motifi/IICMS/blob/a6efa0f/reports/paper-mobile/development/causal-teacher-data.zip) 和"
+        "[解码器归档](https://github.com/Motifi/IICMS/blob/a6efa0f/reports/paper-mobile/development/sequential-credit/policies.zip)。", "",
         "```powershell",
         "python scripts/confirm_sequential_decoder.py freeze",
         "python scripts/confirm_sequential_decoder.py evaluate --jobs 3",
@@ -627,6 +641,18 @@ def export(run: Path, out: Path) -> None:
     out = out.resolve()
     require(out != run, "--out must not be the input run directory")
     freeze = read_json(run / "freeze.json")
+    source_dir = ROOT / "reports/paper-mobile/sequential-confirmation"
+    require(read_json(source_dir / "freeze.json") == freeze, "input differs from registered freeze")
+    source_zip = source_dir / "source.zip"
+    with zipfile.ZipFile(source_zip) as archive:
+        require(sorted(archive.namelist()) == sorted(freeze["sources"]), "archive member list differs")
+        for name, expected in freeze["sources"].items():
+            require(hashlib.sha256(archive.read(name)).hexdigest() == expected, f"archive differs: {name}")
+            require(hashlib.sha256((ROOT/name).read_bytes()).hexdigest() == expected, f"source differs: {name}")
+    for artifact in ("freeze.json", "source.zip"):
+        dest = out / artifact
+        if dest.exists() and dest.resolve() != (source_dir/artifact).resolve():
+            require(dest.read_bytes() == (source_dir/artifact).read_bytes(), f"output has different {artifact}")
     require(list(freeze.get("scenarios", ())) == list(SCENES), "freeze scenarios differ")
     require(list(freeze.get("seeds", ())) == list(SEEDS), "freeze seeds differ")
     require(list(freeze.get("speeds", ())) == list(SPEEDS), "freeze speeds differ")
@@ -643,16 +669,29 @@ def export(run: Path, out: Path) -> None:
     scenarios = learned_scenario_rows(learned) + baseline_scenario_rows(records)
     require(len(scenarios) == len(LEARNED) * len(SPEEDS) * len(SEEDS) * len(SCENES)
             + len(BASELINES) * len(SPEEDS) * len(SCENES), "scenario row count differs")
-    diagnostics = diagnostic_summary(scenarios)
+    diagnostics = diagnostic_summary(scenarios, freeze["anchors"])
     # Nothing is written before all checks above, including the summary match.
     out.mkdir(parents=True, exist_ok=True)
+    for artifact in ("freeze.json", "source.zip"):
+        if not (out/artifact).exists():
+            (out/artifact).write_bytes((source_dir/artifact).read_bytes())
     (out / "summary.json").write_text(
         json.dumps(summaries, indent=2, ensure_ascii=False) + "\n", encoding="utf8")
     write_csv(out / "scenarios.csv", SCENARIO_FIELDS, scenarios)
     write_csv(out / "diagnostics-by-speed.csv", tuple(diagnostics[0]), diagnostics)
     write_csv(out / "learning-curves.csv", CURVE_FIELDS, curves)
     write_figures(out, rates, curves, summaries)
-    (out / "report.md").write_text(report_text(summaries, rates, records, freeze), encoding="utf8")
+    timing = ["", "## 本机每 400 个环境步的训练耗时", "",
+              "各方法取四档速度、五个种子、每条训练曲线 24 次更新的平均值。"
+              "本次固定取最后一步，未进行中途选模或为选模追加评估轨迹。"
+              "CPU 负责策略和 NumPy 无线仿真，实验单元并发运行，表中为每个单元的实测墙钟秒数。",
+              "", "| 方法 | rollout 秒 | PPO 更新秒 |", "|---|---:|---:|"]
+    for actor in LEARNED:
+        actor_rows = [r for r in curves if r["actor"] == actor]
+        roll, update = [np.mean([r[k] for r in actor_rows]) for k in ("rollout_seconds", "update_seconds")]
+        timing.append(f"| {LABELS[actor]} | {roll:.2f} | {update:.2f} |")
+    (out / "report.md").write_text(report_text(summaries, rates, records, freeze) +
+                                   "\n".join(timing) + "\n", encoding="utf8")
     print(f"wrote {out / 'report.md'}")
 
 

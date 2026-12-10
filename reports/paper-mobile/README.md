@@ -1,5 +1,13 @@
 # Paper-aligned mobile cell-free study
 
+## Frozen sequential decoder
+
+[Independent test report](sequential-confirmation/report.md) · [Six-policy AP figure](sequential-confirmation/sum-rate-vs-aps.pdf) · [Six-policy speed figure](sequential-confirmation/sum-rate-vs-speed-six-policies.pdf) · [Speed figure with causal search](sequential-confirmation/sum-rate-vs-speed.pdf) · [Training budget comparison](development/sequential-budget/report.md)
+
+On five fresh training seeds and twenty independent test scenes, the sequential Transformer beats the paper MAPPO in all 400 paired trajectories. Its gain over the matched sequential MLP is 2.09, 0.71, 0.29 and 3.45 Mbps. The slope interval includes zero. The centralized causal search has the highest mean at every speed. Reconstruct the primary intervals directly from the published scenario CSV with `python scripts/verify_sequential_report.py`.
+
+## Earlier flat-policy confirmation
+
 [AP-count and user-speed figures with six policies](figure-sweeps/README.md)
 
 [Independent test report](confirmation-92f8eaafc694/report.md) · [Sum rate and paired gain](confirmation-92f8eaafc694/sum-rate-and-gain.pdf) · [Training curves](confirmation-92f8eaafc694/training-curves.png) · [Diagnostic scene table](confirmation-92f8eaafc694/diagnostics/scenarios.csv) · [Development measurements](development/README.md)
