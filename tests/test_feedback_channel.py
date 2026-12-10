@@ -1,10 +1,21 @@
 import unittest
 from types import SimpleNamespace
 import numpy as np
-from scripts.paper_feedback_channel import nc_projection_scale,apply_scale
+from scripts.paper_feedback_channel import nc_projection_scale,apply_scale,condition_on_previous_pilot
 
 
 class FeedbackChannelTests(unittest.TestCase):
+    def test_pilot_retention_keeps_innovation_and_separates_direction_from_norm(self):
+        est=np.array([1j,0j,1+0j,0j]).reshape(2,1,1,2)
+        past=np.array([0j,2j]).reshape(1,1,2)
+        actual=.5*est+3
+        retained=np.array([True,False]).reshape(2,1,1)
+        for norm_only in (True,False):
+            new,tx=condition_on_previous_pilot(est,actual,past,retained,np.array([.25]),norm_only=norm_only)
+            np.testing.assert_array_equal(new[0,0,0],[2j,0j] if norm_only else [0j,2j])
+            np.testing.assert_array_equal(new[1],est[1])
+            np.testing.assert_allclose(tx-.5*new,actual-.5*est)
+
     def test_only_leakage_from_single_nc_beam_updates_nonserved_links(self):
         serving=np.array([[1,1,0],[0,1,0],[0,0,1]],bool)
         gain=np.ones((3,3))

@@ -28,3 +28,15 @@ def nc_projection_scale(report,previous_gain,antennas,step_seconds,keep,states):
 def apply_scale(estimate,actual,scale,rho2):
     correction=(scale[None,:,:,None]-1)*estimate
     return estimate+correction,actual+np.sqrt(rho2)[None,:,None,None]*correction
+
+
+def condition_on_previous_pilot(estimate,actual,past_at_current_gain,retained,rho2,*,norm_only):
+    """Offline information diagnostic with a previous AP-local pilot, outside the slow report."""
+    if norm_only:
+        norm=np.linalg.norm(estimate,axis=-1,keepdims=True)
+        direction=np.divide(estimate,norm,out=np.zeros_like(estimate),where=norm>0)
+        replacement=direction*np.linalg.norm(past_at_current_gain,axis=-1,keepdims=True)
+    else:
+        replacement=past_at_current_gain
+    change=np.where(retained[...,None],replacement-estimate,0)
+    return estimate+change,actual+np.sqrt(rho2)[None,:,None,None]*change

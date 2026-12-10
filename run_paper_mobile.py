@@ -19,7 +19,7 @@ COMMON = dict(env_name='IICMSMobility', scenario_name='PaperMobile', algorithm_n
               n_training_threads=1, log_interval=1, vec_env='dummy')
 
 
-def run_cell(folder, stage, speed, actor, seed, steps, execution, *, panel=None):
+def run_cell(folder, stage, speed, actor, seed, steps, execution, *, panel=None, experiment_prefix=None):
     if panel is None:
         panel = (90450, 1, 'diagnostic') if stage == 'smoke' else (90500, 8, 'validation')
     seed_start, episodes, phase = panel
@@ -30,7 +30,7 @@ def run_cell(folder, stage, speed, actor, seed, steps, execution, *, panel=None)
                 or previous['evaluation_phase'] != phase or previous['config']['num_env_steps'] != steps):
             raise ValueError(f'Cached cell has a different panel or budget: {cell}')
         return previous
-    name = f'{folder.name}_v{speed}_{actor}_s{seed}'
+    name = f'{experiment_prefix or folder.name}_v{speed}_{actor}_s{seed}'
     settings = COMMON | execution | dict(experiment_name=name, paper_actor=actor, seed=seed, ue_speed=speed,
                              num_env_steps=steps, episode_length=4 if stage == 'smoke' else 200,
                              n_rollout_threads=1 if stage == 'smoke' else 2,

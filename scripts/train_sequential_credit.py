@@ -200,7 +200,7 @@ def cell(v,seed,actor,w,b,teacher,steps,*,train_backbone=False,center_updates=Fa
 
 
 @torch.inference_mode()
-def evaluate(e,v,seed,actor,net,center,w,b,adapter):
+def evaluate(e,v,seed,actor,net,center,w,b,adapter,*,diagnostics=False):
     scores=[]
     enc=np.eye(9,dtype=np.float32)
     peer=w[-20:]
@@ -212,6 +212,9 @@ def evaluate(e,v,seed,actor,net,center,w,b,adapter):
         anchor=resolve_fixed_action(env,ANCHORS[v])[1]
         order_rng=np.random.default_rng([71104,sid])
         total=changed=0.
+        if diagnostics:
+            counts=np.zeros(9,dtype=int)
+            radio={k:0. for k in ("air_sum_rate_mbps","data_fronthaul_mbps","csi_age_p95_ms","fronthaul_service_utilization")}
         for _ in range(200):
             ap=report_features(core)
             base=base_scores(net,center,w,b,obs,ap)
@@ -219,9 +222,20 @@ def evaluate(e,v,seed,actor,net,center,w,b,adapter):
                                   base,peer,adapter)
             changed+=np.count_nonzero(actions[0]!=anchor)
             obs,_,_,infos=env.step(enc[actions[0]])
+            if diagnostics:
+                executed=[item["joint_action_index"] for item in infos]
+                np.testing.assert_array_equal(executed,actions[0])
+                counts+=np.bincount(executed,minlength=9)
+                for k in radio:
+                    radio[k]+=core._last_step_summary[k]
             total+=sum(i["inst_rate"] for i in infos)/1e6
         scores.append(dict(speed=v,train_seed=seed,actor=actor,scenario=sid,digest=scene["initial_state_digest"],
                            rate_mbps=total/200,nonanchor_decisions=int(changed)))
+        if diagnostics:
+            if counts.sum()!=6000:
+                raise ValueError("Incomplete joint action counts")
+            scores[-1].update(joint_action_counts=dict(zip(core.action_names,counts.tolist(),strict=True)),
+                              **{k:value/200 for k,value in radio.items()})
     return scores
 
 
