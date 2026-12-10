@@ -198,7 +198,7 @@ def command_for(name: str, kind: str, run_dir: Path, fixed: str | None, aps: int
 
 
 def evaluate_group(name: str, kind: str, run_dir: Path, fixed: str | None, aps: int,
-                   jobs_dir: Path) -> tuple[str, str, list[dict] | None, str]:
+                   jobs_dir: Path, seed: int = SEED_USED) -> tuple[str, str, list[dict] | None, str]:
     out_dir = jobs_dir / f"{name}_{aps}"
     out_dir.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
@@ -215,6 +215,8 @@ def evaluate_group(name: str, kind: str, run_dir: Path, fixed: str | None, aps: 
                                        or "cannot be evaluated zero-shot" in detail) else "failed"
             return name, str(aps), None, f"{status}: {detail}"
         payload = read_json(out_dir / "run1.json")
+        if int(payload["config"]["seed"]) != seed:
+            raise CollectorError("training seed differs from requested checkpoint")
         scenarios = payload.get("scenarios") or []
         if len(scenarios) != len(SCENES):
             return name, str(aps), None, f"failed: expected {len(SCENES)} scenarios, got {len(scenarios)}"
@@ -237,7 +239,7 @@ def evaluate_group(name: str, kind: str, run_dir: Path, fixed: str | None, aps: 
                 return name, str(aps), None, f"failed: invalid rate at scene {scene}"
             rows.append({
                 "policy": name, "policy_kind": kind, "aps": aps, "speed_mps": SPEED,
-                "scene": scene, "seed": SEED_USED, "training_seed": SEED_USED,
+                "scene": scene, "seed": seed, "training_seed": seed,
                 "horizon": HORIZON, "objective_seconds": OBJECTIVE_SECONDS,
                 "digest": digest, "jt_dedup_mbps": sum_rate, "sum_rate_mbps": sum_rate,
                 "data_fronthaul_mbps": float(scenario.get("data_fronthaul_mbps", sum_rate)),

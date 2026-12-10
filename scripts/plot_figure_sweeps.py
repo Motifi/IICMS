@@ -65,26 +65,32 @@ def speed_points():
     return points
 
 
-def ap_points():
+def ap_points(all_seeds=False):
     names={"transformer":"transformer","matched_mlp":"track_mlp","paper_mappo":"original",
            "fixed_CB_L5":"CB_L5","fixed_JT_L2":"JT_L2","fixed_NC":"NC"}
     reg=json.loads((OUT/"ap-registration.json").read_text(encoding="utf-8-sig"))
     rows=read_csv(OUT/"ap-scenes.csv")
     if not reg["completed"] or len(rows)!=240:
         raise ValueError("Incomplete AP sweep")
+    if all_seeds:
+        added=read_csv(OUT/"ap-additional-seeds.csv")
+        if len(added)!=480:
+            raise ValueError("Incomplete additional trained-policy sweep")
+        rows.extend(added)
     digests={}
     grids={}
     for r in rows:
         ap,sid,seed=int(r["aps"]),int(r["scene"]),int(r["training_seed"])
         if (float(r["speed_mps"]),int(r["num_ues"]),int(r["antennas_per_ap"]),float(r["bandwidth_mhz"]),
-            int(r["horizon"]),float(r["objective_seconds"]),seed)!=(15,30,4,20,200,100,101):
+            int(r["horizon"]),float(r["objective_seconds"]))!=(15,30,4,20,200,100):
             raise ValueError("Inconsistent AP sweep protocol")
         policy=names[r["policy"]]
         cells=grids.setdefault((ap,policy),{})
         if (seed,sid) in cells or r["digest"]!=digests.setdefault((ap,sid),r["digest"]):
             raise ValueError("Duplicate or unpaired trajectory")
         cells[seed,sid]=float(r["jt_dedup_mbps"])
-    return [dict(x=ap,policy=p,**summary(grids[ap,p],range(90500,90508),(101,)))
+    return [dict(x=ap,policy=p,**summary(grids[ap,p],range(90500,90508),
+                (101,211,307,419,523) if all_seeds and p in ("original","track_mlp","transformer") else (101,)))
             for ap in (10,20,30,40,50) for p in LABELS]
 
 
@@ -123,11 +129,14 @@ def render(points,stem,xlabel,subtitle):
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("axis",choices=("speed","aps"))
+    parser.add_argument("axis",choices=("speed","aps","aps-five-seeds"))
     args=parser.parse_args()
     if args.axis=="speed":
         render(speed_points(),"sum-rate-vs-speed","用户速度（m/s）",
                "30 AP · 30 UE · 各速度单独训练 · 5 个训练种子 × 20 个测试场景")
-    else:
+    elif args.axis=="aps":
         render(ap_points(),"sum-rate-vs-aps","AP 数量",
                "30 UE · 15 m/s · 冻结 30 AP 训练权重 · 1 个训练种子 × 8 个开发场景")
+    else:
+        render(ap_points(True),"sum-rate-vs-aps-five-seeds","AP 数量",
+               "30 UE · 15 m/s · 冻结 30 AP 训练权重 · 5 个训练种子 × 8 个开发场景")
