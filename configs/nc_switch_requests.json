@@ -1,0 +1,11 @@
+{
+  "scope": "Mixed-mode semantics sensitivity. The reference defines NC MRT and describes neighboring APs suppressing leakage for a CB UE. The receiver-request variant overrides MRT only for background streams whose serving AP received an explicit CB protection request. This is a model extension.",
+  "scenarios": [528000,528019],
+  "speed_mps": 15,
+  "horizon": 200,
+  "setting": "Same development per-AP capacity and per-UE demand as nc-switch-development-v1. A common fast layer for every policy in either interpretation.",
+  "modes": ["paper_stream","honor_receiver_requests"],
+  "policies": ["NC","CB_L5","strong1_CB_L2","strong1_CB_L5","weak1_CB_L2","weak1_CB_L5","strong3_CB_L2","weak3_CB_L5"],
+  "checks": "Within each seed share actual/estimated channels and geometry. Compare L2/L5 single-UE counterfactuals on the same predecision all-NC states, independent of policy feedback. Log actual payload front-haul and the extra beam updates; control signaling is not priced in the prototype.",
+  "interpretation": "No training, no hyperparameter search, no model is chosen on these truth outcomes. Keeping both mixed-mode contracts distinguishes simulator semantics from architecture performance."
+}
