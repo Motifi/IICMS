@@ -110,7 +110,7 @@ def ap_points(all_seeds=False):
     return points
 
 
-def render(points,stem,xlabel,subtitle):
+def render(points,stem,xlabel,subtitle,*,out=OUT):
     plt.rcParams.update({"font.family":"sans-serif","font.sans-serif":["Microsoft YaHei","SimHei","DejaVu Sans"],
                          "axes.unicode_minus":False,"pdf.fonttype":42})
     fig,ax=plt.subplots(figsize=(8.15,5.05))
@@ -135,9 +135,9 @@ def render(points,stem,xlabel,subtitle):
     ax.legend(loc="lower left",bbox_to_anchor=(0,1.01),ncol=3,fontsize=9,columnspacing=2.3,
               handlelength=2.8,frameon=False,borderaxespad=0)
     for ext in ("png","pdf"):
-        fig.savefig(OUT/f"{stem}.{ext}",dpi=190,bbox_inches="tight",pad_inches=.17)
+        fig.savefig(out/f"{stem}.{ext}",dpi=190,bbox_inches="tight",pad_inches=.17)
     plt.close(fig)
-    with (OUT/f"{stem}-points.csv").open("w",newline="",encoding="utf8") as stream:
+    with (out/f"{stem}-points.csv").open("w",newline="",encoding="utf8") as stream:
         writer=csv.DictWriter(stream,fieldnames=list(points[0]))
         writer.writeheader()
         writer.writerows(points)
