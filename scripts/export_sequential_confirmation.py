@@ -562,6 +562,9 @@ def report_text(summaries: dict, rates: dict, records: dict, freeze: dict) -> st
         "- `paired-gains.pdf/png`：Transformer 相对两种 MAPPO 对照的增益与配对 95% 区间",
         "- `scenarios.csv` 的九个动作列记录每场 6000 次 UE 决策的模式和对应簇规模计数。", "",
         "## 在仓库根目录复现", "",
+        "冻结的源码见 [source.zip](source.zip)，其中 94 个文件逐项对应 [freeze.json](freeze.json) 的 SHA-256。"
+        "复现时保留归档的原始换行。训练教师数据与已拟合的 ridge 参数分别来自 "
+        "[开发集教师数据](../development/causal-teacher-data.zip) 和[解码器归档](../development/sequential-credit/policies.zip)。", "",
         "```powershell",
         "python scripts/confirm_sequential_decoder.py freeze",
         "python scripts/confirm_sequential_decoder.py evaluate --jobs 3",
