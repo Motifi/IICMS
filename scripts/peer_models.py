@@ -3,7 +3,8 @@ import math
 import torch
 from torch import nn
 from scripts.peer_tokens import PeerActor
-from utils.paper_observation import FEATURES
+from scripts.peer_light import INDEPENDENT, LIGHT
+from utils.paper_observation import FEATURES, MAX_AP
 
 
 class UserLinear(nn.Module):
@@ -20,15 +21,16 @@ class UserLinear(nn.Module):
 
 class PaperBank(nn.Module):
     """Section IV two-layer MLP, current observation only, one actor and critic per UE."""
-    def __init__(self, critic=False):
+    def __init__(self, critic=False, kind='paper'):
         super().__init__()
         self.critic = critic
-        self.layers = nn.Sequential(UserLinear(FEATURES*(30 if critic else 1),32),nn.ReLU(),
+        self.inputs = FEATURES + (MAX_AP if not critic and kind in LIGHT else 0)
+        self.layers = nn.Sequential(UserLinear(self.inputs*(30 if critic else 1),32),nn.ReLU(),
                                     UserLinear(32,32),nn.ReLU(),UserLinear(32,1 if critic else 9))
 
     def forward(self, x):
-        if x.ndim!=3 or x.shape[1:]!=(30,FEATURES):
-            raise ValueError('Expected batches of 30 current paper observations')
+        if x.ndim!=3 or x.shape[1:]!=(30,self.inputs):
+            raise ValueError(f'Expected batches of 30 observations of width {self.inputs}')
         if self.critic:
             x = x.flatten(1)[:,None,:].expand(-1,30,-1)
         out = self.layers(x)
@@ -36,8 +38,8 @@ class PaperBank(nn.Module):
 
 
 def make_actor(kind):
-    if kind == 'paper':
-        return PaperBank()
+    if kind in INDEPENDENT:
+        return PaperBank(kind=kind)
     return PeerActor(kind)
 
 

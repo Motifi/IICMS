@@ -64,7 +64,8 @@ drawn without replacement from 76000–85999. Counterfactual training uses
 86000–86095 with the last 16 layouts reserved for estimating local gains and
 choosing the transfer margin. They are training diagnostics. The four familiar
 engineering seeds belong to `dev`. `calibration` uses 74440–74447 and
-`validation` uses 74800–74807. No blind panel is exposed by these commands.
+`validation` uses 74800–74807. Only the separate confirmation driver below
+uses the independent panel.
 
 The driver checks power, streams, fronthaul budgets and JT delivery on the
 constituent microsteps. Each assessment checks model
@@ -122,3 +123,97 @@ demonstration generator use the same margin and identical weights. Seeds
 optimization noise while keeping the demonstration bank fixed. Average
 over training seeds within a layout before resampling layouts. Runs on the
 same physical path are correlated.
+
+## Small adaptations of the independent MLP
+
+The original reference remains available as `paper`. The following adaptations
+each keep 30 separate two-layer, 32-unit ReLU policies and the original bank of
+centralized critics with 330 inputs. Both keep the 9-way mode and L decision.
+The actor grows from 1,737 to 1,897 parameters per user. These adaptations
+also use corrected demonstrations and the team reward for comparability with
+the enhanced actors. Report them separately from the original reward fit.
+
+* `paper_load` appends the number of UEs ranking each AP first, divided by
+  the stream limit of four, to the eleven original observations.
+* `paper_gain` also replaces each of the five distances with the logarithm
+  of the slow-gain SNR, in units of 40 dB. The controller derives these
+  measurements from the latest arrived report. This avoids requiring live
+  CSI. Neither method includes any new charge for dispatching observations
+  to UEs. The comparison assumes inference at the controller.
+
+The main ablation changes only actor input relative to the team-trained
+independent reference. Repeat with 48 imitation epochs to see whether the
+independent networks benefit from more exposure to the same data. Each
+independent actor sees one UE sampled from a joint observation per example.
+Shared policies see all 30. The longer warmup gives the independent actor
+three times as many imitation updates. It does not change its on-policy
+budget or the number of teacher simulations. The separate shared MLP and
+Transformer comparison keeps identical pretraining and PPO budgets.
+
+Run the commands below after generating the teacher, intervention model,
+reference trajectories and three shared-policy fits above.
+
+```powershell
+$d = 'analysis_outputs/peer-control-development-v1'
+$l = 'analysis_outputs/peer-light-v1'
+$common = @('--credit',"$d/credit-v2",'--updates','12','--workers','8','--length','20','--period','10','--ppo-epochs','3','--lr','0.0001','--critic-lr','0.001','--reward','team')
+python -B scripts/peer_train.py --root "$l/paper_load-827" --kinds paper_load --seed 827 --epochs 16 @common
+foreach ($epochs in 16,48) {
+    $suffix = if ($epochs -eq 16) { '' } else { '-48' }
+    $paths = @()
+    foreach ($seed in 827,137,431) {
+        $run = "$l/paper_gain-$seed$suffix"
+        python -B scripts/peer_train.py --root $run --kinds paper_gain --seed $seed --epochs $epochs @common
+        $paths += "$run/paper_gain/final.pt"
+    }
+    python -B scripts/peer_assess.py --root "$l/val-gain$suffix" --split validation --reference "$d/val-reference" --jobs 12 --models @paths
+}
+python -B scripts/peer_assess.py --root "$l/dev-827" --jobs 8 --reference "$d/controls" --models "$l/paper_load-827/paper_load/final.pt" "$l/paper_gain-827/paper_gain/final.pt"
+python -B scripts/peer_assess.py --root "$l/dev-48" --jobs 8 --reference "$d/controls" --models "$l/paper_gain-827-48/paper_gain/final.pt" "$l/paper_gain-827-48/paper_gain/init.pt"
+```
+
+## Independent confirmation
+
+`configs/peer_confirm.json` registers 20 fresh 100-second trajectories with
+seeds 26121301–26121320. The independent panel is for a single comparison
+after validation. Freeze the adapted policy kind and warmup budget before
+launching it. Record the frozen digest. Keep the same root to resume. The
+driver checks source, training metadata, teacher hashes and final weights.
+It reruns no completed trajectory, recomputes the measured quantities from
+stored traces and rejects path, source or configuration mismatches.
+
+For each layout, the driver evaluates all three training seeds for the
+Transformer, the independent adaptation and the matched shared MLP. It also
+evaluates strong greedy, the directly deployed correction, RSSI-DC and
+RSSI-SC. The primary contrasts are Transformer minus adapted MAPPO, adapted
+MAPPO minus greedy, and greedy minus each RSSI policy. Keep the direct
+correction and matched shared encoder as separate controls, including when
+they beat a primary comparator. The primary throughput is delivered system
+Mbps averaged over all windows. The SC baseline freezes AP identity throughout
+motion. Its weakness is specific to that convention.
+
+The paired analysis uses 50,000 crossed bootstrap replicates. Resample layout
+columns and training-seed rows with replacement while keeping methods paired.
+Deterministic controls have one observation per layout. The individual 95%
+intervals are marginal and conditional on a common demonstration bank. Three
+training seeds give limited precision for training variability. The two flags
+in `comparison.json` distinguish positive point estimates from positive lower
+bounds across all primary contrasts.
+
+The confirmation candidate is the independent `paper_gain` actor with
+48 imitation epochs. This budget was introduced after inspecting the
+16-epoch validation results. Before opening the independent panel, check
+that validation has positive paired mean differences for all four primary
+contrasts, and that the independent actor beats greedy on average within
+each training seed. Do not replace a final checkpoint by a warmup checkpoint
+after looking at either panel. For this comparison, retain the 16-epoch
+shared Transformer and dense actors and all controls even if their ordering
+differs from the hypothesis. Run the following commands only after the
+development checks.
+
+```powershell
+$f = 'analysis_outputs/peer-light-v1/confirm'
+python -B scripts/peer_confirm.py freeze --root $f --light paper_gain --light-epochs 48
+python -B scripts/peer_confirm.py run --root $f --jobs 16
+python -B scripts/peer_confirm.py verify --root $f
+```

@@ -10,7 +10,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts import peer_control as control
-from scripts.peer_features import tokens
+from scripts.peer_light import KINDS, observe
 import numpy as np
 import torch
 
@@ -21,7 +21,7 @@ def read(path):
 
 def source_hashes():
     return control.sources(Path(__file__), *(ROOT/'scripts'/name for name in
-                           ('peer_models.py', 'peer_features.py', 'peer_tokens.py')))
+                           ('peer_models.py', 'peer_features.py', 'peer_tokens.py', 'peer_light.py')))
 
 
 def describe_models(paths, override, steps):
@@ -31,7 +31,7 @@ def describe_models(paths, override, steps):
         path = path.resolve(strict=True)
         checkpoint = torch.load(path, map_location='cpu', weights_only=True)
         kind = checkpoint['kind']
-        if kind not in ('paper', 'dense', 'attention') or path.parent.name != kind or 'actor' not in checkpoint:
+        if kind not in KINDS or path.parent.name != kind or 'actor' not in checkpoint:
             raise ValueError(f'Invalid actor checkpoint at {path}')
         training_period = checkpoint['period']
         period = training_period if override is None else override
@@ -99,10 +99,9 @@ def run(task):
     actor = make_actor(spec['kind'])
     actor.load_state_dict(torch.load(path, map_location='cpu', weights_only=True)['actor'], strict=True)
     actor.eval()
-    observe = control.original_obs if spec['kind'] == 'paper' else tokens
 
     def predict(c):
-        logits = actor(torch.from_numpy(observe(c)).unsqueeze(0))
+        logits = actor(torch.from_numpy(observe(c, spec['kind'])).unsqueeze(0))
         if logits.shape != (1, 30, len(control.NAMES)) or not torch.isfinite(logits).all():
             raise ValueError('Invalid actor logits')
         return logits[0].argmax(-1).numpy()

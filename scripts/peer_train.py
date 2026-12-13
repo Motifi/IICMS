@@ -10,13 +10,10 @@ from contextlib import contextmanager
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from scripts.peer_control import OUT, Window, original_obs, sources, write, digest
-from scripts.peer_features import tokens
+from scripts.peer_light import INDEPENDENT, KINDS, SHARED, actor_inputs, observe
 import numpy as np
 
-KINDS = ('paper','dense','attention')
-
-
-def trajectory_worker(pipe, panel, period, count, use_extra):
+def trajectory_worker(pipe, panel, period, count, kind):
     try:
         while True:
             seed = pipe.recv()
@@ -25,7 +22,8 @@ def trajectory_worker(pipe, panel, period, count, use_extra):
             sim = Window(panel, seed, count*period)
             try:
                 for step in range(count):
-                    pipe.send((original_obs(sim.c), tokens(sim.c) if use_extra else None))
+                    raw = original_obs(sim.c)
+                    pipe.send((raw, None if kind == 'paper' else observe(sim.c, kind, raw)))
                     action = pipe.recv()
                     if action is None:
                         return
@@ -42,14 +40,14 @@ def trajectory_worker(pipe, panel, period, count, use_extra):
 
 
 @contextmanager
-def workers(args, extra):
+def workers(args, kind):
     ctx = mp.get_context('spawn')
     members = []
     try:
         for _ in range(args.workers):
             front, back = ctx.Pipe()
             proc = ctx.Process(target=trajectory_worker,
-                args=(back,args.panel,args.period,args.length,extra), daemon=True)
+                args=(back,args.panel,args.period,args.length,kind), daemon=True)
             proc.start()
             back.close()
             members.append((front,proc))
@@ -164,11 +162,13 @@ def warmup(actor, kind, args):
             not set(meta['seeds'])<=set(range(75000,76000)) or digest(filename)!=completed['sha256']):
         raise ValueError('Teacher protocol mismatch')
     with np.load(filename) as data:
-        x = torch.as_tensor(data['paper' if kind=='paper' else 'features'],device=args.device)
+        raw = data['paper'] if kind in INDEPENDENT else None
+        features = data['features'] if kind != 'paper' or args.credit is not None else None
+        x = torch.as_tensor(actor_inputs(kind, raw, features), device=args.device)
         y = torch.as_tensor(data['actions'],device=args.device)
         if args.credit is not None:
             from scripts.peer_credit import improved_labels
-            labels = improved_labels(args.credit, meta, data['features'], data['actions'], args.margin)
+            labels = improved_labels(args.credit, meta, features, data['actions'], args.margin)
             write(args.root/kind/'credit.json',dict(margin=args.margin,
                     revised=float(np.mean(labels!=data['actions'])),
                     counts=np.bincount(labels.ravel(),minlength=9).tolist()))
@@ -184,7 +184,7 @@ def warmup(actor, kind, args):
         totals = torch.zeros(2,device=args.device)
         for ix in torch.randperm(len(x),generator=rng).split(64):
             # Sample exchangeable UE orderings for each independent policy.
-            if kind=='paper':
+            if kind in INDEPENDENT:
                 idx = torch.randint(30,(len(ix),30),generator=rng)
                 rows = ix[:,None]
                 data,labels = x[rows,idx],y[rows,idx]
@@ -222,7 +222,7 @@ def train(args,kind,seeds):
     save('init',0)
     print(kind,'warm',warm[-1:] or 'none',flush=True)
     history = []
-    with workers(args,kind!='paper') as pipes:
+    with workers(args,kind) as pipes:
         for i in range(args.updates):
             batch = sample(actor,critic,kind,pipes,seeds[i],args)
             stats = update(actor,critic,optim,voptim,batch,args,kind)
@@ -240,7 +240,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--root',type=Path,required=True)
     p.add_argument('--teacher',type=Path,default=OUT/'teacher')
-    p.add_argument('--kinds',nargs='+',choices=KINDS,default=list(KINDS))
+    p.add_argument('--kinds',nargs='+',choices=KINDS,default=['paper', *SHARED])
     p.add_argument('--device',choices=('cpu','cuda'),default='cuda')
     p.add_argument('--panel',choices=('main','stress'),default='main')
     p.add_argument('--reward',choices=('paper','team'),default='paper')
@@ -271,7 +271,7 @@ def main():
     args.root.mkdir(parents=True,exist_ok=False)
     seeds = np.random.default_rng(args.seed).choice(np.arange(76000,86000),size=(args.updates,args.workers),
                                                     replace=False).tolist()
-    code = (Path(__file__), *[ROOT/f'scripts/peer_{f}.py' for f in ('features','models','tokens','teach')])
+    code = (Path(__file__), *[ROOT/f'scripts/peer_{f}.py' for f in ('features','models','tokens','teach','light')])
     if args.credit is not None:
         code += (ROOT/'scripts/peer_credit.py',ROOT/'scripts/peer_interventions.py')
     hashes = sources(*code)
