@@ -1,0 +1,126 @@
+{
+  "protocol": "motion-stages-v1",
+  "metric": "time average delivered UE sum Mbps, deterministic",
+  "physical": "configs/peer_csi.json main",
+  "period": 10,
+  "training": {
+    "demonstrations": [
+      27600000,
+      27600199
+    ],
+    "credit_check": [
+      27600200,
+      27600239
+    ],
+    "speeds": [
+      0,
+      3,
+      5,
+      10,
+      15,
+      20,
+      25,
+      30
+    ],
+    "ppo_pool": [
+      27610000,
+      27619999
+    ],
+    "seeds": [
+      827,
+      137,
+      431
+    ],
+    "selection": "fixed final, all training seeds",
+    "warm_epochs": 16,
+    "updates": 12,
+    "workers": 8,
+    "length": 20,
+    "critic": "peer_models.make_critic",
+    "reward": "team/600",
+    "actions": 9
+  },
+  "pilot": {
+    "seeds": [
+      827
+    ],
+    "dev": [
+      87501,
+      87509,
+      87519,
+      87520
+    ],
+    "speeds": [
+      3,
+      15,
+      30
+    ],
+    "steps": 500,
+    "epochs": 10,
+    "updates": 4
+  },
+  "development": {
+    "speeds": [
+      0,
+      3,
+      10,
+      15,
+      20,
+      30
+    ],
+    "steps": 500,
+    "layouts": [
+      87501,
+      87509,
+      87519,
+      87520
+    ]
+  },
+  "validation": {
+    "pool": [
+      27620000,
+      27620999
+    ],
+    "speeds": [
+      3,
+      15,
+      30
+    ],
+    "rule": "Before using blind layouts require positive paired means vs matched MLP, adapted MAPPO and greedy at 3, 15 and 30 m/s on independent-of-training development validation, and at 15 m/s no decline exceeding 1% vs spatial TF. Retain all failed arms."
+  },
+  "blind": {
+    "layouts": [
+      27630000,
+      27630019
+    ],
+    "steps": 10000,
+    "speeds": [
+      3,
+      10,
+      15,
+      20,
+      30
+    ],
+    "methods": [
+      "st",
+      "mlp",
+      "attention",
+      "dense",
+      "paper_gain",
+      "greedy",
+      "rssi-dc",
+      "corrected-greedy"
+    ],
+    "primary": [
+      "st - mlp",
+      "st - paper_gain",
+      "st - greedy"
+    ],
+    "change": "30 minus 3 m/s within each paired contrast",
+    "bootstrap": {
+      "type": "paired crossed percentile conditional on bank, marginal 95%",
+      "seed": 261214,
+      "repetitions": 50000
+    }
+  }
+}
