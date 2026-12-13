@@ -50,6 +50,7 @@ python -B scripts/peer_study.py --jobs 14
 python -B scripts/peer_study.py --kind pilot --methods CB_L2 CB_L5 --jobs 4
 python -B scripts/peer_study.py --kind local --methods CB_L2 CB_L5 --jobs 4
 python -B scripts/peer_summary.py --controls
+python -B scripts/peer_cadence.py --jobs 16
 python -B scripts/peer_counterfactual.py --background greedy
 python -B scripts/peer_counterfactual.py --background gap
 ```
@@ -61,6 +62,14 @@ to below 10 dB it chooses CB-L2, and otherwise it chooses NC. The centralized
 greedy comparator ranks upgrades against NC by modeled net rate and reserves
 reported capacity, streams and protection slots in one pass. Its information
 set is larger than an individual actor's. It does not observe future channels.
+
+The cadence check starts from the same per-UE greedy decision as the 10 ms
+reference. It either keeps each user's mode and L throughout the trajectory
+or refreshes them every 50 ms from its own reported state. AP membership
+continues to follow the Top-L ranking in all cases. This comparison separates
+decision frequency from user heterogeneity. It cannot establish the value of
+planning ahead, since the policies are all myopic. Use a fresh output root.
+The default is `analysis_outputs/physical-peer-cadence-v1/`.
 
 The offline diagnostic samples 12 UE-time pairs per scene over six seconds.
 Hold the other 29 users' actions fixed on both steps and replay a shared
