@@ -15,7 +15,7 @@ except Exception:
 import numpy as np
 from pathlib import Path
 import json
-from config import get_config
+from config import PEER_DEFAULTS, get_config
 from envs.env_wrappers import make_vec_env
 
 def make_train_worker(all_args, rank):
@@ -71,6 +71,9 @@ def parse_args(args, parser):
     parser.add_argument('--num_landmarks', type=int, default=3)
     parser.add_argument('--num_agents', type=int, default=30, help='number of players')
     all_args = parser.parse_known_args(args)[0]
+    if all_args.radio_model != 'physical' or all_args.action_space != 'discrete':
+        if any(getattr(all_args, key) != default for key, default in PEER_DEFAULTS.items()):
+            raise ValueError('Peer CSI settings require radio_model=physical and discrete actions')
     if all_args.paper_actor:
         if all_args.original_mappo or all_args.radio_model != 'paper':
             raise ValueError('paper_actor requires the paper radio model and its flat joint policy')
@@ -158,7 +161,7 @@ def main(args):
     project_root_path = Path(__file__).resolve().parent
     tracked_sources = ['config.py', 'evaluate_iicms.py', 'envs/env_core.py', 'envs/env_iicms_mobile.py', 'envs/env_wrappers.py', 'algorithms/algorithm/r_actor_critic.py', 'algorithms/algorithm/r_mappo.py', 'algorithms/algorithm/rMAPPOPolicy.py', 'algorithms/utils/transformer.py', 'algorithms/utils/act.py', 'algorithms/utils/popart.py', 'utils/numpy_torch.py', 'utils/runtime_env.py', 'utils/valuenorm.py', 'utils/shared_buffer.py', 'utils/separated_buffer.py', 'utils/policy_evaluation.py', 'utils/util.py', 'algorithms/utils/mlp.py', 'runner/shared/env_runner.py', 'runner/shared/base_runner.py', 'runner/separated/env_runner.py', 'runner/separated/base_runner.py']
     source_hashes = {}
-    tracked_sources.extend(('train_main.py', 'algorithms/utils/paper_actor.py', 'utils/paper_observation.py', 'envs/paper_downlink.py', 'envs/paper_reward.py', 'utils/training_state.py', 'utils/causal_greedy.py', 'envs/physical_downlink.py', 'envs/fronthaul.py', 'utils/channel_api.py'))
+    tracked_sources.extend(('train_main.py', 'algorithms/utils/paper_actor.py', 'utils/paper_observation.py', 'envs/paper_downlink.py', 'envs/paper_reward.py', 'utils/training_state.py', 'utils/causal_greedy.py', 'envs/physical_downlink.py', 'envs/fronthaul.py', 'envs/peer_csi.py', 'utils/channel_api.py'))
     for rel in tracked_sources:
         path = project_root_path / rel
         if path.exists():

@@ -1,0 +1,17 @@
+{
+  "protocol": "physical-peer-csi-v1",
+  "engineering_seeds": [87501,87509,87519,87520],
+  "panels": {"main":[70,130], "stress":[45,95]},
+  "common": {
+    "num_aps":30,"num_agents":30,"antennas_per_ap":4,"ap_min_distance":50.0,"map_size":1000.0,
+    "cluster_sizes":"2,3,4,5","cluster_action_mode":"topk","cluster_policy":"dynamic",
+    "radio_model":"physical","mobility":"rwp","ue_speed":15.0,"slot_dt":0.01,"objective_horizon":10000,
+    "pathloss_model":"classic","csi_aging":1,"carrier_ghz":1.9,"radio_block_ms":2.5,
+    "max_ap_streams":4,"rate_mapping":"gap_capped","downlink_data_fraction":0.75,
+    "pilot_symbols":10,"pilot_symbol_us":35.7,"fronthaul_latency_ms":0.25,"processing_ms":0.15,
+    "traffic_mbps":80,"fronthaul_queue":1,"fronthaul_buffer_s":0.1,"jt_combining":"coherent",
+    "peer_csi":"matrix","peer_prefetch_ms":20,"peer_equal_power":1,"peer_max_protections":2,
+    "obs_frames":4,"obs_include_xy":1,"obs_neighbor_ues":3,"obs_ap_competition":1,
+    "reward_mode":"team_rate","qos_penalty_weight":0.0
+  }
+}

@@ -3,6 +3,15 @@ from dataclasses import fields
 
 from envs.physical_downlink import PhysicalParameters
 
+PEER_OPTIONS = {
+    'peer_csi': (('off', 'matrix', 'pilot', 'local'), 'physical AP coordination and CSI representation'),
+    'peer_prefetch_ms': (None, 'per-user payload prefetch window in ms (0 disables the cap)'),
+    'peer_equal_power': ((0, 1), 'split each AP power budget equally among transmitting streams'),
+    'peer_max_protections': (None, 'maximum simultaneous CB protections per AP'),
+}
+PEER_DEFAULTS = {name: getattr(PhysicalParameters, name) for name in PEER_OPTIONS}
+
+
 def get_config():
     parser = argparse.ArgumentParser(description='onpolicy', formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--paper_states', type=int, default=16)
@@ -14,7 +23,9 @@ def get_config():
     physical = parser.add_argument_group('physical downlink and fronthaul')
     for option in fields(PhysicalParameters):
         choices = {'csi_precoder': ('stale', 'predict'), 'jt_combining': ('coherent', 'power')}.get(option.name)
-        physical.add_argument(f'--{option.name}', type=type(option.default), default=option.default, choices=choices)
+        choices, description = PEER_OPTIONS.get(option.name, (choices, None))
+        physical.add_argument(f'--{option.name}', type=type(option.default), default=option.default,
+                              choices=choices, help=description)
     parser.add_argument('--action_space', type=str, default='discrete', choices=['discrete', 'continuous'], help='动作空间：discrete 或 continuous')
     parser.add_argument('--num_aps', type=int, default=30, help='AP 数量')
     parser.add_argument('--antennas_per_ap', type=int, default=4, help='每个 AP 的天线数（论文取 4）')
