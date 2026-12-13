@@ -11,6 +11,7 @@ normalize_thread_environment()
 import numpy as np
 import torch
 from algorithms.algorithm.rMAPPOPolicy import RMAPPOPolicy
+from config import PEER_DEFAULTS, PEER_OPTIONS
 from envs.env_iicms_mobile import IICMSMobileDiscreteActionEnv
 from envs.physical_downlink import PhysicalParameters
 from utils.causal_greedy import greedy_actions
@@ -109,7 +110,25 @@ def checkpoint_paths(run_dir: Path, role: str, num_agents: int, separate_policy:
     return paths
 
 def canonical_env_config(config: dict) -> dict:
-    return {key: config.get(key) for key in ENV_PROTOCOL_KEYS if key in config}
+    values = {key: config[key] for key in ENV_PROTOCOL_KEYS if key in config}
+    # Preserve the original protocol ID when old checkpoints omit all peer defaults.
+    peer = {key: values.pop(key, default) for key, default in PEER_DEFAULTS.items()}
+    if peer != PEER_DEFAULTS:
+        values.update(peer)
+    return values
+
+def add_peer_overrides(parser):
+    for key, (choices, description) in PEER_OPTIONS.items():
+        parser.add_argument(f'--{key}_override', type=type(PEER_DEFAULTS[key]),
+                            choices=choices, help=description)
+
+def apply_peer_overrides(config, args):
+    overrides = {key: getattr(args, f'{key}_override') for key in PEER_OPTIONS
+                 if getattr(args, f'{key}_override') is not None}
+    if config.get('radio_model') != 'physical':
+        if overrides or any(config.get(key, default) != default for key, default in PEER_DEFAULTS.items()):
+            raise ValueError('Peer CSI settings require radio_model=physical')
+    config.update(overrides)
 
 def initial_state_digest(env) -> str:
     core = env.env
@@ -158,10 +177,12 @@ def main() -> None:
     parser.add_argument('--csi_aging_override', type=int, choices=(0, 1), help='switch between ideal and causal CSI')
     parser.add_argument('--csi_precoder_override', choices=('stale', 'predict'), help='compare aged and predicted CSI')
     parser.add_argument('--out', default='results_eval_iicms')
+    add_peer_overrides(parser)
     args = parser.parse_args()
     run_dir = Path(args.run_dir)
     config_path = run_dir / 'config.json'
     config = json.loads(config_path.read_text(encoding='utf-8'))
+    apply_peer_overrides(config, args)
     config.setdefault('cluster_sizes', '2,3,5')
     config.setdefault('cluster_policy', 'dynamic')
     for key in ('ue_speed', 'fronthaul_latency_ms', 'csi_aging', 'csi_precoder'):
@@ -390,7 +411,7 @@ def main() -> None:
     source_files = (
         'utils/causal_greedy.py', 'algorithms/utils/transformer.py',
         'envs/env_core.py', 'envs/env_iicms_mobile.py', 'envs/physical_downlink.py',
-        'envs/fronthaul.py', 'utils/channel_api.py', 'evaluate_iicms.py',
+        'envs/fronthaul.py', 'envs/peer_csi.py', 'utils/channel_api.py', 'config.py', 'evaluate_iicms.py',
         'algorithms/algorithm/r_actor_critic.py', 'algorithms/utils/act.py',
     )
     if config.get('radio_model') == 'paper':

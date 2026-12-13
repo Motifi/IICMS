@@ -8,6 +8,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from config import PEER_DEFAULTS
+
 
 BUFFER_FIELDS = ('obs', 'share_obs', 'rnn_states', 'rnn_states_critic', 'masks',
                  'bad_masks', 'active_masks', 'available_actions')
@@ -58,6 +60,18 @@ def inherit_history(runner, previous, steps):
             (Path(runner.log_dir) / name).write_text(json.dumps(rows, indent=2), encoding='utf8')
 
 
+def validate_resume_config(runner, saved):
+    ignored = {'experiment_name', 'save_training_state', 'resume_training_state', 'model_dir'}
+    if not runner.use_linear_lr_decay:
+        ignored.add('num_env_steps')
+    # Old simulator snapshots predate peer CSI. They can resume only with the
+    # original defaults, even if a new command line requests a different model.
+    current = PEER_DEFAULTS | vars(runner.all_args)
+    for key, value in (PEER_DEFAULTS | saved).items():
+        if key not in ignored and (key not in current or current[key] != value):
+            raise ValueError(f'Incompatible resume configuration: {key}')
+
+
 def restore_state(runner):
     # Trusted local checkpoints contain complete simulators and their RNGs.
     path = Path(runner.all_args.resume_training_state).resolve()
@@ -66,12 +80,7 @@ def restore_state(runner):
     stride = runner.episode_length * runner.n_rollout_threads
     if steps % stride or steps > runner.num_env_steps:
         raise ValueError('Checkpoint must precede the target at a complete update boundary')
-    ignored = {'experiment_name', 'save_training_state', 'resume_training_state', 'model_dir'}
-    if not runner.use_linear_lr_decay:
-        ignored.add('num_env_steps')
-    for key, value in state['config'].items():
-        if key not in ignored and getattr(runner.all_args, key) != value:
-            raise ValueError(f'Incompatible resume configuration: {key}')
+    validate_resume_config(runner, state['config'])
     if runner.all_args.use_valuenorm and not state.get('normalizer'):
         raise ValueError('Exact resume requires saved ValueNorm moments. This checkpoint has none.')
     for name in ('actor', 'critic', 'actor_optimizer', 'critic_optimizer'):
