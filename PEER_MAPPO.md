@@ -92,7 +92,12 @@ python -B scripts/peer_train.py --root "$d/warm-827" @train
 python -B scripts/peer_train.py --root "$d/credit-827" --credit "$d/credit-v2" @train
 python -B scripts/peer_assess.py --root "$d/paired" --reference "$d/controls" --jobs 8 --models "$d/original-827/paper/final.pt" "$d/warm-827/attention/final.pt" "$d/credit-827/attention/final.pt" "$d/credit-827/dense/final.pt" "$d/credit-827/paper/final.pt"
 python -B scripts/peer_control.py --root "$d/val-reference" --split validation --jobs 8 --policies greedy:10 rssi-dc:10 rssi-sc:10
+python -B scripts/peer_teacher_eval.py --root "$d/val-teacher" --reference "$d/val-reference" --credit "$d/credit-v2" --jobs 8
 python -B scripts/peer_assess.py --root "$d/paired-validation" --reference "$d/val-reference" --split validation --jobs 8 --models "$d/credit-827/attention/final.pt" "$d/credit-827/dense/final.pt" "$d/original-long827/paper/final.pt"
+foreach ($seed in 137,431) {
+    python -B scripts/peer_train.py --root "$d/credit-$seed" --credit "$d/credit-v2" --kinds attention dense --epochs 16 --updates 12 --workers 8 --length 20 --period 10 --ppo-epochs 3 --lr 0.0001 --critic-lr 0.001 --reward team --seed $seed
+    python -B scripts/peer_assess.py --root "$d/replica-$seed" --split validation --reference "$d/val-reference" --jobs 8 --models "$d/credit-$seed/attention/final.pt" "$d/credit-$seed/dense/final.pt"
+}
 python -m unittest discover -s tests -v
 ```
 
@@ -107,3 +112,13 @@ optimization attempt. Only the dense/attention pair in the same arm controls
 the observation, training scenes, action head, learning rates and budget.
 Comparing a warm actor with an uninitialized one includes the cost of the
 teacher trajectories and offline interventions.
+
+The centralized corrected comparator uses the greedy assignment and the
+trained intervention estimator at each decision. This additional control
+measures whether deploying a learned correction directly would suffice. It
+has global information and uses no future samples. Its estimator and the
+demonstration generator use the same margin and identical weights. Seeds
+137 and 431 vary actor/critic initialization, training trajectories and
+optimization noise while keeping the demonstration bank fixed. Average
+over training seeds within a layout before resampling layouts. Runs on the
+same physical path are correlated.
