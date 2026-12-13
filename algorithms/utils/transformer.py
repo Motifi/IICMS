@@ -177,7 +177,9 @@ class TemporalAPBase(nn.Module):
                                        args.tf_dropout, batch_first=True, norm_first=True,
                                        activation='relu' if args.use_ReLU else 'gelu')
             for _ in range(args.tf_n_layers)])
-        self.out = nn.Sequential(nn.LayerNorm(width), nn.Linear(width, args.hidden_size))
+        self.keep_ap_ranks = getattr(args, 'tf_temporal_readout', 1) == 2
+        out_width = width * (1 + self.slots - self.start) if self.keep_ap_ranks else width
+        self.out = nn.Sequential(nn.LayerNorm(out_width), nn.Linear(out_width, args.hidden_size))
 
     def track_mask(self, tokens, valid):
         # Static AP coordinates are identical across observations of the same AP.
@@ -204,4 +206,10 @@ class TemporalAPBase(nn.Module):
         present[:, readout] = True
         for layer in self.layers:
             sequence = layer(sequence, src_key_padding_mask=~present)
+        if self.keep_ap_ranks:
+            # Retain one feature vector per rank: a change at the second AP
+            # affects all Top-L decisions, a change at the fifth only L=5.
+            aps = sequence[:, readout + self.start:]
+            aps = aps.masked_fill(~valid[:, -1, self.start:, None], 0.)
+            return self.out(torch.cat((sequence[:, readout], aps.flatten(1)), dim=1))
         return self.out(sequence[:, readout])

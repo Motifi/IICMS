@@ -233,22 +233,40 @@ class CompareSequentialBudgetsTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "calibrated"):
                     study.registration()
 
-    def test_real_protocol_matches_the_published_frozen_decoder(self):
+    def test_published_decoder_is_intact_and_live_code_drift_invalidates_reuse(self):
         try:
             frozen = study.protocol()
         except FileNotFoundError as error:
             self.skipTest(f"frozen decoder inputs are unavailable: {error}")
         if not study.DECODER_LOCK.is_file():
             self.skipTest("published frozen decoder register is unavailable")
+        # The decoder manifest hashes every Python file in envs/ and utils/,
+        # including later experiments. Preserve the original register and
+        # check it against the independently stored budget study.
+        published = study.read(study.DECODER_LOCK)
+        archived = study.read(study.REPORT / "registration.json")
+        self.assertTrue(archived["decoder_source"]["frozen_freeze_matches_protocol"])
+        self.assertEqual(archived["decoder_source"]["frozen_freeze_sha256"], study.digest(study.DECODER_LOCK))
+        self.assertEqual(archived["frozen_sha256"], study.canonical(published))
+        self.assertEqual(archived["code_sha256"], study.canonical(archived["code"]))
+        self.assertEqual(published["sources"], {p: archived["code"][p] for p in published["sources"]})
+        self.assertEqual({k: v for k, v in frozen.items() if k != "sources"},
+                         {k: v for k, v in published.items() if k != "sources"})
         registration = study.registration()
-        self.assertTrue(registration["decoder_source"]["frozen_freeze_matches_protocol"])
+        self.assertEqual(registration["decoder_source"]["frozen_freeze_matches_protocol"], frozen == published)
+        for path, value in frozen["sources"].items():
+            self.assertEqual(value, study.digest(ROOT / path))
         self.assertEqual(registration["common"], frozen["common"])
         self.assertEqual(registration["settings"],
                          {actor: frozen["settings"][actor] for actor in study.ACTORS})
         self.assertEqual(registration["frozen_sha256"], study.canonical(frozen))
         self.assertEqual(registration["code"]["scripts/compare_sequential_budgets.py"],
                          study.digest(Path(study.__file__)))
-        self.assertEqual(study.protocol(), json.loads(study.DECODER_LOCK.read_text(encoding="utf-8-sig")))
+        if frozen != published:
+            with TemporaryDirectory() as temp, patch.object(study, "STUDY", Path(temp)):
+                (Path(temp) / "freeze.json").write_text(json.dumps(archived), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "Frozen registration differs"):
+                    study.locked()
 
     def test_conflicting_registration_is_never_overwritten(self):
         with TemporaryDirectory() as temp, self.patched(temp):

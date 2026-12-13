@@ -7,6 +7,7 @@ from dataclasses import dataclass, fields
 import numpy as np
 
 from envs.fronthaul import ControlLink, PayloadQueues
+from envs.peer_csi import exchange, protection_weights, quantize_iq
 from utils.channel_api import DopplerFading
 
 
@@ -33,6 +34,10 @@ class PhysicalParameters:
     rate_mapping: str = 'gap_capped'
     sinr_gap_db: float = 3.0
     max_se_bps_hz: float = 8.0
+    peer_csi: str = 'off'
+    peer_prefetch_ms: float = 0.
+    peer_equal_power: int = 0
+    peer_max_protections: int = 2
 
     @classmethod
     def from_args(cls, args) -> PhysicalParameters:
@@ -46,7 +51,7 @@ class PhysicalParameters:
         nonnegative = (
             self.shadow_sigma_db, self.fronthaul_latency_ms, self.processing_ms,
             self.coordination_bytes, self.telemetry_bytes, self.traffic_mbps, self.ap_phase_std_deg,
-            self.sinr_gap_db,
+            self.sinr_gap_db, self.peer_prefetch_ms,
         )
         if not all(np.isfinite(value) and value > 0 for value in positive):
             raise ValueError('Radio, pilot, shadow correlation and CSI lifetime parameters must be positive')
@@ -60,6 +65,10 @@ class PhysicalParameters:
             raise ValueError('downlink_data_fraction must be in (0, 1]')
         if self.rate_mapping not in ('gap_capped', 'shannon'):
             raise ValueError('Unknown link rate mapping')
+        if self.peer_csi not in ('off', 'local', 'matrix', 'pilot') or self.peer_equal_power not in (0, 1):
+            raise ValueError('Unknown peer CSI or power mode')
+        if not isinstance(self.peer_max_protections, (int, np.integer)) or self.peer_max_protections < 1:
+            raise ValueError('peer_max_protections must be a positive integer')
 
     def spectral_efficiency(self, sinr):
         """Information bits per data resource, before the common DL time fraction."""
@@ -210,6 +219,7 @@ class JointCSI:
     estimate: np.ndarray
     error: np.ndarray
     beta: np.ndarray
+    edges: np.ndarray | None = None
 
 
 class PhysicalDownlink:
@@ -226,6 +236,7 @@ class PhysicalDownlink:
         if not np.isfinite(buffer_s) or buffer_s < 0.0 or (retain_payload and buffer_s == 0.0):
             raise ValueError('Retaining payload requires a positive buffer duration')
         self.bandwidth = bandwidth
+        self.antennas = antennas
         self.power = power
         self.step_s = step_s
         self.aging = aging
@@ -271,6 +282,11 @@ class PhysicalDownlink:
         groups = np.argmax(self.pilot_assignment, axis=1)
         weight = beta / pilot_variance[:, groups]
         estimate = (weight[..., None] * pilot_signal[:, groups]).astype(np.complex64)
+        if self.parameters.peer_csi == 'pilot':
+            # Receivers know the slow gains and the pilot map in this ablation.
+            self.peer_estimates = (weight[..., None] * quantize_iq(pilot_signal)[:, groups]).astype(np.complex64)
+        elif self.parameters.peer_csi != 'off':
+            self.peer_estimates = quantize_iq(estimate)
         return estimate, beta * (1.0 - weight)
 
     def _predict(self, estimate, error, beta_pilot, age):
@@ -325,7 +341,9 @@ class PhysicalDownlink:
             usable = pending & same_cluster & (report.ready <= tx)
             if usable.any():
                 age = tx - report.sample_time
-                if not self.aging or report.sample_time == pilot_time:
+                if report.edges is not None:
+                    estimate = self._predict(report.estimate, report.error, report.beta, age) if self.aging else (report.estimate, report.error)
+                elif not self.aging or report.sample_time == pilot_time:
                     estimate = local_prediction
                 else:
                     estimate = self._predict(report.estimate, report.error, report.beta, age)
@@ -364,8 +382,16 @@ class PhysicalDownlink:
         # Future pilot reports are serialized up front for fronthaul accounting.
         # Only the prefix through this pilot can be ready at its block midpoint.
         report_limits = []
+        peer = self.parameters.peer_csi
         for index, schedule in enumerate(schedules):
-            self._send_joint_csi(schedule, pilot_times[index], estimate[index], error[index], beta[index])
+            if peer == 'off':
+                self._send_joint_csi(schedule, pilot_times[index], estimate[index], error[index], beta[index])
+            else:
+                shared = exchange(schedule, peer, pilot_times[index], self)
+                if shared is not None:
+                    jt, ready, edges = shared
+                    self.joint_csi.append(JointCSI(pilot_times[index], ready, jt, self.peer_estimates[index],
+                                                   error[index], beta[index], edges))
             report_limits.append(len(self.joint_csi))
 
         control_bits = self.downlink.usage(cutoffs)
@@ -395,6 +421,9 @@ class PhysicalDownlink:
         previous_discard = self.payload.discarded.copy()
         previous_buffer = self.payload.buffered_by_ap
         traffic = np.full(ue_count, self.parameters.traffic_mbps * 1e6 * self.block_s)
+        target = self.parameters.traffic_mbps * 1e3 * self.parameters.peer_prefetch_ms
+        cb_requests = cb_ready = 0
+        cb_age = 0.
         # Full eligibility and the configured cluster determine an admission order.
         # Reuse only decisions with the exact same order, report readiness and queues' ready mask.
         admissions = {}
@@ -402,7 +431,11 @@ class PhysicalDownlink:
         self._correlations.clear()
         for index, schedule in enumerate(schedules):
             offered += self.payload.reconfigure(schedule.serving)
-            block_offered, block_sent = self.payload.send(traffic, payload_bits[index])
+            offered_ue = traffic
+            if target > 0:
+                resident = (self.payload.pending + self.payload.at_radio).max(axis=1)
+                offered_ue = np.minimum(traffic, np.maximum(target - resident, 0.))
+            block_offered, block_sent = self.payload.send(offered_ue, payload_bits[index])
             offered += block_offered
             sent += block_sent
             active = self.payload.ready_bits() > 1e-9
@@ -428,7 +461,15 @@ class PhysicalDownlink:
             serving = schedule.serving & active[:, None]
             local_transmissions = serving & (schedule.mode != 0)[:, None]
             protection = schedule.protect & active[:, None] & local_transmissions.any(axis=0)
+            if peer != 'off' and protection.any():
+                protection, requests, ready_count, ages = protection_weights(
+                    self, schedule, serving, protection, tx_times[index], report_limits[index], local)
+                cb_requests += requests
+                cb_ready += ready_count
+                cb_age += ages
             beams = downlink_beams(local, local_error, serving, protection, joint, self.power, self.noise)
+            if self.parameters.peer_equal_power:
+                beams = unit_vector(beams) * np.sqrt(self.power / serving.sum(0).clip(min=1))[None, :, None]
             layout_key = (id(schedule), active.tobytes())
             if layout_key not in layouts:
                 layouts[layout_key] = StreamLayout.from_serving(serving)
@@ -498,6 +539,7 @@ class PhysicalDownlink:
             'fronthaul_csi_dl_bits': np.maximum(control_bits.sum(axis=0) - coordination, 0.0),
             'fronthaul_csi_ul_bits': np.maximum(ul_bits - telemetry_sent, 0.0),
             'cb_active_fraction': active_cb / self.blocks, 'ap_streams': ap_streams / self.blocks,
+            'peer_cb_requests': cb_requests, 'peer_cb_ready': cb_ready, 'peer_cb_age_sum_ms': 1000 * cb_age,
             'ap_power': ap_power / self.blocks, 'max_ap_power': max_ap_power, 'ap_interference': leakage / self.blocks,
             'applied_mode_shares': used_modes / self.blocks, 'applied_mode': self.schedule.mode.copy(),
             'transmitting_mode_shares': transmitting_modes / self.blocks,
