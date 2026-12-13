@@ -1,0 +1,20 @@
+{
+  "protocol": "peer-light-confirm-v2",
+  "panel": "main",
+  "steps": 10000,
+  "period": 10,
+  "execution": "deterministic",
+  "seeds": [
+    26121301, 26121302, 26121303, 26121304, 26121305,
+    26121306, 26121307, 26121308, 26121309, 26121310,
+    26121311, 26121312, 26121313, 26121314, 26121315,
+    26121316, 26121317, 26121318, 26121319, 26121320
+  ],
+  "training": [827, 137, 431],
+  "rssi": [1.0, 20.0],
+  "margin": 1.0,
+  "bootstrap": {"repetitions": 50000, "seed": 261213},
+  "checkpoint": "final",
+  "metric": "mean delivered system Mbps over all 1000 decisions",
+  "primary": [["attention","light"],["light","greedy"],["greedy","rssi-dc"]]
+}
