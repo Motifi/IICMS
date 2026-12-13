@@ -1,4 +1,5 @@
 """Negative controls for the independent physical panel. Never evaluate a held-out scene."""
+import csv
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -19,10 +20,14 @@ class ConfirmationTest(TestCase):
 
     def test_registry_blocks_substitutions(self):
         confirm.check_protocol(self.cfg)
+        self.assertEqual(confirm.FIXED, ('greedy', 'rssi-dc'))
+        self.assertEqual(self.cfg['primary'], [['attention','light'], ['light','greedy'],
+                                              ['greedy','rssi-dc']])
+        old_pairs = self.cfg['primary'] + [['greedy','rssi-sc']]
         for key, value in [('seeds', [74800]*20), ('training',[137,431,827]),
                            ('execution','sampled'),('rssi',[1.,5.]),('checkpoint','init'),
-                           ('primary',[]), ('period',5), ('steps',100)]:
-            with self.subTest(key=key), self.assertRaises(ValueError):
+                           ('primary',[]),('primary',old_pairs), ('period',5), ('steps',100)]:
+            with self.subTest(key=key,value=value), self.assertRaises(ValueError):
                 confirm.check_protocol({**self.cfg,key:value})
 
     def test_frozen_source_and_config(self):
@@ -72,8 +77,15 @@ class ConfirmationTest(TestCase):
                         sum_rate_mbps=float(s+confirm.policies(cfg).index(n)))
         with patch.object(confirm,'validate_row',side_effect=good):
             result = confirm.summarize(self.root,cfg)
-        self.assertEqual(result['methods']['paper_gain']['by_seed_mbps'],[74799.5,74802.5,74805.5])
+        self.assertEqual(result['methods']['paper_gain']['by_seed_mbps'],[74798.5,74801.5,74804.5])
         self.assertEqual(result['methods']['greedy']['by_layout_mbps'],[74795.,74796.])
+        self.assertEqual(set(result['methods']), {'attention', 'paper_gain', 'dense',
+                                                 'greedy', 'corrected-greedy', 'rssi-dc'})
+        self.assertEqual(len(result['comparisons']), 8)
+        with (self.root/'paired.csv').open(encoding='utf8', newline='') as stream:
+            header = next(csv.reader(stream))
+        self.assertEqual(header, ['layout','greedy','rssi-dc','corrected-greedy',
+                                  *(m['policy'] for m in models)])
         self.assertFalse(result['primary_means_positive'])
         def bad(folder,cfg,n,s):
             result=good(folder,cfg,n,s)

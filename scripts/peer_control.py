@@ -21,7 +21,7 @@ NAMES = ['JT_L2','JT_L3','JT_L4','JT_L5','CB_L2','CB_L3','CB_L4','CB_L5','NC']
 PEAKS = ('power_w', 'streams', 'dl_ratio', 'ul_ratio', 'bit_error')
 DEV = tuple(CONF['engineering_seeds'])
 PANELS = dict(dev=DEV, calibration=tuple(range(74440, 74448)), validation=tuple(range(74800, 74808)))
-BASELINES = ('greedy', 'gap', 'rssi-sc', 'rssi-dc', 'idle', 'local')
+BASELINES = ('greedy', 'gap', 'rssi-dc', 'idle', 'local')
 
 
 def write(path, data):
@@ -60,9 +60,9 @@ def baseline(c, name, rssi=(1.,20.)):
     if name in ('greedy','gap'):
         return choose_actions(c, name)
     order = c._candidate_ap_order()
-    if name in ('rssi-sc','rssi-dc'):
-        if (c.cluster_policy == 'static') != (name == 'rssi-sc'):
-            raise ValueError('RSSI clustering does not match the policy')
+    if name == 'rssi-dc':
+        if c.cluster_policy != 'dynamic':
+            raise ValueError('RSSI-DC requires dynamic clustering')
         lo, hi = rssi
         if not 0 < lo <= hi:
             raise ValueError('Expected ordered positive RSSI thresholds')
@@ -130,7 +130,7 @@ class Window:
 def evaluate(root, panel, seed, policy, period, steps, predict):
     if steps <= 0 or period < 1 or steps % period:
         raise ValueError('Use a positive integer number of complete windows')
-    sim = Window(panel, seed, steps, policy == 'rssi-sc')
+    sim = Window(panel, seed, steps)
     try:
         rates, actions, loads = [], [], []
         for _ in range(steps//period):
@@ -183,7 +183,7 @@ def main():
     parser.add_argument('--panel',choices=CONF['panels'],default='main')
     parser.add_argument('--split',choices=PANELS,default='dev')
     parser.add_argument('--steps',type=int,default=10000)
-    parser.add_argument('--policies',nargs='+',default=['greedy:5','greedy:10','rssi-sc:10','rssi-dc:10'])
+    parser.add_argument('--policies',nargs='+',default=['greedy:5','greedy:10','rssi-dc:10'])
     parser.add_argument('--rssi',nargs=2,type=float,default=[1.,20.])
     parser.add_argument('--jobs',type=int,default=8)
     parser.add_argument('--root',type=Path,required=True)

@@ -70,7 +70,7 @@ def reference_rows(path, panel, split, steps):
         for seed in seeds:
             folder = path/f'{name}-{period}'/str(seed)
             row = read(folder/'run.json')
-            if (read(folder/'config.json') != control.settings(panel, seed, steps, name == 'rssi-sc')
+            if (read(folder/'config.json') != control.settings(panel, seed, steps)
                     or (row['policy'],row['period'],row['seed'],row['steps']) != (name,period,seed,steps)):
                 raise ValueError(f'Reference identity mismatch at {folder}')
             peaks = np.array([row['peaks'][k] for k in control.PEAKS])

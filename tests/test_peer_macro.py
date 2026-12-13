@@ -1,9 +1,14 @@
+from contextlib import redirect_stderr
+from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
 import numpy as np
 import torch
 
+from scripts import peer_control as control
 from scripts.peer_control import Window, baseline, original_obs
 from scripts.peer_models import make_actor, make_critic
 from scripts.peer_study import build, checked_step
@@ -57,16 +62,34 @@ class MacroDecisionTest(unittest.TestCase):
             np.testing.assert_array_equal(frame,original_obs(c))
             np.testing.assert_array_equal(actions,baseline(c,'rssi-dc'))
 
-    def test_rssi_static_holds_ap_identity(self):
-        sim = self.simulation(static=True)
-        c = sim.c
+    def test_dynamic_rssi_uses_the_latest_reported_ranking(self):
+        c = self.simulation().c
         order = c._candidate_ap_order().copy()
         c._radio_report.gain[:] = 1.
-        c._radio_report.gain[np.arange(30),order[:,0]] = np.tile([1.,100.,1000.],10)
-        np.testing.assert_array_equal(baseline(c,'rssi-sc'),np.tile([0,4,8],10))
+        c._radio_report.gain[np.arange(30),order[:,1]] = np.tile([2.,100.,1000.],10)
+        np.testing.assert_array_equal(c._candidate_ap_order()[:,0],order[:,1])
+        np.testing.assert_array_equal(baseline(c,'rssi-dc'),np.tile([0,4,8],10))
+        with self.assertRaises(ValueError):
+            baseline(c,'rssi-sc')
+
+    def test_static_rssi_is_not_an_allowed_policy(self):
+        self.assertEqual([n for n in control.BASELINES if n.startswith('rssi')],['rssi-dc'])
+        c = self.simulation(static=True).c
+        order = c._candidate_ap_order().copy()
+        c._radio_report.gain[:] = 1.
+        c._radio_report.gain[np.arange(30),order[:,1]] = 1000.
         np.testing.assert_array_equal(order,c._candidate_ap_order())
         with self.assertRaises(ValueError):
+            baseline(c,'rssi-sc')
+        with self.assertRaises(ValueError):
             baseline(c,'rssi-dc')
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)/'invalid'
+            argv = ['peer_control.py','--root',str(root),'--policies','rssi-sc:10']
+            with patch('sys.argv', argv), redirect_stderr(StringIO()), self.assertRaises(SystemExit) as err:
+                control.main()
+            self.assertEqual(err.exception.code, 2)
+            self.assertFalse(root.exists())
 
     def test_original_independent_mlp_and_central_value(self):
         actor = make_actor('paper')

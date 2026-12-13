@@ -17,7 +17,7 @@ import torch
 
 
 SPEC = ROOT / 'configs/peer_confirm.json'
-FIXED = ('greedy', 'rssi-dc', 'rssi-sc')
+FIXED = ('greedy', 'rssi-dc')
 DIRECT = 'corrected-greedy'
 DEFAULT_LIGHT = ROOT / 'analysis_outputs/peer-light-v1'
 read = assess.read
@@ -35,13 +35,13 @@ def sources():
 
 
 def check_protocol(cfg):
-    require(cfg['protocol'] == 'peer-light-confirm-v1' and cfg['panel'] == 'main'
+    require(cfg['protocol'] == 'peer-light-confirm-v2' and cfg['panel'] == 'main'
             and cfg['steps'] == 10000 and cfg['period'] == 10 and cfg['execution'] == 'deterministic'
             and cfg['training'] == [827, 137, 431] and cfg['checkpoint'] == 'final'
             and cfg['rssi'] == [1., 20.] and cfg['margin'] == 1.
             and cfg['seeds'] == list(range(26121301, 26121321)), 'Unregistered protocol')
     require(cfg['primary'] == [['attention', 'light'], ['light', 'greedy'],
-            ['greedy', 'rssi-dc'], ['greedy', 'rssi-sc']], 'Invalid primary comparisons')
+            ['greedy', 'rssi-dc']], 'Invalid primary comparisons')
 
 
 def check_training(folder, kind, seed, cfg, shared):
@@ -140,7 +140,7 @@ def evaluate(root, cfg, name, seed):
 def validate_row(folder, cfg, name, seed):
     """Recompute all reported metrics from the action, delivered-rate and load traces."""
     steps, period = cfg['steps'], cfg['period']
-    expected = control.settings(cfg['panel'],seed,steps,name == 'rssi-sc')
+    expected = control.settings(cfg['panel'],seed,steps)
     require(read(folder/'config.json') == expected, f'Mismatched radio at {folder}')
     r = read(folder/'run.json')
     require((r['policy'],r['seed'],r['period'],r['steps'],r['seconds']) ==
@@ -190,7 +190,9 @@ def execute(root, cfg, jobs):
                 print(f'{i}/{len(pending)} completed', flush=True)
 
 
-def summarize(root, cfg):
+def summarize(root, cfg, *, output=None):
+    """Write a derived comparison separately when the original run is archived."""
+    output = root if output is None else output
     rows = [validate_row(folder_for(root,cfg,n,s),cfg,n,s)
             for s in cfg['seeds'] for n in policies(cfg)]
     summary = control.summarize(rows,cfg['seeds'])
@@ -202,9 +204,9 @@ def summarize(root, cfg):
         rates[k] = [vector(f'{k}-{s}') for s in cfg['training']]
     stats = paired_statistics(rates,cfg['light'],**cfg['bootstrap'])
     stats.update(layouts=cfg['seeds'],training=cfg['training'],protocol=cfg['protocol'])
-    control.write(root/'summary.json',summary)
-    control.write(root/'comparison.json',stats)
-    with (root/'paired.csv').open('w',encoding='utf8',newline='') as f:
+    control.write(output/'summary.json',summary)
+    control.write(output/'comparison.json',stats)
+    with (output/'paired.csv').open('w',encoding='utf8',newline='') as f:
         out = csv.writer(f)
         out.writerow(['layout',*policies(cfg)])
         for i,s in enumerate(cfg['seeds']):

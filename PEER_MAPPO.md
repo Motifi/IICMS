@@ -3,8 +3,7 @@
 This is a development study layered on [the physical peer CSI protocol](PEER_CSI.md).
 Use the same 10 ms physical step, 2.5 ms blocks, continuous mobility and reported
 Top-L AP selection. A period of 10 holds the requested mode and L for 100 ms.
-Local AP membership can still change on each physical step. The static RSSI
-control freezes AP ranking for the full trajectory. All outputs are local.
+Local AP membership can change on each physical step. All outputs are local.
 
 ## Interpretation
 
@@ -50,10 +49,9 @@ Separate the following comparisons.
    training diagnostic cannot predict the joint policy's throughput.
 
 The greedy policy has access to global reported information. It estimates
-external costs and admits upgrades in descending net benefit. The RSSI rules
-use primary gain divided by the sum of other gains with linear thresholds 1
-and 20 and L=2. This is an implementation convention for RSSI+SC and RSSI+DC.
-With SC, even the serving AP remains tied to the initial ranking during motion.
+external costs and admits upgrades in descending net benefit. RSSI-DC uses
+primary gain divided by the sum of other gains with linear thresholds 1
+and 20 and L=2. It refreshes the ranking from the latest arrived report.
 The additional local rule tries JT-L2 when the second AP appears idle or is
 delivering only the requesting UE's data and chooses CB-L2 otherwise.
 
@@ -82,7 +80,7 @@ limited host RAM. The number of training workers affects the training budget.
 
 ```powershell
 $d = 'analysis_outputs/peer-control-development-v1'
-python -B scripts/peer_control.py --root "$d/controls" --jobs 16 --policies greedy:5 greedy:10 rssi-dc:10 rssi-sc:10 greedy:20 local:10
+python -B scripts/peer_control.py --root "$d/controls" --jobs 16 --policies greedy:5 greedy:10 rssi-dc:10 greedy:20 local:10
 python -B scripts/peer_teach.py --jobs 8
 python -B scripts/peer_train.py --root "$d/original-827" --kinds paper --updates 24 --workers 10 --length 20 --period 10 --ppo-epochs 5 --lr 0.002 --critic-lr 0.001 --reward paper
 python -B scripts/peer_train.py --root "$d/original-long827" --kinds paper --updates 96 --workers 8 --length 10 --period 10 --ppo-epochs 8 --lr 0.002 --critic-lr 0.001 --reward paper --entropy 0.001
@@ -92,7 +90,7 @@ $train = @('--kinds','attention','dense','paper','--epochs','16','--updates','12
 python -B scripts/peer_train.py --root "$d/warm-827" @train
 python -B scripts/peer_train.py --root "$d/credit-827" --credit "$d/credit-v2" @train
 python -B scripts/peer_assess.py --root "$d/paired" --reference "$d/controls" --jobs 8 --models "$d/original-827/paper/final.pt" "$d/warm-827/attention/final.pt" "$d/credit-827/attention/final.pt" "$d/credit-827/dense/final.pt" "$d/credit-827/paper/final.pt"
-python -B scripts/peer_control.py --root "$d/val-reference" --split validation --jobs 8 --policies greedy:10 rssi-dc:10 rssi-sc:10
+python -B scripts/peer_control.py --root "$d/val-reference" --split validation --jobs 8 --policies greedy:10 rssi-dc:10
 python -B scripts/peer_teacher_eval.py --root "$d/val-teacher" --reference "$d/val-reference" --credit "$d/credit-v2" --jobs 8
 python -B scripts/peer_assess.py --root "$d/paired-validation" --reference "$d/val-reference" --split validation --jobs 8 --models "$d/credit-827/attention/final.pt" "$d/credit-827/dense/final.pt" "$d/original-long827/paper/final.pt"
 foreach ($seed in 137,431) {
@@ -174,9 +172,12 @@ python -B scripts/peer_assess.py --root "$l/dev-48" --jobs 8 --reference "$d/con
 
 ## Independent confirmation
 
-`configs/peer_confirm.json` registers 20 fresh 100-second trajectories with
-seeds 26121301–26121320. The independent panel is for a single comparison
-after validation. Freeze the adapted policy kind and warmup budget before
+`configs/peer_confirm.json` specifies 20 independent 100-second layouts with
+seeds 26121301–26121320. Revision 2 reports a subset of the comparisons
+already evaluated at `d5ed44c`. These layouts have been used. Replaying them
+does not provide a new independent test. Keep the original frozen outputs
+unchanged and use their original revision for historical verification.
+Freeze the adapted policy kind and warmup budget before
 launching it. Record the frozen digest. Keep the same root to resume. The
 driver checks source, training metadata, teacher hashes and final weights.
 It reruns no completed trajectory, recomputes the measured quantities from
@@ -184,13 +185,13 @@ stored traces and rejects path, source or configuration mismatches.
 
 For each layout, the driver evaluates all three training seeds for the
 Transformer, the independent adaptation and the matched shared MLP. It also
-evaluates strong greedy, the directly deployed correction, RSSI-DC and
-RSSI-SC. The primary contrasts are Transformer minus adapted MAPPO, adapted
-MAPPO minus greedy, and greedy minus each RSSI policy. Keep the direct
+evaluates strong greedy, the directly deployed correction and RSSI-DC.
+The primary contrasts are Transformer minus adapted MAPPO, adapted
+MAPPO minus greedy, and greedy minus RSSI-DC. Keep the direct
 correction and matched shared encoder as separate controls, including when
 they beat a primary comparator. The primary throughput is delivered system
-Mbps averaged over all windows. The SC baseline freezes AP identity throughout
-motion. Its weakness is specific to that convention.
+Mbps averaged over all windows. The six methods yield 12 trajectories per
+layout and 240 trajectories in total.
 
 The paired analysis uses 50,000 crossed bootstrap replicates. Resample layout
 columns and training-seed rows with replacement while keeping methods paired.
@@ -203,7 +204,7 @@ bounds across all primary contrasts.
 The confirmation candidate is the independent `paper_gain` actor with
 48 imitation epochs. This budget was introduced after inspecting the
 16-epoch validation results. Before opening the independent panel, check
-that validation has positive paired mean differences for all four primary
+that validation has positive paired mean differences for all three primary
 contrasts, and that the independent actor beats greedy on average within
 each training seed. Do not replace a final checkpoint by a warmup checkpoint
 after looking at either panel. For this comparison, retain the 16-epoch
@@ -212,7 +213,7 @@ differs from the hypothesis. Run the following commands only after the
 development checks.
 
 ```powershell
-$f = 'analysis_outputs/peer-light-v1/confirm'
+$f = 'analysis_outputs/peer-light-v1/confirm-v2'
 python -B scripts/peer_confirm.py freeze --root $f --light paper_gain --light-epochs 48
 python -B scripts/peer_confirm.py run --root $f --jobs 16
 python -B scripts/peer_confirm.py verify --root $f

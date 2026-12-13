@@ -1,5 +1,5 @@
 {
-  "protocol": "peer-light-confirm-v1",
+  "protocol": "peer-light-confirm-v2",
   "panel": "main",
   "steps": 10000,
   "period": 10,
@@ -16,5 +16,5 @@
   "bootstrap": {"repetitions": 50000, "seed": 261213},
   "checkpoint": "final",
   "metric": "mean delivered system Mbps over all 1000 decisions",
-  "primary": [["attention","light"],["light","greedy"],["greedy","rssi-dc"],["greedy","rssi-sc"]]
+  "primary": [["attention","light"],["light","greedy"],["greedy","rssi-dc"]]
 }

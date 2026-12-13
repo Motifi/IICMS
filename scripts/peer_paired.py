@@ -5,7 +5,7 @@ import numpy as np
 
 
 N_SEEDS = 3
-BASELINES = ('greedy', 'corrected-greedy', 'rssi-dc', 'rssi-sc')
+BASELINES = ('greedy', 'corrected-greedy', 'rssi-dc')
 
 
 def _validate(rates, light):
@@ -60,7 +60,7 @@ def paired_statistics(rates, light, *, repetitions=50000, seed=261213):
     """Summarize deterministic throughput (Mbps), matching by input position.
 
     The three learned methods must have the same training seeds in row order.
-    All seven methods must share layout order. Pass one value per layout for
+    All methods must share layout order. Pass one value per layout for
     each untrained reference. Intervals are marginal two-sided 95% percentiles.
     A tie is not a win. A zero reference mean gives a null relative gain.
     """
@@ -70,8 +70,7 @@ def paired_statistics(rates, light, *, repetitions=50000, seed=261213):
     repetitions, seed = int(repetitions), int(seed)
     arrays = _validate(rates, light)
     n = arrays['attention'].shape[1]
-    primary = [('attention', light), (light, 'greedy'), ('greedy', 'rssi-dc'),
-               ('greedy', 'rssi-sc')]
+    primary = [('attention', light), (light, 'greedy'), ('greedy', 'rssi-dc')]
     pairs = primary + [('attention', 'dense'), ('attention', 'greedy'),
                        ('attention', 'corrected-greedy'), (light, 'corrected-greedy'),
                        ('dense', 'greedy')]

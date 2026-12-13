@@ -46,26 +46,30 @@ class PeerAssessTest(unittest.TestCase):
         seeds = (74799,)
         with patch.dict(control.PANELS, unit=seeds):
             cfg = dict(panel='main', split='unit', steps=2, execution='deterministic',
-                       protocol=control.PROTOCOL, seeds=seeds, policies=[['rssi-sc','1']])
+                       protocol=control.PROTOCOL, seeds=seeds, policies=[['rssi-dc','1']])
             control.write(self.root/'config.json',cfg)
             control.write(self.root/'source_sha256.json',control.sources())
-            ref = control.reference_task((self.root,'main',seeds[0],'rssi-sc',1,2,(1.,20.)))
+            ref = control.reference_task((self.root,'main',seeds[0],'rssi-dc',1,2,(1.,20.)))
             control.write(self.root/'summary.json',control.summarize([ref],seeds))
             rows = assess.reference_rows(self.root, 'main', 'unit', 2)
             self.assertEqual(rows, [ref])
+            control.write(self.root/'config.json',dict(cfg, policies=[['rssi-sc','1']]))
+            with self.assertRaisesRegex(ValueError, 'reference policy'):
+                assess.reference_rows(self.root, 'main', 'unit', 2)
+            control.write(self.root/'config.json',cfg)
             with self.assertRaisesRegex(ValueError, 'Different reference'):
                 assess.reference_rows(self.root, 'stress', 'unit', 2)
             with self.assertRaisesRegex(ValueError, 'Different reference'):
                 assess.reference_rows(self.root, 'main', 'unit', 4)
-            np.savez(self.root/'rssi-sc-1'/str(seeds[0])/'trace.npz',window_ue_mbps=np.ones((2,30)))
+            np.savez(self.root/'rssi-dc-1'/str(seeds[0])/'trace.npz',window_ue_mbps=np.ones((2,30)))
             with self.assertRaisesRegex(ValueError, 'reference rate trace'):
                 assess.reference_rows(self.root, 'main', 'unit', 2)
 
-    def test_all_three_actors_replay_deterministically_and_match_static_reference(self):
+    def test_all_three_actors_replay_deterministically_and_match_dynamic_reference(self):
         paths = [self.checkpoint('training', kind) for kind in ('paper','attention','dense')]
         specs = assess.describe_models(paths, None, 4)
         seed = 74799
-        ref = control.reference_task((self.root,'main',seed,'rssi-sc',1,4,(1.,20.)))
+        ref = control.reference_task((self.root,'main',seed,'rssi-dc',1,4,(1.,20.)))
         rows = []
         for spec in specs:
             a, b = [assess.run((self.root/tag,spec,seed,4)) for tag in ('a','b')]
@@ -76,7 +80,7 @@ class PeerAssessTest(unittest.TestCase):
         self.assertEqual(len(summary), 4)
         for row in rows:
             delta = row['sum_rate_mbps'] - ref['sum_rate_mbps']
-            paired = summary[row['policy']+'-2']['vs']['rssi-sc-1']
+            paired = summary[row['policy']+'-2']['vs']['rssi-dc-1']
             self.assertEqual(paired['mean_delta_mbps'],delta)
             self.assertEqual(paired['wins'],int(delta>0))
         with self.assertRaisesRegex(ValueError, 'Mismatched propagation'):
