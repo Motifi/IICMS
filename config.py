@@ -3,6 +3,15 @@ from dataclasses import fields
 
 from envs.physical_downlink import PhysicalParameters
 
+PEER_OPTIONS = {
+    'peer_csi': (('off', 'matrix', 'pilot', 'local'), 'physical AP coordination and CSI representation'),
+    'peer_prefetch_ms': (None, 'per-user payload prefetch window in ms (0 disables the cap)'),
+    'peer_equal_power': ((0, 1), 'split each AP power budget equally among transmitting streams'),
+    'peer_max_protections': (None, 'maximum simultaneous CB protections per AP'),
+}
+PEER_DEFAULTS = {name: getattr(PhysicalParameters, name) for name in PEER_OPTIONS}
+
+
 def get_config():
     parser = argparse.ArgumentParser(description='onpolicy', formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--paper_states', type=int, default=16)
@@ -14,7 +23,9 @@ def get_config():
     physical = parser.add_argument_group('physical downlink and fronthaul')
     for option in fields(PhysicalParameters):
         choices = {'csi_precoder': ('stale', 'predict'), 'jt_combining': ('coherent', 'power')}.get(option.name)
-        physical.add_argument(f'--{option.name}', type=type(option.default), default=option.default, choices=choices)
+        choices, description = PEER_OPTIONS.get(option.name, (choices, None))
+        physical.add_argument(f'--{option.name}', type=type(option.default), default=option.default,
+                              choices=choices, help=description)
     parser.add_argument('--action_space', type=str, default='discrete', choices=['discrete', 'continuous'], help='动作空间：discrete 或 continuous')
     parser.add_argument('--num_aps', type=int, default=30, help='AP 数量')
     parser.add_argument('--antennas_per_ap', type=int, default=4, help='每个 AP 的天线数（论文取 4）')
@@ -107,7 +118,8 @@ def get_config():
     parser.add_argument('--tf_dropout', type=float, default=0.0)
     parser.add_argument('--tf_pool', type=str, default='mean', choices=['mean', 'max', 'cls'])
     parser.add_argument('--actor_current_frame', type=int, choices=(0, 1), default=0)
-    parser.add_argument('--tf_temporal_readout', type=int, choices=(0, 1), default=0)
+    parser.add_argument('--tf_temporal_readout', type=int, choices=(0, 1, 2), default=0,
+                        help='0 standard, 1 aligned self token, 2 aligned self and ordered AP tokens')
     parser.add_argument('--save_training_state', action='store_true', help='Save exact shared MAPPO state at update boundaries')
     parser.add_argument('--resume_training_state', help='Resume a trusted local training_state.pt into a new run')
     parser.add_argument('--actor_temporal_context', type=str, default='history_mean', choices=('history_mean', 'current_frame', 'current_frame_balanced'), help="context used by mode and cluster-size heads: mean of all history tokens, or mean of the current frame's contextualized UE/AP tokens; balanced gives UE and AP contexts equal weight")
