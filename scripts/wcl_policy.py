@@ -32,6 +32,33 @@ def checked(path, sha):
 def resolve_actor(name, seed):
     if name in BASELINES + FIXED:
         return dict(name=name)
+    if name.startswith('adapt/'):
+        if not re.fullmatch(r'adapt/[a-zA-Z0-9_-]+/(st|mlp)',name):
+            raise ValueError('Invalid adapted control')
+        _,folder,kind = name.split('/')
+        root = STUDY/folder
+        metadata = read(root/'completed.json')
+        key = f'{seed}/{kind}/completed.json'
+        for f in ('config.json','source_sha256.json',key):
+            checked(root/f,metadata['hashes'][f])
+        info = read(root/key)
+        if info['kind']!=kind or info['seed']!=seed:
+            raise ValueError('Wrong adapted policy')
+        return dict(name=name,kind=kind,seed=seed,stage='final',fit_sha256=digest(root/'completed.json'),
+                    **checked(root/str(seed)/kind/'final.pt',info['sha256']))
+    if name.startswith('student/'):
+        if not re.fullmatch(r'student/[a-zA-Z0-9_-]+/(graph|dense)',name):
+            raise ValueError('Invalid student requested')
+        _,folder,kind = name.split('/')
+        root = STUDY/folder/kind
+        ref = read(root/'completed.json')
+        for k in ('config.json','source_sha256.json',f'{seed}/completed.json'):
+            checked(root/k,ref['hashes'][k])
+        meta = read(root/f'{seed}/completed.json')
+        if meta['kind']!=kind or meta['seed']!=seed or meta['selection']!='fixed final':
+            raise ValueError('Student mismatch')
+        return dict(name=name, kind=kind, seed=seed, fit_sha256=digest(root/'completed.json'),
+                    **checked(root/f'{seed}/final.npz',meta['sha256']))
     kind = name.removesuffix('_init').removeprefix('pair-')
     if kind not in ('mlp', 'st', 'gru', 'current', 'blind_speed'):
         raise ValueError(f'Unknown policy {name}')
@@ -101,6 +128,9 @@ def utility(path, sha):
 def actor_for(actor):
     if 'path' not in actor:
         return lambda core: rule(core, actor['name'])
+    if actor['name'].startswith('student/'):
+        from scripts.wcl_student import Student
+        return Student(ROOT/actor['path'],actor['sha256'])
     import torch
     from scripts.motion_model import policy
     torch.set_num_threads(1)

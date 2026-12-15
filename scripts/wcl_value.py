@@ -64,6 +64,10 @@ class State:
             raise ValueError('Invalid AP gains')
         self.order = order = np.argsort(g, axis=2)[:, :, -1:-6:-1].copy()
         self.top = top = np.take_along_axis(g, order, axis=2)
+        # Exclude first, then sum. Subtracting a dominant serving AP after
+        # summation can erase a weak interference floor in float32.
+        self.outside = g.copy()
+        np.put_along_axis(self.outside, order, 0., axis=2)
         self.cap = _batch(obs['capacity'], 1)
         self.pending = _batch(obs['pending'], 1)
         self.prev = _batch(obs['previous'], 2)
@@ -129,11 +133,10 @@ class State:
         nulling = np.minimum(1., s + protect*np.minimum(1., 2./nprotect.clip(min=1)))
         effective = nulling * unresolved + (1.-nulling)*np.minimum(unresolved, jt_ap)
         leak = g * (unresolved - self.loss * effective)
-        external = (np.einsum('bua,ba->bu', self.g, busy) - (g*active).sum(2)).clip(min=0.)
+        external = np.einsum('bua,ba->bu', self.outside, busy)
         # Co-pilot power can be coherent even after beam suppression.
         dense = _dense(idx, power)
-        pilot_power = dense.reshape(len(a), 3, 10, 30).sum(1)[:, _PILOT]
-        other_pilot = (pilot_power - dense).clip(min=0.)
+        other_pilot = np.roll(dense,10,axis=1)+np.roll(dense,-10,axis=1)
         aligned = np.einsum('bua,bua->bu', self.g*self.quality, other_pilot)
         coherent = (np.sqrt(4*g*q*power)).sum(2)**2
         residual = ((1-q)*g*power).sum(2)

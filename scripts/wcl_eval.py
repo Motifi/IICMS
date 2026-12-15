@@ -22,7 +22,8 @@ def fingerprint(obj):
 
 
 def code(extra=()):
-    names = ['wcl_data','wcl_value','wcl_policy','motion_model','motion_data','peer_features','peer_interventions']
+    names = ['wcl_data','wcl_value','wcl_policy','wcl_student','motion_model','motion_data',
+             'peer_features','peer_interventions']
     return sources(PLAN, *RADIO_FILES, Path(__file__), *(ROOT/f'scripts/{n}.py' for n in names), *extra)
 
 
