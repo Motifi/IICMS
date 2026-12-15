@@ -82,8 +82,10 @@ def baseline(c, name, rssi=(1.,20.)):
 
 
 class Window:
-    def __init__(self, panel, seed, steps, static=False):
+    def __init__(self, panel, seed, steps, static=False, *, speed=None):
         self.cfg = settings(panel, seed, steps, static)
+        if speed is not None:
+            self.cfg['ue_speed'] = float(speed)
         self.env = IICMSMobileDiscreteActionEnv()
         self.env.configure(argparse.Namespace(**self.cfg))
         self.env.seed(seed)

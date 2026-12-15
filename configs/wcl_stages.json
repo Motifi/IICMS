@@ -1,0 +1,55 @@
+{
+  "protocol": "wcl-aging-coordination-v2",
+  "date": "2026-12-15",
+  "base_commit": "e7a2992",
+  "physical": "configs/peer_csi.json",
+  "panel": "main",
+  "period_steps": 10,
+  "primary_speeds_mps": [3, 10, 15, 20, 30],
+  "training_seeds": [827, 137, 431],
+  "selection": "Use all final seeds together, one frozen policy for every speed. No selection on confirmation data.",
+  "data": {
+    "prior_training": "motion_stages.json plus original peer teacher, controls and policy fits. All retired studies are development only.",
+    "new_training_range": [31500000, 31509999],
+    "development": [87501, 87509, 87519, 87520],
+    "additional_development_range": [31510000, 31510999],
+    "validation_range": [31520000, 31520099],
+    "confirmation_range": [31530000, 31530019],
+    "stress_confirmation_range": [31540000, 31540009]
+  },
+  "screening": {
+    "horizons_steps": [100, 200, 500, 1000, 2000],
+    "speeds_mps": [3, 15, 30],
+    "candidates": [
+      "Causal prediction from reused pilots. Compare one pilot, finite-history linear prediction and improved or adaptive predictors.",
+      "Price interference on competing streams using causal information. Examine cluster decisions, beam direction and per-AP allocation separately.",
+      "Measure the incremental value of the actor, compared with causal greedy and matched simpler actors."
+    ],
+    "controls": ["ST-MAPPO v1", "paired ST", "matched MLP", "greedy", "RSSI-DC", "predictor alone", "coordination change alone"],
+    "criterion": "Prioritize delivered sum throughput across speeds, check retention and UE tail. Keep the best competitive deployable control. Prefer the simpler method for comparable rate, overhead and robustness."
+  },
+  "validation": {
+    "layouts": [31520000, 31520001, 31520002, 31520003],
+    "steps": 10000,
+    "speeds_mps": [3, 15, 30],
+    "gate": "Positive mean delta at every validation speed vs v1 ST and strong greedy. Positive mean over speeds vs predictor-only control. Require improved mean 30/3 retention vs v1 ST. Report all failures. Pair at identical layout, speed, pilot noise, fading and mobility."
+  },
+  "confirmation": {
+    "steps": 10000,
+    "layouts": 20,
+    "execution": "deterministic",
+    "freeze": "Record single selected method, all control recipes, checkpoint and code hashes, exact panels and analysis before reading any confirmation outcomes. Run the full frozen matrix once. A failure stays a failure.",
+    "metric": "Unique delivered UE bits over 100 seconds in Mbps, averaged over layouts and training seeds, then equally over speeds.",
+    "primary_contrasts": ["proposed vs ST v1", "proposed vs greedy", "proposed vs strong prediction-only control"],
+    "secondary": ["speed-wise paired Mbps and relative differences", "mean speed curve divided by mean at 3 m/s", "30/3 retention difference", "normalized retention integral", "layout wins", "per-seed performance", "UE time-average P05", "QoS", "stream and fronthaul budgets", "payload discard", "JT/CB/NC fractions", "decision switching", "latency"],
+    "bootstrap": {
+      "draws": 50000,
+      "seed": 261215,
+      "unit": "crossed layout and training seed, paired by layout and by shared seed, same draws for methods and speeds, deterministic controls once",
+      "marginal": "two-sided percentile 95%",
+      "primary_family": "one-sided simultaneous 95% Bonferroni percentile lower bounds for the three equal-speed mean Mbps contrasts",
+      "speed_family": "one-sided simultaneous 95% Bonferroni percentile lower bounds over all primary controls and speeds, separate from the mean family"
+    },
+    "decision": "Report effect sizes and intervals, no inference of novelty or publication from ranks. Claim across-speed superiority only for the tested family with all simultaneous lower bounds positive. Attribute changes to the joint system unless isolated."
+  }
+}
