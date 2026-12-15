@@ -15,7 +15,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 COMMANDS = ('wcl_data','wcl_fit','wcl_teacher','wcl_distill','wcl_adapt','wcl_eval',
-            'wcl_diagnostics','wcl_stats','wcl_audit','wcl_confirm','wcl_latency','wcl_pair_stats')
+            'wcl_diagnostics','wcl_stats','wcl_audit','wcl_confirm','wcl_latency','wcl_pair_stats',
+            'plot_wcl')
 CHECK_MASK = ('wcl_data','wcl_adapt','wcl_eval','wcl_diagnostics','wcl_latency')
 
 

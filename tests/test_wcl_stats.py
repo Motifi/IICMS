@@ -4,7 +4,7 @@ import unittest
 
 import numpy as np
 
-from scripts.wcl_stats import METRICS, panel, bootstrap, compare, retention, robustness, sign_tail, validation
+from scripts.wcl_stats import METRICS, accounting, panel, bootstrap, compare, retention, robustness, sign_tail, validation
 
 
 def balanced():
@@ -73,6 +73,16 @@ class PairedStatistics(unittest.TestCase):
         np.testing.assert_allclose(end,[50,25])
         np.testing.assert_allclose(area,[(12*90+15*65)/27,(12*87.5+15*50)/27])
         self.assertEqual(retention(x.mean(1),self.speeds)[0],30.)
+
+    def test_resource_ratios_pool_bits_before_division(self):
+        data = {k:{'one':np.array(v,dtype=float)[:,None,None]} for k,v in
+                dict(mbps=[10,50],copies=[30,50],data=[40,60],dl_ctl=[5,15],air=[20,100]).items()}
+        rows = accounting(data,[3,30],200,72)
+        self.assertEqual(rows[-1]['speed'],'mean')
+        self.assertEqual(rows[-1]['delivery_to_air_pct'],50.)
+        self.assertEqual(rows[-1]['delivered_copies_per_bit'],4/3)
+        self.assertEqual(rows[-1]['served_payload_per_bit'],5/3)
+        self.assertEqual(rows[-1]['downlink_per_bit_lo'],2.)
 
     def test_extreme_seeds_leave_one_out_and_ties(self):
         self.assertEqual(sign_tail(np.zeros(3)),1.)

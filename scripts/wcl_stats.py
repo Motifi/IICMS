@@ -205,7 +205,8 @@ def diagnostics(data,speeds,selected,draws,seed):
     """Marginal paired intervals for tail performance and resource consumption."""
     rows = []
     for metric,factor,unit in [('p05',1.,'Mbps'),('qos',100.,'pp'),('change',100.,'pp'),
-                               ('drop',1.,'Mbps'),('copies',1.,'Mbps'),('dl_ctl',1.,'Mbps')]:
+                               ('drop',1.,'Mbps'),('copies',1.,'Mbps'),('dl_ctl',1.,'Mbps'),
+                               ('ul_ctl',1.,'Mbps'),('data',1.,'Mbps'),('jt',100.,'pp')]:
         values = data[metric]
         reps = bootstrap(values,draws,seed)
         for n in values:
@@ -221,12 +222,42 @@ def diagnostics(data,speeds,selected,draws,seed):
     return rows
 
 
+def accounting(data,speeds,draws,seed):
+    """Resource ratios of total bits, recomputed within each bootstrap sample.
+
+    Copies count every delivered replica. Served payload can also include
+    invalidations or data still in flight. UL and DL have separate budgets.
+    """
+    per = {k:{n:v.mean((1,2)) for n,v in data[k].items()}
+           for k in ('mbps','copies','data','dl_ctl','air')}
+    boot = {k:bootstrap(data[k],draws,seed) for k in per}
+    rows = []
+    for n in per['mbps']:
+        for i,speed in enumerate([*speeds,'mean']):
+            def ratios(values):
+                def value(k):
+                    x = values[k][n]
+                    return x[i] if i<len(speeds) else x.mean(0)
+                rate = value('mbps')
+                return dict(delivered_copies_per_bit=value('copies')/rate,
+                            served_payload_per_bit=value('data')/rate,
+                            downlink_per_bit=(value('data')+value('dl_ctl'))/rate,
+                            delivery_to_air_pct=100*rate/value('air'))
+            point,replicas = ratios(per),ratios(boot)
+            row = dict(name=n,speed=speed)
+            for key,value in point.items():
+                row.update(ci(key,value,replicas[key]))
+            rows.append(row)
+    return rows
+
+
 def analyse(root,output,selected,primary):
     cfg,rows = load_rows(root)
     data = panel(cfg,rows)
     s = read(PLAN)['confirmation']['bootstrap']
     results = compare(data,cfg['speeds'],selected,primary,s['draws'],s['seed'])
     results['diagnostics'] = diagnostics(data,cfg['speeds'],selected,s['draws'],s['seed'])
+    results['accounting'] = accounting(data,cfg['speeds'],s['draws'],s['seed'])
     results['seeds'] = [dict(name=n,seed=seed,speed=v,mbps=float(x[j,i].mean()))
                         for n,x in data['mbps'].items()
                         for i,seed in enumerate(cfg['train_seeds'] if x.shape[1]>1 else [0])
