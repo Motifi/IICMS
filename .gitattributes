@@ -1,5 +1,6 @@
 * text=auto
 *.py text eol=lf
+scripts/native/*.c text eol=lf
 *.sh text eol=lf
 *.md text eol=lf
 configs/peer_csi.json text eol=lf

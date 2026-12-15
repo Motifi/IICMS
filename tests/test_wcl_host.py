@@ -26,7 +26,7 @@ class Host(unittest.TestCase):
                 fastest_mask(bad,255)
 
     def test_worker_check_cannot_conflict(self):
-        for k in ('wcl_eval','wcl_adapt','wcl_latency','wcl_diagnostics','wcl_data'):
+        for k in ('wcl_eval','wcl_adapt','wcl_latency','wcl_diagnostics','wcl_data','wcl_native_replay'):
             self.assertEqual(command(k,[],15)[-2:],['--affinity','15'])
         self.assertEqual(command('wcl_confirm',['--root','x','run'],15)[-2:],['--affinity','15'])
         self.assertNotIn('--affinity',command('wcl_confirm',['--root','x','register'],15))
