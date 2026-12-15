@@ -14,6 +14,8 @@ from scripts.peer_control import CONF, PEAKS, digest, sources, write
 from scripts.wcl_data import PLAN, RADIO_FILES
 from scripts.wcl_policy import Controller, expand, radio, read
 from scripts.wcl_window import StudyWindow, affinity
+from scripts.wcl_heterogeneous import configure
+from scripts.wcl_sensitivity import request
 import numpy as np
 
 
@@ -22,12 +24,12 @@ def fingerprint(obj):
 
 
 def code(extra=()):
-    names = ['wcl_data','wcl_value','wcl_policy','wcl_student','motion_model','motion_data',
-             'peer_features','peer_interventions']
+    names = ['wcl_data','wcl_value','wcl_policy','wcl_student','wcl_heterogeneous','motion_model','motion_data',
+             'peer_features','peer_interventions','wcl_calibration','wcl_sensitivity']
     return sources(PLAN, *RADIO_FILES, Path(__file__), *(ROOT/f'scripts/{n}.py' for n in names), *extra)
 
 
-def build(stage, recipes, layouts, speeds, seeds, steps, panel='main'):
+def build(stage, recipes, layouts, speeds, seeds, steps, panel='main',profile='base'):
     plan = read(PLAN)
     if stage == 'development':
         if (steps not in plan['screening']['horizons_steps'] or
@@ -36,21 +38,40 @@ def build(stage, recipes, layouts, speeds, seeds, steps, panel='main'):
             raise ValueError('Outside development allocation')
     elif stage == 'validation':
         val = plan['validation']
-        if ((layouts, speeds, seeds, steps, panel) !=
+        if (profile!='base' or (layouts, speeds, seeds, steps, panel) !=
                 (val['layouts'], val['speeds_mps'], plan['training_seeds'], val['steps'], plan['panel'])):
             raise ValueError('Must use the full registered validation set')
     else:
         raise ValueError('This entry point only handles development and validation')
-    return configuration(stage, recipes, layouts, speeds, seeds, steps, panel)
+    return configuration(stage, recipes, layouts, speeds, seeds, steps, panel,profile)
 
 
-def configuration(stage, recipes, layouts, speeds, seeds, steps, panel):
+def expand_trials(recipes,seeds,profile):
+    if profile not in ('base','mixed96','dense96','offset-plus','offset-minus','offset-grid'):
+        raise ValueError('Unknown propagation profile')
+    for recipe in recipes:
+        options = recipe.copy()
+        predictor = options.pop('predictor','common')
+        suppress = options.pop('suppress_cb',False)
+        if (type(suppress) is not bool or
+                (suppress and options.get('precoder',{}).get('spatial') not in ('full','local'))):
+            raise ValueError('CB suppression requires an all-user leakage rule')
+        if (predictor not in ('common','group','individual','individual-exact','adaptive','calibrated',
+                              'upper','no-peer-variance')
+                or (predictor in ('calibrated','no-peer-variance') and options.get('taps',64)<40)
+                or (predictor!='common' and not options.get('taps',64))):
+            raise ValueError('Inconsistent predictor configuration')
+        for arm in expand(options,seeds):
+            yield dict(arm,predictor=predictor,profile=profile,suppress_cb=suppress)
+
+
+def configuration(stage, recipes, layouts, speeds, seeds, steps, panel,profile='base'):
     for ids in ([x['name'] for x in recipes], layouts, speeds, seeds):
         if not ids or len(ids) != len(set(ids)):
             raise ValueError('Duplicate or empty axis')
-    arms = [arm for recipe in recipes for arm in expand(recipe,seeds)]
+    arms = list(expand_trials(recipes,seeds,profile))
     return dict(protocol='wcl-trials-v2', stage=stage, execution='deterministic', period=10,
-                layouts=layouts, speeds=speeds, train_seeds=seeds, steps=steps, panel=panel,
+                layouts=layouts, speeds=speeds, train_seeds=seeds, steps=steps, panel=panel,profile=profile,
                 common=CONF['common'] | dict(ue_speed='per job', objective_horizon=steps),
                 capacity_mbps=CONF['panels'][panel], arms=arms, recipes=recipes,
                 python=sys.version, numpy=np.__version__)
@@ -101,9 +122,10 @@ def rollout(task):
     simulation = StudyWindow(panel,layout,steps,speed,radio(arm['radio']))
     rates, actions, loads, latency = [], [], [], []
     try:
+        configure(simulation,layout,speed,arm['profile'],arm['predictor'])
         for _ in range(steps//10):
             started = time.perf_counter_ns()
-            action = policy(simulation.c)
+            action = request(policy,simulation.c,arm)
             latency.append((time.perf_counter_ns()-started)*1e-6)
             rate, load = simulation.step(action)
             actions.append(action.copy())
@@ -189,7 +211,7 @@ def execute(root, cfg, jobs, mask=None, extra=()):
             if n % min(jobs,5) == 0 or n == len(remaining):
                 progress(n)
     if (src != code(extra) or read(root/'config.json') != cfg or read(root/'source_sha256.json') != src
-            or [arm for recipe in cfg['recipes'] for arm in expand(recipe,cfg['train_seeds'])] != cfg['arms']):
+            or list(expand_trials(cfg['recipes'],cfg['train_seeds'],cfg['profile'])) != cfg['arms']):
         raise ValueError('Inputs changed during experiment')
     rows = [verify(t,True) for t in todo]
     check_pairing(rows)
@@ -212,6 +234,8 @@ if __name__ == '__main__':
     p.add_argument('--seeds',type=int,nargs='+',default=[827])
     p.add_argument('--steps',type=int,default=500)
     p.add_argument('--panel',choices=list(CONF['panels']),default='main')
+    p.add_argument('--profile',choices=['base','dense96','mixed96','offset-plus','offset-minus','offset-grid'],
+                   default='base')
     p.add_argument('--jobs',type=int,default=1)
     p.add_argument('--affinity',type=int)
     a = p.parse_args()
@@ -219,7 +243,7 @@ if __name__ == '__main__':
         protocol = read(PLAN)
         val = protocol['validation']
         a.layouts,a.speeds,a.seeds,a.steps = val['layouts'],val['speeds_mps'],protocol['training_seeds'],val['steps']
-    cfg = build(a.stage,read(a.recipes),a.layouts,a.speeds,a.seeds,a.steps,a.panel)
+    cfg = build(a.stage,read(a.recipes),a.layouts,a.speeds,a.seeds,a.steps,a.panel,a.profile)
     rows = execute(a.root,cfg,a.jobs,a.affinity)
     for recipe in cfg['recipes']:
         print(recipe['name'], [round(np.mean([r['mbps'] for r in rows
