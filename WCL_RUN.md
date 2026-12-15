@@ -107,6 +107,55 @@ are reported as startup. The timing harness logs every radio call, including
 startup. The elapsed times are host measurements with no imposed processing
 delay or real-time scheduling in the simulator.
 
+## Finite arrays and single-user interventions
+
+The [pilot geometry](WCL_PILOTS.md) and [cluster results](WCL_CLUSTERS.md)
+use ideal synchronous estimates and unrestricted relative branch powers.
+These scripts run independently of the learned policy. Omit `--bank`
+or `--measurements` to restrict the corresponding calculation to synthetic
+inputs. For a fresh run, use output directories that do not exist yet.
+
+```powershell
+& $py $hostScript wcl_geometry --measurements "$d/mechanisms" --output "$d/geometry"
+& $py scripts/wcl_nulling.py --output "$d/nulling"
+& $py scripts/wcl_clusters.py --output "$d/clusters" --bank "$d/bank"
+```
+
+To measure what an additional JT site changes in the physical simulator,
+install the graph demo weights. The following development diagnostic
+requires no prior MAPPO or response model. The smoke check replays the
+same joint action with and without the recorder and verifies identical
+delivery, loads and scenario hashes. The full diagnostic uses 32 layouts at
+3, 15 and 30 m/s, with the same graph seed 827 throughout.
+
+```powershell
+& $py scripts/wcl_branches.py --output "$d/forks-check" --smoke
+if ($LASTEXITCODE) { throw "Failed recording check" }
+& $py scripts/wcl_branches.py --output "$d/forks"
+```
+
+Each scenario starts with five 100 ms graph decisions. At the sixth
+decision, keep 29 requests unchanged and try NC, JT-L2 and JT-L3 for
+the remaining user. Repeat for each user from the same saved history,
+sharing a single copy of the original rollout. With 60 alternatives per
+scenario this takes 6,336 windows including warmup. The output retains
+the per-user deliveries, downlink and uplink costs, peak checks and
+40 local predictions per original decision. The latter are recorded
+at the three sites with the strongest initially reported gains for each user.
+
+For each geometry use the upper bound on the equal-speed retained fraction
+in [the cluster calculation](WCL_CLUSTERS.md). The two groups are at or
+above 0.5 and below 0.5. This ideal score is computed offline with the
+nominal speed. The controller cannot read the score. The recorded projection
+uses simultaneous local estimates before exchange, with the three reported
+sites held fixed for this calculation. The simulator still refreshes its
+ranking and applies actual transmission, control and queue rules.
+The summary reports 50,000 paired layout resamples with all users and
+speeds retained together. The groups differ in propagation and congestion.
+Group differences are descriptive, while the two alternative actions for
+the same user are directly paired. A single user's one-window change
+does not establish a simultaneous joint improvement or a long-run gain.
+
 ## Validation, registration and execution
 
 `configs/wcl_validation.json` specifies an array of recipes. Every entry in the

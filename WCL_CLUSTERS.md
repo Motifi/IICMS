@@ -205,3 +205,38 @@ deliver more bits. Per-site normalization can destroy an exact null.
 Additional streams, intervening frames and limited fronthaul can
 make the extra replica a liability. The frozen scheduler does not
 observe the true Doppler spread or use this ideal score as a label.
+
+## Do three sites increase delivery?
+
+In a [separate development check](WCL_RUN.md#finite-arrays-and-single-user-interventions),
+we start from 32 layouts at each of 3, 15 and 30 m/s. The graph policy
+with seed 827 runs for 0.5 s before the intervention. We hold the other
+29 requests fixed and change just one user from JT-L2 to JT-L3 for 100 ms
+using identical histories and physical randomness. Each of the 96 states
+supplies 30 paired questions. The simulator still enforces the actual
+per-site, exchange and queue constraints.
+
+We split the 2,880 questions by the **upper** bound on the retained fraction
+for the three strongest reported sites, computed offline at the nominal
+speed. The high group has a bound of at least 50%. We also project the 40
+synchronous, pre-exchange local predictions for those sites in the original
+window. Each retained fraction is a ratio of sums over these blocks.
+
+| Metric | Below 50% | At least 50% | All |
+|---|---:|---:|---:|
+| Questions | 1,835 | 1,045 | 2,880 |
+| Synchronous power retained | 14.89% | 77.24% | 37.51% |
+| Own delivery change (Mbps) | +0.15 | −2.29 | −0.73 |
+| Other users combined (Mbps) | −5.35 | −6.09 | −5.62 |
+| Total unique delivery change (Mbps) | −5.19 | −8.38 | −6.35 |
+| Downlink fronthaul change (Mbps) | +26.97 | +26.26 | +26.71 |
+| Fraction improving total delivery | 38.69% | 25.17% | 33.78% |
+
+The 95% marginal interval for the overall delivery difference is
+[−7.23, −5.46] Mbps from 50,000 paired resamples of layouts. The high
+group retains more predicted power yet sees a larger mean delivery loss
+when forced to use the additional site. The groups also differ in path
+strength and congestion. This association cannot isolate the effect of
+geometry. The within-user interventions isolate the immediate change
+given the other requests. Their gains cannot be added to predict an
+all-user switch or extrapolated to a long trajectory.
