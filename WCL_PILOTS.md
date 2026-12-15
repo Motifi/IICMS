@@ -133,6 +133,127 @@ The samples compare predicted channels with channels at the midpoint before
 the random transmitter phase error. They are separate from the registered
 throughput comparisons.
 
+## How much predicted signal survives interference nulling?
+
+Rank alone does not answer this question. Consider a stationary AP with
+$M$ antennas and a single group of $q$ users. Assume jointly proper complex
+Gaussian channels with the correlations above. The experiment below has
+no fronthaul, power control or scheduling. It uses only the co-pilots,
+before quantization, and the exact model statistics.
+
+Let $C=LL^{\mathsf T}$, $A=L^{-1}R\operatorname{diag}(\beta_j)/\sqrt D$
+and $G=A^{\mathsf T}A$. Each row of the prediction matrix has covariance
+$G$ and the rows are independent. Let $A_{-k}$ omit column $k$.
+Write $P_{-k}$ for the projector onto the orthogonal complement of the
+other predicted channel vectors at the AP. Define
+
+$$
+ J_k=\max_{\|u\|\le1,\ \widehat F_{-k}^H u=0}|\hat h_k^H u|^2
+     =\|P_{-k}\hat h_k\|^2,\qquad
+ s_k=\min_c\|A_k-A_{-k}c\|^2.
+$$
+
+Only the other estimated channels sharing the pilot are nulled. Their
+true channels still contain individual estimation errors. The unnormalized
+regularized leakage quotient, restricted to these interferers, has peak
+$\hat h_k^H(\lambda I+\widehat F_{-k} W\widehat F_{-k}^H)^{-1}\hat h_k$ for a
+positive definite weight matrix $W$. Multiplying that peak by $\lambda$
+and letting $\lambda$ decrease to zero gives $J_k$ by spectral decomposition.
+
+**Finite-array law.** The exact expected signal power is
+
+$$
+ \mathbb E[J_k]=(M-\operatorname{rank} A_{-k})_+\,s_k.
+$$
+
+Indeed, Gaussian regression represents the desired estimate as a linear
+combination of the other estimates plus independent proper noise with
+per-antenna variance $s_k$. The projection removes the combination.
+The rank calculation above gives the residual dimension. When $s_k>0$
+and the dimension $d$ is positive, $J_k/s_k$ has a unit-scale gamma law
+of shape $d$. For a unit beam maximizing $J_k$ in this subspace, the
+expected actual target power is $\mathbb E[J_k]+\beta_k-G_{kk}$. The
+expected leakage at each other pilot user $j$ is $\beta_j-G_{jj}$,
+since the Gaussian prediction errors are independent of all estimates.
+If the projected estimate is zero, choose a unit beam in the null space
+as a function of the estimates. When $d=0$ the only feasible beam is zero.
+
+For full column rank $s_k=1/(G^{-1})_{kk}$. With more past pilots the
+matrix $G$ increases in positive semidefinite order, since any scalar
+combination of target channels can still be estimated from the old history.
+Equivalently, its minimum prediction error cannot increase. The minimized
+quadratic form defining $s_k$ therefore cannot decrease. If the other
+columns already have full rank, $d$ stays fixed. This argument is for a
+matched, stationary linear predictor. It does not apply to misspecified
+filters or to the full downlink with all interferers.
+
+### Nearby Doppler bandwidths
+
+Fix $f_0>0$ and write $f_i=f_0(1+\epsilon t_i)$ for fixed distinct offsets
+$t_i$. Assume $q\ge2$ and $M,H\ge q$. Put $r(f)=[J_0(2\pi f(uT+\delta))]_u$.
+Define
+
+$$
+ a_j=L(0)^{-1}\frac{f_0^j}{j!}\frac{d^j r}{df^j}(f_0),\qquad
+ \rho=\min_c\|a_{q-1}-[a_0,\ldots,a_{q-2}]c\|^2 .
+$$
+
+If $a_0,\ldots,a_{q-1}$ are independent, the leading term is
+
+$$
+ \frac{\mathbb E[J_k]}{\beta_k} =
+ (M-q+1)\frac{\beta_k}{D}\rho
+ \left[\prod_{i\ne k}(t_k-t_i)^2\right]\epsilon^{2(q-1)}
+ +o(\epsilon^{2(q-1)}).
+$$
+
+**Proof.** Before applying the common whitening matrix, interpolate the
+column $r(f_k)$ from the other $q-1$ columns using the Lagrange weights at
+$t_k$. Taylor terms through order $q-2$ cancel. The first residual is
+$\epsilon^{q-1}\prod_{i\ne k}(t_k-t_i)$ times the order-$q-1$ Taylor
+coefficient. Multiplying by $L(\epsilon)^{-1}$ replaces this coefficient
+by $a_{q-1}$ up to a vanishing error. This interpolant lies in the
+competing span even when the powers differ, since their nonzero column
+scalings can be absorbed into the coefficients. The competing span
+converges to that of $a_0,\ldots,a_{q-2}$. To see this, form successive
+divided differences on its $q-1$ distinct nodes and divide the $j$th
+difference in the offset variable by $\epsilon^j$. These operations are
+invertible for nonzero spread and the resulting columns approach the
+stated independent limits. Orthogonal projection, squaring and the
+finite-array law give the formula.
+
+For three pilot users this gives **fourth-order decay** near a shared
+bandwidth. The expansion is local. Its coefficient depends on history,
+carrier frequency, noise and power imbalance. Full algebraic rank at every
+small positive spread is compatible with negligible useful power. In
+particular, equal speeds in the common-spectrum model provide prediction
+gain but cannot separate the users through this effect.
+
+### Numerical verification
+
+Run the independent check from the repository root.
+
+```powershell
+.venv/Scripts/python.exe scripts/wcl_nulling.py --output analysis_outputs/wcl-v2/nulling
+```
+
+The script restricts its own Windows process to the P cores and uses one
+numerical thread. It evaluates a deterministic grid and independently
+generates Gaussian channel paths, pilot sums and additive noise for eight
+settings. It projects the predicted channel at every draw and compares
+the measured predicted, actual and residual leakage powers to their
+analytical means. It uses relative SVD tolerances, so unresolved singular
+values should be interpreted with care. The output records the seed,
+source hashes and sampling errors. These calculations do not access
+training, validation or evaluation layouts.
+
+For example, with four antennas, three equal-power co-pilots, a 3% pilot
+noise fraction and 64 taps, consider speeds $24(1-\epsilon),24,24(1+\epsilon)$
+in m/s. The ratio $\mathbb E[J_2]/(M G_{22})$ is about 1.34% at
+$\epsilon=0.01$ and 28.00% at $\epsilon=0.25$. This is a ratio of two
+expected predicted signal powers. It is neither throughput nor a statement
+that hard nulling is preferable to regularized interference suppression.
+
 ## Optional single-thread CPU replay
 
 The mixture covariance is real, symmetric and Toeplitz. Its first column and
