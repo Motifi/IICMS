@@ -263,6 +263,10 @@ class PhysicalDownlink:
         self.fading = DopplerFading(rng, (len(speed), len(capacities), antennas), speed, carrier)
         self.joint_csi: list[JointCSI] = []
         self.pilot_assignment = np.eye(min(len(speed), parameters.pilot_symbols))[np.arange(len(speed)) % parameters.pilot_symbols]
+        # Optional per-episode processing. Neither object receives the true
+        # channel at transmission time or any future noise samples.
+        self.forecast = None
+        self.beam_policy = None
 
     def _pilots(self, channel: np.ndarray, beta: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         group_count = self.pilot_assignment.shape[1]
@@ -279,6 +283,10 @@ class PhysicalDownlink:
             pilot_variance[:, :count] += beta[:, first:first + count]
         pilot_signal += noise
         pilot_variance += noise_variance
+        if self.forecast is not None:
+            estimate, error = self.forecast.observe(self.time, pilot_signal, beta, noise_variance)
+            self.peer_estimates = quantize_iq(estimate)
+            return estimate, error
         groups = np.argmax(self.pilot_assignment, axis=1)
         weight = beta / pilot_variance[:, groups]
         estimate = (weight[..., None] * pilot_signal[:, groups]).astype(np.complex64)
@@ -290,6 +298,8 @@ class PhysicalDownlink:
         return estimate, beta * (1.0 - weight)
 
     def _predict(self, estimate, error, beta_pilot, age):
+        if self.forecast is not None:
+            return self.forecast.extrapolate(estimate, error, beta_pilot, age)
         if self.parameters.csi_precoder == 'stale':
             return estimate, error
         if age not in self._correlations:
@@ -362,6 +372,8 @@ class PhysicalDownlink:
         tx_times = pilot_times + 0.5 * self.data_s
         cutoffs = np.maximum.accumulate(np.r_[self.payload_until, np.maximum(tx_times - self.latency, 0.0)])
         activation = self._coordination_ready(requested, end)
+        if self.beam_policy is not None:
+            self.beam_policy.apply(start)
         original = self.schedule
         schedules = []
         previous_ready = None
@@ -467,9 +479,12 @@ class PhysicalDownlink:
                 cb_requests += requests
                 cb_ready += ready_count
                 cb_age += ages
-            beams = downlink_beams(local, local_error, serving, protection, joint, self.power, self.noise)
-            if self.parameters.peer_equal_power:
-                beams = unit_vector(beams) * np.sqrt(self.power / serving.sum(0).clip(min=1))[None, :, None]
+            if self.beam_policy is None:
+                beams = downlink_beams(local, local_error, serving, protection, joint, self.power, self.noise)
+                if self.parameters.peer_equal_power:
+                    beams = unit_vector(beams) * np.sqrt(self.power / serving.sum(0).clip(min=1))[None, :, None]
+            else:
+                beams = self.beam_policy.compute(local, local_error, serving, protection, joint, self.power, self.noise)
             layout_key = (id(schedule), active.tobytes())
             if layout_key not in layouts:
                 layouts[layout_key] = StreamLayout.from_serving(serving)
