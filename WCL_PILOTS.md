@@ -5,7 +5,9 @@ waveforms fixed. At one AP, three users share one pilot. A history of that
 pilot is useful for two different reasons. It can predict an aged channel,
 and different temporal spectra can make the users' estimated directions
 distinct. The second effect disappears when their normalized temporal
-correlations agree.
+correlations agree at a single AP. The [finite-cluster extension](WCL_CLUSTERS.md)
+shows when differences in relative path gains across sites can restore
+separability and how the power law depends on cluster size.
 
 [Linear prediction under channel aging](https://arxiv.org/abs/1305.6151),
 [Doppler-domain pilot design](https://arxiv.org/abs/1607.07548) and the
