@@ -12,7 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts.peer_control import CONF, PEAKS, digest, sources, write
 from scripts.wcl_data import PLAN, RADIO_FILES
-from scripts.wcl_policy import Controller, expand, radio, read
+from scripts.wcl_policy import expand, radio, read
+from scripts.wcl_inertia import controller, validate
 from scripts.wcl_window import StudyWindow, affinity
 from scripts.wcl_heterogeneous import configure
 from scripts.wcl_sensitivity import request
@@ -25,7 +26,7 @@ def fingerprint(obj):
 
 def code(extra=()):
     names = ['wcl_data','wcl_value','wcl_policy','wcl_student','wcl_heterogeneous','motion_model','motion_data',
-             'peer_features','peer_interventions','wcl_calibration','wcl_sensitivity']
+             'peer_features','peer_interventions','wcl_calibration','wcl_sensitivity','wcl_inertia']
     return sources(PLAN, *RADIO_FILES, Path(__file__), *(ROOT/f'scripts/{n}.py' for n in names), *extra)
 
 
@@ -50,7 +51,9 @@ def expand_trials(recipes,seeds,profile):
     if profile not in ('base','mixed96','dense96','offset-plus','offset-minus','offset-grid'):
         raise ValueError('Unknown propagation profile')
     for recipe in recipes:
+        validate(recipe)
         options = recipe.copy()
+        inertia = options.pop('inertia',0.)
         predictor = options.pop('predictor','common')
         suppress = options.pop('suppress_cb',False)
         if (type(suppress) is not bool or
@@ -62,7 +65,7 @@ def expand_trials(recipes,seeds,profile):
                 or (predictor!='common' and not options.get('taps',64))):
             raise ValueError('Inconsistent predictor configuration')
         for arm in expand(options,seeds):
-            yield dict(arm,predictor=predictor,profile=profile,suppress_cb=suppress)
+            yield dict(arm,predictor=predictor,profile=profile,suppress_cb=suppress,inertia=inertia)
 
 
 def configuration(stage, recipes, layouts, speeds, seeds, steps, panel,profile='base'):
@@ -118,7 +121,7 @@ def rollout(task):
     observed = affinity()
     if mask is not None and observed != mask:
         raise RuntimeError('Unexpected worker affinity')
-    policy = Controller(arm)
+    policy = controller(arm)
     simulation = StudyWindow(panel,layout,steps,speed,radio(arm['radio']))
     rates, actions, loads, latency = [], [], [], []
     try:

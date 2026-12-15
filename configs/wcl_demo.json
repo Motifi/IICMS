@@ -1,0 +1,5 @@
+[
+  {"name": "graph", "start": "student/direct2/graph", "predictor": "calibrated", "precoder": {"spatial": "full"}, "suppress_cb": true, "inertia": 0.3},
+  {"name": "matched-greedy", "start": "greedy", "predictor": "calibrated", "precoder": {"spatial": "full"}, "suppress_cb": true},
+  {"name": "greedy", "start": "greedy", "taps": 0, "precoder": {"spatial": "reference", "allocation": "equal"}}
+]

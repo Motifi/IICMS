@@ -21,7 +21,7 @@ from scripts.wcl_stats import csv_table
 
 NAMES = {'graph':'Graph policy','dense':'Dense student','st-adapt':'Adapted ST',
          'mlp-adapt':'Adapted MLP','st-v1':'Previous ST','greedy':'Original greedy',
-         'predict-192':'ST + 192 taps','matched-greedy':'Matched greedy','mmse-192':'Local MMSE, 192 taps',
+         'predict-192':'Paired ST + 192 taps','matched-greedy':'Matched greedy','mmse-192':'Local MMSE, 192 taps',
          'full-192':'All-user, 192 taps','analytic':'Analytic search','mmse-frac':'Local MMSE, fractional',
          'greedy-predict':'Greedy + prediction','greedy-equal':'Greedy + equal power',
          'greedy-single':'Greedy + one pilot','greedy-power':'Greedy + projected power',
@@ -29,7 +29,10 @@ NAMES = {'graph':'Graph policy','dense':'Dense student','st-adapt':'Adapted ST',
          'dynamic-rssi':'Dynamic RSSI','ordinary':'Ordinary regression',
          'graph-single':'One pilot','graph-common':'Common spectrum','graph-unchecked':'Unchecked speed',
          'graph-margin':'Fixed +1 m/s','graph-individual':'UE-only spectrum',
-         'graph-equal':'Graph + equal power','selective':'Selective protection'}
+         'graph-equal':'Graph + equal power','selective':'Selective protection',
+         'graph-raw':'No switch penalty','graph-cb':'CB enabled, no penalty',
+         'st-long':'Adapted ST, 192 taps','st-predict':'Previous ST + 192 taps',
+         'graph-long':'Graph, 192 taps'}
 INK = '#182f46'
 TEAL = '#007a72'
 COLORS = [TEAL,'#b7521a','#3758a5','#713c89','#586777','#924962']

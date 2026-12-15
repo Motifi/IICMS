@@ -5,6 +5,7 @@ import unittest
 import numpy as np
 
 from scripts.wcl_stats import METRICS, accounting, panel, bootstrap, compare, retention, robustness, sign_tail, validation
+from scripts.wcl_stats import FACTORIAL, factorial, factorial_effects, matched_history
 
 
 def balanced():
@@ -83,6 +84,47 @@ class PairedStatistics(unittest.TestCase):
         self.assertEqual(rows[-1]['delivered_copies_per_bit'],4/3)
         self.assertEqual(rows[-1]['served_payload_per_bit'],5/3)
         self.assertEqual(rows[-1]['downlink_per_bit_lo'],2.)
+
+    def test_radio_interaction_and_order_average_close_under_resampling(self):
+        reference = dict(precoder=dict(spatial='reference',allocation='equal'))
+        full = dict(precoder=dict(spatial='full'),suppress_cb=True)
+        labels = [dict(name=n,start='greedy' if k<4 else 'student/demo/graph',
+                       **(reference if k<2 else full),
+                       **(dict(taps=0) if k in (0,2) else dict(predictor='calibrated')))
+                  for k,n in enumerate(FACTORIAL)]
+        cfg = dict(speeds=[3,15,30],recipes=labels)
+        offset = np.arange(12).reshape(3,1,4)
+        x = {n:offset+v for n,v in zip(FACTORIAL,[100.,120.,115.,146.,149.])}
+        x['graph'] = x['graph']+np.array([-1.,0.,1.])[None,:,None]
+        r = factorial_effects(bootstrap(x,300,10))
+        np.testing.assert_allclose(r['pilot_average']+r['radio_average']+r['controller'],r['combined'])
+        np.testing.assert_allclose(r['interaction'],11.)
+        out = factorial(cfg,{k:x for k in METRICS},300,10)
+        avg = {row['contrast']:row for row in out if row['metric']=='mbps' and row['speed']=='mean'}
+        self.assertEqual(avg['pilot_average']['delta'],25.5)
+        self.assertEqual(avg['radio_average']['delta_lo'],20.5)
+        self.assertEqual(avg['controller']['delta'],3.)
+        self.assertGreater(avg['controller']['delta_hi'],3.)
+        for i in range(5):
+            bad = deepcopy(cfg)
+            bad['recipes'][i]['taps'] = 192
+            with self.assertRaises(ValueError):
+                factorial(bad,{k:x for k in METRICS},300,10)
+
+    def test_same_filter_graph_policy_contrasts(self):
+        labels = ['graph','graph-long','st-adapt','st-long']
+        starts = ['student/demo/graph','adapt/demo/st']
+        cfg = dict(recipes=[dict(name=n,start=starts[i//2],taps=192 if i%2 else 64)
+                            for i,n in enumerate(labels)],speeds=self.speeds)
+        rates = {k:self.r['new']+v for k,v in zip(labels,[3.,9.,0.,4.])}
+        result = matched_history(cfg,rates,300,44)
+        x = {r['contrast']:r for r in result if r['speed']=='mean'}
+        self.assertAlmostEqual(x['controller_192']['delta_mbps_lo'],5.)
+        self.assertAlmostEqual(x['controller_64']['delta_mbps_hi'],3.)
+        self.assertAlmostEqual(x['interaction']['delta_mbps'],2.)
+        cfg['recipes'][1]['inertia']=2.
+        with self.assertRaises(ValueError):
+            matched_history(cfg,rates,300,44)
 
     def test_extreme_seeds_leave_one_out_and_ties(self):
         self.assertEqual(sign_tail(np.zeros(3)),1.)

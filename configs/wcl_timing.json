@@ -1,0 +1,8 @@
+[
+  {"name": "graph", "start": "student/direct2/graph", "predictor": "calibrated", "precoder": {"spatial": "full"}, "suppress_cb": true, "inertia": 0.3},
+  {"name": "dense", "start": "student/direct2/dense", "predictor": "calibrated", "precoder": {"spatial": "full"}, "suppress_cb": true, "inertia": 0.3},
+  {"name": "st-adapt", "start": "adapt/adapt-st/st", "predictor": "calibrated", "precoder": {"spatial": "full"}, "suppress_cb": true},
+  {"name": "mlp-adapt", "start": "adapt/adapt-mlp/mlp", "predictor": "calibrated", "precoder": {"spatial": "full"}, "suppress_cb": true},
+  {"name": "matched-greedy", "start": "greedy", "predictor": "calibrated", "precoder": {"spatial": "full"}, "suppress_cb": true},
+  {"start": "idle", "rounds": 3, "response": "fit2", "choices": [0,1,4,5,7,8], "tolerance": 0.001, "name": "teacher", "precoder": {"spatial": "full"}, "suppress_cb": true, "predictor": "calibrated"}
+]

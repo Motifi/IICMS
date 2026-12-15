@@ -251,6 +251,78 @@ def accounting(data,speeds,draws,seed):
     return rows
 
 
+FACTORIAL = ('greedy','greedy-predict','greedy-single','matched-greedy','graph')
+
+
+def factorial_effects(rates):
+    """Two orders of adding the pilot and radio packages, with the actor last.
+
+    The spatial package includes the leakage directions, projected power
+    and removal of redundant CB requests. No decomposition within this
+    package is implied. Every identity holds separately for each draw.
+    """
+    a,b,c,d,e = (rates[n] for n in FACTORIAL)
+    pilot = ((b-a)+(d-c))/2
+    radio = ((c-a)+(d-b))/2
+    return dict(pilot_on_reference=b-a,pilot_on_full=d-c,radio_on_single=c-a,
+                radio_on_prediction=d-b,interaction=d-c-b+a,pilot_average=pilot,
+                radio_average=radio,controller=e-d,combined=e-a)
+
+
+def factorial(cfg,data,draws,seed):
+    """Descriptive paired differences for a matched 2 x 2 greedy experiment."""
+    recipes = {r['name']:r for r in cfg['recipes']}
+    reference = dict(spatial='reference',allocation='equal')
+    full = dict(precoder=dict(spatial='full'),suppress_cb=True)
+    for k,n in enumerate(FACTORIAL[:4]):
+        spec = dict(name=n,start='greedy')
+        spec.update(full if k>=2 else dict(precoder=reference))
+        spec.update(dict(predictor='calibrated') if k%2 else dict(taps=0))
+        if recipes[n]!=spec:
+            raise ValueError(f'Unmatched radio conditions for {n}')
+    proposal = {k:v for k,v in recipes['graph'].items() if k not in ('name','start','inertia')}
+    if proposal!=dict(full,predictor='calibrated'):
+        raise ValueError('The deployment comparison must hold the radio fixed')
+    rows = []
+    for metric,scale,unit in [('mbps',1.,'Mbps'),('p05',1.,'Mbps'),('qos',100.,'pp'),
+                              ('dl_ctl',1.,'Mbps'),('drop',1.,'Mbps')]:
+        x = {n:data[metric][n] for n in FACTORIAL}
+        point = factorial_effects({n:a.mean((1,2))*scale for n,a in x.items()})
+        resampled = bootstrap(x,draws,seed)
+        estimates = factorial_effects({n:a*scale for n,a in resampled.items()})
+        for i,speed in enumerate([*cfg['speeds'],'mean']):
+            def value(z):
+                return z.mean(0) if speed=='mean' else z[i]
+            for name,delta in point.items():
+                rows.append(dict(metric=metric,unit=unit,speed=speed,contrast=name,
+                                 **ci('delta',value(delta),value(estimates[name]))))
+    return rows
+
+
+def matched_history(cfg,rates,draws,seed):
+    """Separate a change of controller from a tripling of pilot history."""
+    recipes = {r['name']:r for r in cfg['recipes']}
+    subset = {}
+    for n,k in [('st-adapt','st-long'),('graph','graph-long')]:
+        if recipes[n].get('taps',64)!=64 or recipes[k]!=dict(recipes[n],name=k,taps=192):
+            raise ValueError('A paired history control must change only the filter length')
+        subset[n],subset[k] = rates[n],rates[k]
+    def contrasts(x):
+        g,s = x['graph'],x['st-adapt']
+        h,t = x['graph-long'],x['st-long']
+        return dict(controller_64=g-s,controller_192=h-t,history_st=t-s,history_graph=h-g,
+                    interaction=h-t-g+s)
+    point = contrasts({n:x.mean((1,2)) for n,x in subset.items()})
+    samples = contrasts(bootstrap(subset,draws,seed))
+    rows = []
+    for i,v in enumerate([*cfg['speeds'],'mean']):
+        def reduce(z):
+            return z.mean(0) if v=='mean' else z[i]
+        for name,x in point.items():
+            rows.append(dict(contrast=name,speed=v,**ci('delta_mbps',reduce(x),reduce(samples[name]))))
+    return rows
+
+
 def analyse(root,output,selected,primary):
     cfg,rows = load_rows(root)
     data = panel(cfg,rows)
@@ -258,6 +330,10 @@ def analyse(root,output,selected,primary):
     results = compare(data,cfg['speeds'],selected,primary,s['draws'],s['seed'])
     results['diagnostics'] = diagnostics(data,cfg['speeds'],selected,s['draws'],s['seed'])
     results['accounting'] = accounting(data,cfg['speeds'],s['draws'],s['seed'])
+    if selected=='graph' and set(FACTORIAL)<=set(data['mbps']):
+        results['factorial'] = factorial(cfg,data,s['draws'],s['seed'])
+    if selected=='graph' and {'graph','graph-long','st-adapt','st-long'}<=set(data['mbps']):
+        results['history'] = matched_history(cfg,data['mbps'],s['draws'],s['seed'])
     results['seeds'] = [dict(name=n,seed=seed,speed=v,mbps=float(x[j,i].mean()))
                         for n,x in data['mbps'].items()
                         for i,seed in enumerate(cfg['train_seeds'] if x.shape[1]>1 else [0])

@@ -1,0 +1,4 @@
+[
+  {"name": "graph-long", "start": "student/direct2/graph", "predictor": "calibrated", "precoder": {"spatial": "full"}, "suppress_cb": true, "inertia": 0.3, "taps": 192},
+  {"name": "st-long", "start": "adapt/adapt-st/st", "predictor": "calibrated", "precoder": {"spatial": "full"}, "suppress_cb": true, "taps": 192}
+]

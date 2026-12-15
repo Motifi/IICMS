@@ -18,7 +18,8 @@ from scripts.peer_control import digest,write
 from scripts.wcl_eval import build,code
 from scripts.wcl_heterogeneous import configure
 from scripts.wcl_sensitivity import request
-from scripts.wcl_policy import Controller,radio,read
+from scripts.wcl_policy import radio,read
+from scripts.wcl_inertia import controller
 from scripts.wcl_window import StudyWindow,affinity
 import numpy as np
 
@@ -63,7 +64,7 @@ def run(a):
     forecast,beams,prices,rotation = [],[],[],[]
     for layout in a.layouts:
         for speed in a.speeds:
-            actors = [Controller(arm) for arm in arms]
+            actors = [controller(arm) for arm in arms]
             w = StudyWindow('main',layout,a.steps,speed,radio(background['radio']))
             try:
                 configure(w,layout,speed,a.profile,background['predictor'])
