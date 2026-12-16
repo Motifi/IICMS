@@ -1,0 +1,14 @@
+{
+  "protocol": "jt-association-dev-v1",
+  "panel": "main",
+  "layouts": [640301, 640302, 640303, 640304, 640305, 640306, 640307, 640308],
+  "speeds": [3, 15, 30],
+  "windows": 100,
+  "steps_per_window": 10,
+  "groups": 6,
+  "group_seed": 0,
+  "methods": [
+    "top1", "top2", "top3", "capa97", "capa80", "hybrid",
+    "hybrid-size", "fairdiff-hybrid", "fairdiff-top2", "restricted2", "restricted4"
+  ]
+}

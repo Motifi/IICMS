@@ -396,6 +396,8 @@ class IICMSMobileEnvCore(EnvCore):
         self._t = 0
         if self.radio_model in ('physical', 'paper'):
             mode = np.full(self.agent_num, 2, dtype=int)
+            if self.radio_model == 'physical' and self.physical_parameters.initial_singleton_jt:
+                mode.fill(self.MODES['JT'])
             primary = [row[:1] for row in self._current_candidate_order()]
             schedule = Schedule.from_clusters(mode, primary, self.ap_num)
             rng = np.random.default_rng(self._rng.integers(0, 2**63 - 1))
@@ -902,6 +904,32 @@ class IICMSMobileEnvCore(EnvCore):
         self._t += 1
         (mode_idx, cluster_size, action_idx) = self._decode_iicms_actions(actions)
         clusters = self._clusters_for_actions(action_idx)
+        return self._step_clusters(mode_idx, cluster_size, clusters, action_idx, collect_infos)
+
+    def step_association(self, association: np.ndarray):
+        """Request explicit serving APs for one physical step, indexed by UE then AP.
+
+        Repeat the same matrix to hold AP identities across multiple steps.
+        A singleton uses local CSI. Only multi-AP sets need a joint snapshot.
+        Signaling delay, stream admission and payload availability still apply.
+        """
+        if self.radio_model != 'physical' or not isinstance(self._radio, PhysicalDownlink):
+            raise ValueError('Explicit association requires the physical downlink')
+        if (not isinstance(association, np.ndarray) or np.ma.isMaskedArray(association)
+                or association.shape != (self.agent_num, self.ap_num)):
+            raise ValueError('Expected a UE-by-AP association matrix')
+        matrix = np.asarray(association)
+        if matrix.dtype.kind not in 'biuf' or not np.all((matrix == 0) | (matrix == 1)):
+            raise ValueError('Association entries must be binary')
+        cluster_size = np.count_nonzero(matrix, axis=1)
+        if np.any(cluster_size == 0):
+            raise ValueError('Each UE needs at least one serving AP')
+        clusters = [np.flatnonzero(row) for row in matrix]
+        mode_idx = np.full(self.agent_num, self.MODES['JT'], dtype=int)
+        self._t += 1
+        return self._step_clusters(mode_idx, cluster_size, clusters, action_idx=None, collect_infos=False)
+
+    def _step_clusters(self, mode_idx, cluster_size, clusters, action_idx, collect_infos):
         physical = self._radio is not None
         if physical:
             previous_xy = self.users_xy.copy()

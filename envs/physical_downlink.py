@@ -38,6 +38,7 @@ class PhysicalParameters:
     peer_prefetch_ms: float = 0.
     peer_equal_power: int = 0
     peer_max_protections: int = 2
+    initial_singleton_jt: bool = False
 
     @classmethod
     def from_args(cls, args) -> PhysicalParameters:
@@ -82,6 +83,11 @@ class Schedule:
     mode: np.ndarray
     serving: np.ndarray
     protect: np.ndarray
+
+    @property
+    def requires_exchange(self):
+        """Only JT sets containing multiple sites need a shared snapshot."""
+        return (self.mode == 0) & (self.serving.sum(axis=1) > 1)
 
     @classmethod
     def from_clusters(cls, mode, clusters, ap_count):
@@ -308,7 +314,7 @@ class PhysicalDownlink:
         return np.where(changed, finish + self.latency + self.processing, self.time).max(axis=1)
 
     def _send_joint_csi(self, schedule: Schedule, pilot_time, estimate, error, beta) -> None:
-        joint = (schedule.mode == 0)[:, None] & schedule.serving
+        joint = schedule.requires_exchange[:, None] & schedule.serving
         active_aps = joint.any(axis=0)
         if not active_aps.any():
             return
@@ -330,7 +336,13 @@ class PhysicalDownlink:
     def _joint_estimates(self, schedule, active, tx, report_count, pilot_time, local_prediction) -> tuple[dict, np.ndarray]:
         selected = {}
         ages = np.zeros(len(active))
-        pending = active & (schedule.mode == 0)
+        remote = schedule.requires_exchange
+        pending = active & remote
+        # A one-site JT set solves the same SLNR problem with its local pilot.
+        # Its CSI must not depend on which other UEs happen to exchange reports.
+        for ue in np.flatnonzero(active & (schedule.mode == 0) & ~remote):
+            selected[ue] = local_prediction
+            ages[ue] = tx - pilot_time
         for report_index in range(report_count - 1, -1, -1):
             report = self.joint_csi[report_index]
             if not pending.any() or tx - report.sample_time > self.max_age:
