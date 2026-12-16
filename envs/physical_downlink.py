@@ -39,12 +39,26 @@ class PhysicalParameters:
     peer_equal_power: int = 0
     peer_max_protections: int = 2
     initial_singleton_jt: bool = False
+    # Zero keeps the original single-instant radio. A positive value uses
+    # causal JT bursts with this many Gauss-Legendre integration points.
+    jt_burst_samples: int = 0
+    fronthaul_buffer_mbit: float | None = None
 
     @classmethod
     def from_args(cls, args) -> PhysicalParameters:
         return cls(**{field.name: getattr(args, field.name, field.default) for field in fields(cls)})
 
     def __post_init__(self):
+        if self.fronthaul_buffer_mbit is not None and not (
+                np.isfinite(self.fronthaul_buffer_mbit) and self.fronthaul_buffer_mbit > 0):
+            raise ValueError('Expected a positive fixed buffer per AP')
+        if (not isinstance(self.jt_burst_samples, (int, np.integer))
+                or isinstance(self.jt_burst_samples, bool) or self.jt_burst_samples not in (0, 1, 2, 4)):
+            raise ValueError('Expected 0, 1, 2 or 4 JT samples')
+        if self.jt_burst_samples and (self.csi_precoder != 'stale' or
+                self.peer_csi != 'matrix' or self.jt_combining != 'coherent'
+                or not self.initial_singleton_jt):
+            raise ValueError('Burst model requires coherent JT with stale matrix CSI')
         positive = (
             self.radio_block_ms, self.pilot_symbols, self.pilot_symbol_us, self.pilot_power_w,
             self.shadow_decorrelation_m, self.csi_max_age_ms, self.max_se_bps_hz,
@@ -253,6 +267,18 @@ class PhysicalDownlink:
         self.data_s = self.block_s - self.pilot_s
         if self.data_s <= 0.0:
             raise ValueError('Pilot duration must fit inside a physical radio block')
+        self.burst_s = self.data_s * parameters.downlink_data_fraction
+        if parameters.jt_burst_samples:
+            if not aging:
+                raise ValueError('JT bursts require causal pilot estimates')
+            self.ready_s = self.data_s - self.burst_s
+            nodes, weights = np.polynomial.legendre.leggauss(parameters.jt_burst_samples)
+            self.offsets = (nodes + 1.) * self.burst_s / 2.
+            self.weights = weights / 2.
+        else:
+            self.ready_s = self.data_s / 2.
+            self.offsets = np.zeros(1)
+            self.weights = np.ones(1)
         self.latency = parameters.fronthaul_latency_ms * 1e-3
         self.processing = parameters.processing_ms * 1e-3
         self.max_age = parameters.csi_max_age_ms * 1e-3
@@ -264,6 +290,8 @@ class PhysicalDownlink:
         self.downlink = ControlLink(self.capacity)
         self.schedule = initial_schedule
         self.payload = PayloadQueues(len(speed), self.capacity, buffer_s, retain_payload)
+        if parameters.fronthaul_buffer_mbit is not None:
+            self.payload.capacity.fill(parameters.fronthaul_buffer_mbit * 1e6)
         self.payload.reconfigure(initial_schedule.serving)
         self.rng = rng
         self.fading = DopplerFading(rng, (len(speed), len(capacities), antennas), speed, carrier)
@@ -371,7 +399,12 @@ class PhysicalDownlink:
         end = start + self.step_s
         block_starts = start + self.block_s * np.arange(self.blocks)
         pilot_times = block_starts + self.pilot_s
-        tx_times = pilot_times + 0.5 * self.data_s
+        # Burst processing must finish before the first downlink symbol. The
+        # legacy model charges all data at a single midpoint instead.
+        burst = self.parameters.jt_burst_samples
+        if burst and np.any(requested.mode != 0):
+            raise ValueError('The JT burst protocol only accepts JT sets')
+        tx_times = pilot_times + self.ready_s
         cutoffs = np.maximum.accumulate(np.r_[self.payload_until, np.maximum(tx_times - self.latency, 0.0)])
         activation = self._coordination_ready(requested, end)
         original = self.schedule
@@ -383,16 +416,17 @@ class PhysicalDownlink:
                 current = original.with_updates(requested, ready)
                 previous_ready = ready
             schedules.append(current)
-        fractions = (np.r_[pilot_times, tx_times] - start) / self.step_s
+        instants = np.r_[pilot_times, (tx_times[:, None] + self.offsets).ravel()]
+        fractions = (instants - start) / self.step_s
         beta = beta_before * np.power(beta_after / np.maximum(beta_before, 1e-30), fractions[:, None, None])
-        channels = self.fading.sample(np.r_[pilot_times, tx_times]) * np.sqrt(beta[..., None]).astype(np.float32)
-        tx_channel = channels[self.blocks:]
+        channels = self.fading.sample(instants) * np.sqrt(beta[..., None]).astype(np.float32)
+        tx_channel = channels[self.blocks:].reshape(self.blocks, len(self.offsets), *channels.shape[1:])
         residual_phase = self.rng.normal(0.0, np.deg2rad(self.parameters.ap_phase_std_deg), (self.blocks, self.capacity.size))
-        tx_channel *= np.exp(1j * residual_phase).astype(np.complex64)[:, None, :, None]
+        tx_channel *= np.exp(1j * residual_phase).astype(np.complex64)[:, None, None, :, None]
         tx_beta = beta[self.blocks:]
         estimate, error = self._pilots(channels[:self.blocks], beta[:self.blocks])
         # Future pilot reports are serialized up front for fronthaul accounting.
-        # Only the prefix through this pilot can be ready at its block midpoint.
+        # Only the prefix through this pilot is eligible at the CSI deadline.
         report_limits = []
         peer = self.parameters.peer_csi
         for index, schedule in enumerate(schedules):
@@ -428,6 +462,7 @@ class PhysicalDownlink:
         used_modes = np.zeros((ue_count, 3))
         transmitting_modes = np.zeros((ue_count, 3))
         measured_ages = []
+        stale_count = no_payload = no_csi = no_stream = 0
         age_sum = np.zeros(ue_count)
         age_count = np.zeros(ue_count)
         previous_discard = self.payload.discarded.copy()
@@ -451,13 +486,19 @@ class PhysicalDownlink:
             offered += block_offered
             sent += block_sent
             active = self.payload.ready_bits() > 1e-9
+            if burst:
+                no_payload += int((~active).sum())
+                waiting = int(active.sum())
             local_age = tx_times[index] - pilot_times[index]
             if self.aging:
                 local, local_error = self._predict(estimate[index], error[index], beta[index], local_age)
             else:
-                local, local_error = tx_channel[index], np.zeros_like(tx_beta[index])
+                local, local_error = tx_channel[index, 0], np.zeros_like(tx_beta[index])
             joint, age = self._joint_estimates(schedule, active, tx_times[index],
                                                report_limits[index], pilot_times[index], (local, local_error))
+            if burst:
+                eligible = int(active.sum())
+                no_csi += waiting - eligible
             key = (id(schedule), active.tobytes(), self.first_ue)
             if key not in admissions:
                 admissions[key] = admit_streams(schedule.serving, active, self.parameters.max_ap_streams, self.first_ue)
@@ -467,6 +508,11 @@ class PhysicalDownlink:
             age[schedule.mode != 0] = local_age
             if not self.aging:
                 age.fill(0.0)
+            if burst:
+                no_stream += eligible - int(active.sum())
+                stale_count += int(np.count_nonzero(active & (age > self.ready_s + 1e-10)))
+                # Time centroid of this held beam, one sample per active UE-block.
+                age[active] += self.burst_s / 2.
             measured_ages.extend(age[active].tolist())
             age_sum += np.where(active, age, 0.0)
             age_count += active
@@ -485,19 +531,22 @@ class PhysicalDownlink:
             layout_key = (id(schedule), active.tobytes())
             if layout_key not in layouts:
                 layouts[layout_key] = StreamLayout.from_serving(serving)
-            block_signal, block_interference, block_sinr, block_leakage = sparse_links(
-                tx_channel[index], beams, self.noise, self.parameters.jt_combining, layouts[layout_key],
-            )
-            block_air = (self.bandwidth * self.data_s * self.parameters.downlink_data_fraction
-                         * self.parameters.spectral_efficiency(block_sinr))
+            # A single beam is held throughout the burst. Average spectral
+            # efficiencies after the SINR nonlinearity, before queue clipping.
+            block_air = 0.
+            for weight, channel in zip(self.weights, tx_channel[index]):
+                sig, interf, ratio, leaked = sparse_links(
+                    channel, beams, self.noise, self.parameters.jt_combining, layouts[layout_key])
+                block_air += (self.bandwidth * self.data_s * self.parameters.downlink_data_fraction
+                              * self.parameters.spectral_efficiency(ratio)) * weight
+                signal += weight * sig
+                interference += weight * interf
+                sinr += weight * ratio
+                leakage += weight * leaked
             block_delivered = self.payload.deliver(block_air)
             delivered += block_delivered
             delivered_copies += block_delivered @ serving
             air_bits += block_air
-            signal += block_signal
-            interference += block_interference
-            sinr += block_sinr
-            leakage += block_leakage
             streams = serving.sum(axis=0)
             ap_streams += streams
             peak_streams = np.maximum(peak_streams, streams)
@@ -529,7 +578,12 @@ class PhysicalDownlink:
         rho2 = np.clip(np.abs(self.fading.correlation(age_per_ue[:, None])[:, 0]) ** 2, 0.0, 1.0)
         ap_scale = np.minimum(1.0, np.divide(sent, offered, out=np.ones_like(sent), where=offered > 0))
         rates = delivered / self.step_s
+        diagnostics = {}
+        if burst:
+            diagnostics = dict(older_pilot_blocks=stale_count, inactive_blocks=np.array(
+                [no_payload, no_csi, no_stream], dtype=np.int64))
         return {
+            **diagnostics,
             'rate': rates, 'rate_bh': rates, 'rate_pre': air_bits / self.step_s,
             'signal': signal / self.blocks, 'interference': interference / self.blocks,
             'sinr': sinr / self.blocks,

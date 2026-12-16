@@ -1,6 +1,8 @@
-## 移动下行 AP–UE 关联
+## 有限前传和信道老化下的动态 AP–UE 关联
 
 [相干 JT 关联基线](ASSOCIATION.md)直接选择每个用户的服务 AP 集合。
+当前[场景与参数依据](ASSOCIATION_SCENARIO.md)以每站每方向 200 Mbps 为主，
+另测 100、400、1,000 Mbps、异构容量及较长时延。
 运行 `python -m scripts.association_study` 和 `python -m scripts.association_report`
 可在不加载旧权重的情况下完成配对评价和逐窗口复核。下文的九动作策略保留用于旧协议。
 

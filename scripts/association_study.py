@@ -62,30 +62,49 @@ def select(name, gain, groups, capacity, last_gain=None, last=None):
     return x, repair_count
 
 
-def build(seed, speed, windows):
+def radio_settings(profile):
+    override = PLAN['sensitivity']['profiles'][profile]
+    if not override.keys() <= PLAN['radio'].keys():
+        raise ValueError('Unknown radio override')
+    return PLAN['radio'] | override
+
+
+def build(seed, speed, windows, profile='main'):
     steps = windows * PLAN['steps_per_window']
     cfg = settings(PLAN['panel'], seed, steps)
-    cfg.update(ue_speed=float(speed), initial_singleton_jt=True, csi_precoder='stale')
+    cfg.update(radio_settings(profile))
+    cfg.pop('fronthaul_buffer_s')  # Fixed bits override the legacy time-based buffer.
+    cfg.update(ue_speed=float(speed), episode_seed=int(np.random.SeedSequence(
+        [seed, 2]).generate_state(1)[0]))
     env = IICMSMobileDiscreteActionEnv()
+    env.env.power_w = cfg['power_w']
+    env.env.bandwidth_hz = cfg['bandwidth_hz']
     env.configure(argparse.Namespace(**cfg))
-    env.seed(seed)
+    env.seed(cfg['episode_seed'])
     env.reset()
     c = env.env
+    r = c._radio
     if (c.physical_parameters.jt_combining != 'coherent' or not c.csi_aging or
-            np.any(c._radio.schedule.mode != 0) or c._radio.blocks != 4):
+            np.any(r.schedule.mode != 0) or r.blocks != 4 or
+            r.power != cfg['power_w'] or r.bandwidth != cfg['bandwidth_hz'] or
+            not np.isclose(r.block_s * 1000, cfg['radio_block_ms']) or
+            not np.all(r.payload.capacity == cfg['fronthaul_buffer_mbit'] * 1e6) or
+            r.capacity.min() < cfg['backhaul_lo'] or r.capacity.max() > cfg['backhaul_hi'] or
+            any(getattr(r.parameters, k) != cfg[k] for k in asdict(r.parameters) if k in cfg)):
         raise ValueError('Expected causal coherent JT from the first block')
     return env, cfg
 
 
-def experiment(seed, speed, name, windows, dest):
+def experiment(seed, speed, name, windows, dest, profile='main'):
     started = time.monotonic()
-    env, cfg = build(seed, speed, windows)
+    env, cfg = build(seed, speed, windows, profile)
     c = env.env
     radio = c._radio
     groups = geographical_groups(c.aps_xy, PLAN['groups'], PLAN['group_seed'])
     period = PLAN['steps_per_window']
     fingerprint = hashlib.sha256()
-    for item in (c.aps_xy, c.backhaul_caps, c.users_xy, c.mu, radio.fading.coefficients):
+    for item in (c.aps_xy, c.users_xy, c.mu, c._waypoints, radio.fading.coefficients,
+                 radio.fading.frequency):
         fingerprint.update(item.tobytes())
     shape = (windows, c.agent_num, c.ap_num)
     x = np.empty(shape, dtype=bool)
@@ -95,6 +114,12 @@ def experiment(seed, speed, name, windows, dest):
     active = np.zeros_like(rates)
     applied = np.zeros(shape)
     flows = np.zeros((windows, len(FLOW)))
+    ages = np.zeros((windows, 1 + int(np.ceil(radio.max_age / radio.block_s))), dtype=np.int64)
+    inactive = np.zeros((windows, 3), dtype=np.int64)
+    queue = np.zeros((windows, c.ap_num))
+    busy = np.zeros_like(queue)
+    old_count = 0
+    first_age = (radio.ready_s + radio.burst_s/2) * 1000.
     peaks = np.zeros(len(PEAKS))
     repairs = 0
     try:
@@ -117,6 +142,17 @@ def experiment(seed, speed, name, windows, dest):
                 active[i] += m['transmitting_mode_shares'][:, 0] / period
                 applied[i] += m['serving_fraction'] / period
                 flows[i] += np.array([m[key].sum() for key in FLOW]) / (period * c.slot_dt * 1e6)
+                lag = (m['csi_age_samples_ms'] - first_age) / (1000. * radio.block_s)
+                bins = np.rint(lag).astype(int)
+                if (np.any(np.abs(lag-bins) > 1e-7) or len(bins) + m['inactive_blocks'].sum()
+                        != radio.blocks * c.agent_num):
+                    raise RuntimeError('Unaccounted UE-block or inconsistent CSI age')
+                ages[i] += np.bincount(bins, minlength=ages.shape[1])
+                old_count += m['older_pilot_blocks']
+                inactive[i] += m['inactive_blocks']
+                queue[i] += m['fronthaul_queue_ratio'] / period
+                dl = m['fronthaul_served_bits'] + m['fronthaul_dl_control_bits']
+                busy[i] += (dl >= .9 * m['fronthaul_service_capacity_bits']) / period
         fingerprint.update(repr(radio.rng.bit_generator.state).encode())
         physical = asdict(c.physical_parameters)
     finally:
@@ -124,8 +160,15 @@ def experiment(seed, speed, name, windows, dest):
     rank = np.argsort(np.argsort(-gains, axis=2, kind='stable'), axis=2)
     nonprefix = ((rank >= x.sum(axis=2, keepdims=True)) & x).any(axis=2)
     changes = (x[1:] != x[:-1]).any(axis=2)
-    row = dict(method=name, seed=seed, speed=speed, windows=windows,
+    if old_count != ages[:, 1:].sum() or not ages.sum():
+        raise RuntimeError('Invalid CSI age accounting')
+    age_grid = first_age + np.arange(ages.shape[1]) * radio.block_s * 1000
+    row = dict(method=name, profile=profile, seed=seed, speed=speed, windows=windows,
                scenario=fingerprint.hexdigest(), seconds=windows * period * c.slot_dt,
+               links=hashlib.sha256(c.backhaul_caps.tobytes()).hexdigest(),
+               age_ms=float(np.average(age_grid, weights=ages.sum(axis=0))),
+               older_fraction=float(old_count / ages.sum()), busy=float(busy.mean()),
+               mean_buffer=float(queue.mean()), inactive_blocks=inactive.sum(axis=0).tolist(),
                mbps=float(rates.sum(axis=1).mean()), p05=float(np.percentile(rates.mean(axis=0), 5)),
                aps_per_ue=float(x.sum(axis=2).mean()), nonprefix=float(nonprefix.mean()),
                switch=float(changes.mean()), active=float(active.mean()), repairs=repairs,
@@ -133,11 +176,15 @@ def experiment(seed, speed, name, windows, dest):
                peaks=dict(zip(PEAKS, peaks.tolist())), affinity=affinity(),
                elapsed_s=time.monotonic() - started)
     dest.mkdir(parents=True, exist_ok=False)
-    write(dest / 'config.json', dict(protocol=PLAN['protocol'], method=name, settings=cfg,
+    write(dest / 'config.json', dict(protocol=PLAN['protocol'], profile=profile, method=name,
+                                     settings=cfg, power_w=radio.power, bandwidth_hz=radio.bandwidth,
+                                     noise_w=radio.noise, csi_deadline_ms=1000 * radio.ready_s,
                                      physical=physical, execution='deterministic'))
     np.savez_compressed(dest / 'trace.npz', requested=x, served_fraction=applied,
                         gain=gains, report_times=stamps, rate_mbps=rates, active=active,
-                        flow_mbps=flows, groups=groups, aps=c.aps_xy, capacity=c.backhaul_caps)
+                        flow_mbps=flows, groups=groups, aps=c.aps_xy, capacity=c.backhaul_caps,
+                        age_histogram=ages, age_grid_ms=age_grid, inactive_blocks=inactive,
+                        queue_ratio=queue, busy_fraction=busy)
     write(dest / 'run.json', row)
     return row
 
@@ -147,41 +194,53 @@ def hashes():
                    ROOT / 'utils/association_priority.py')
 
 
-def run(out, jobs, smoke):
+def run(out, jobs, smoke, sweep=False):
     panel = dict(PLAN)
+    profiles = ['main']
+    if sweep:
+        spec = PLAN['sensitivity']
+        panel.update({k: spec[k] for k in ('layouts', 'windows', 'methods')})
+        profiles = list(spec['profiles'])
     if smoke:
         panel.update(layouts=[640299], speeds=[15], windows=4)
-    tasks = [(seed, speed, method) for seed in panel['layouts'] for speed in panel['speeds']
-             for method in panel['methods']]
+    tasks = [(seed, speed, method, p) for seed in panel['layouts'] for speed in panel['speeds']
+             for method in panel['methods'] for p in profiles]
     out.mkdir(parents=True, exist_ok=False)
     original = hashes()
     write(out / 'source_sha256.json', original)
-    write(out / 'config.json', dict(panel, smoke=smoke, jobs=jobs, numpy=np.__version__,
+    write(out / 'config.json', dict(panel, smoke=smoke, sweep=sweep, jobs=jobs, numpy=np.__version__,
                                     execution='deterministic', affinity=affinity(), flow=FLOW))
     seen = {}
+    links = {}
     rows = []
     with ProcessPoolExecutor(max_workers=jobs) as pool:
         futures = [pool.submit(experiment, seed, speed, name, panel['windows'],
-                               out / str(seed) / str(speed) / name) for seed, speed, name in tasks]
+                               (out / p if sweep else out) / str(seed) / str(speed) / name, p)
+                   for seed, speed, name, p in tasks]
         for f in as_completed(futures):
             row = f.result()
             key = row['seed'], row['speed']
             if seen.setdefault(key, row['scenario']) != row['scenario']:
                 raise RuntimeError(f'Scenario mismatch for {key}')
+            if links.setdefault((row['seed'], row['profile']), row['links']) != row['links']:
+                raise RuntimeError('Unpaired capacities')
             if row['affinity'] != affinity():
                 raise RuntimeError('Worker affinity changed')
             rows.append(row)
-            print(f"{len(rows)}/{len(tasks)} {key} {row['method']} "
+            print(f"{len(rows)}/{len(tasks)} {key} {row['profile']} {row['method']} "
                   f"{row['mbps']:.2f} Mbps, {row['aps_per_ue']:.2f} APs, {row['elapsed_s']:.2f} s", flush=True)
     if original != hashes():
         raise RuntimeError('Source changed during evaluation')
-    write(out / 'runs.json', sorted(rows, key=lambda r: (r['seed'], r['speed'], r['method'])))
+    write(out / 'runs.json', sorted(rows, key=lambda r: (r['profile'], r['seed'], r['speed'], r['method'])))
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, default=ROOT / 'analysis_outputs' / PLAN['protocol'])
+    parser.add_argument('--output', type=Path)
+    parser.add_argument('--sweep', action='store_true')
     parser.add_argument('--jobs', type=int, default=4)
     parser.add_argument('--smoke', action='store_true')
     args = parser.parse_args()
-    run(args.output, args.jobs, args.smoke)
+    suffix = ('-sweep' if args.sweep else '') + ('-smoke' if args.smoke else '')
+    run(args.output or ROOT / 'analysis_outputs' / (PLAN['protocol'] + suffix),
+        args.jobs, args.smoke, args.sweep)

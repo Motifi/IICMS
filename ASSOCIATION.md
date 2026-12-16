@@ -1,4 +1,4 @@
-# 移动下行的 AP–UE 关联基线
+# 有限前传和信道老化下的动态 AP–UE 关联基线
 
 ## 优化问题
 
@@ -46,9 +46,11 @@ CAPA 每轮先计算覆盖率，每名待补用户至多补一条空闲链路，
 
 - [固定开发配置](configs/association.json)使用 8 个独立布局、3/15/30 m/s、
   11 个确定性配置。每条 100 个窗口，合计 10 s。仅用于建立基线，不选择模型或使用盲测。
-- 沿用 [peer 物理参数](configs/peer_csi.json) 的主面板。30 个 AP、30 名用户，
+- [v2 场景和参数依据](ASSOCIATION_SCENARIO.md)给出前传口径、CSI 截止时间和敏感性实验。
+  在 [peer 物理参数](configs/peer_csi.json) 上应用 `configs/association.json` 的覆盖项。
+  30 个 AP、30 名用户，
   每 AP 4 天线、0.2 W，20 MHz、1.9 GHz，1 km 正方形，随机路点移动。
-  10 个固定复用导频，2.5 ms 物理块。双向前传每站每方向 70–130 Mbps。
+  10 个固定复用导频，2.5 ms 物理块。主场景每 AP 每方向 200 Mbps，固定 16 Mbit 缓存。
   本轮用最近可用的带噪导频估计，关闭依赖精确散射谱的预测器。
 - 多站 JT 在站间共享量化 CSI，使用最近且及时到达的同成员快照。单站不交换。
   预编码假设可得本块活动用户列表及误差方差，没有单列其反馈费用。每个增删成员的站
@@ -70,14 +72,19 @@ CAPA 每轮先计算覆盖率，每名待补用户至多补一条空闲链路，
 $env:OPENBLAS_NUM_THREADS='1'
 $env:MKL_NUM_THREADS='1'
 $env:OMP_NUM_THREADS='1'
+# 仅限已核对本机性能核掩码时使用
+(Get-Process -Id $PID).ProcessorAffinity = [IntPtr]4095
 python -m scripts.association_reference --output analysis_outputs/jt-association-reference
-python -m scripts.association_study --jobs 9
+python -m scripts.association_study --sweep --jobs 10
+python -m scripts.association_sensitivity
+python -m scripts.association_study --jobs 10
 python -m scripts.association_report
 python -m unittest discover -s tests -v
 ```
 
 冒烟运行可另用 `python -m scripts.association_study --smoke --output analysis_outputs/jt-association-quick`。
-主实验默认目录为 `analysis_outputs/jt-association-dev-v1`。
+主实验默认目录为 `analysis_outputs/jt-association-dev-v2`，敏感性实验在同名加 `-sweep` 的目录。
+若指定目录，运行及汇总命令都要传入相同的 `--output`。v1 结果需在提交 `0b48bd7` 上复查。
 输出包含配置、源文件摘要、决策时增益与时间戳、请求与实际发射、用户速率和链路流量。
 汇总脚本先重放关联，再验证场景配对及速率等记录，最后生成 `summary.json` 和 `RESULTS_ZH.md`。
 
