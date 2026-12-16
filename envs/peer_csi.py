@@ -20,7 +20,7 @@ def exchange(schedule, kind, pilot_time, radio):
     both directions for the two APs to use the same snapshot. This also deduplicates
     overlapping JT cliques and CB stars. No waiting for unrelated clusters.
     """
-    jt = (schedule.mode == 0)[:, None] & schedule.serving
+    jt = schedule.requires_exchange[:, None] & schedule.serving
     edges = jt.T @ jt
     np.fill_diagonal(edges, False)
     if kind != 'local':

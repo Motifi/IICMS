@@ -41,6 +41,7 @@ def build(panel, seed, kind, steps):
 
 
 def checked_step(env, action, eye, peaks):
+    """Audit one physical step. Pass eye=None for an explicit UE-by-AP matrix."""
     c = env.env
     q = c._radio.payload
     original = q.deliver
@@ -53,7 +54,10 @@ def checked_step(env, action, eye, peaks):
         return actual
     q.deliver = track
     try:
-        env.step_compact(eye[action])
+        if eye is None:
+            c.step_association(action)
+        else:
+            env.step_compact(eye[action])
     finally:
         del q.deliver
     m = c._last_physical_metrics

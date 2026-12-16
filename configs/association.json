@@ -1,0 +1,38 @@
+{
+  "protocol": "jt-association-dev-v2",
+  "panel": "main",
+  "layouts": [640401, 640402, 640403, 640404, 640405, 640406, 640407, 640408],
+  "radio": {
+    "bandwidth_hz": 20000000, "power_w": 0.2, "carrier_ghz": 1.9,
+    "slot_dt": 0.01, "radio_block_ms": 2.5, "downlink_data_fraction": 0.75,
+    "pilot_symbols": 10, "pilot_symbol_us": 35.7, "pilot_power_w": 0.1,
+    "noise_figure_db": 7, "csi_precoder": "stale", "csi_max_age_ms": 30,
+    "peer_csi": "matrix", "initial_singleton_jt": true, "jt_burst_samples": 2,
+    "traffic_mbps": 80, "peer_prefetch_ms": 20, "processing_ms": 0.15,
+    "fronthaul_latency_ms": 0.1, "fronthaul_buffer_mbit": 16,
+    "backhaul_lo": 200000000, "backhaul_hi": 200000000
+  },
+  "sensitivity": {
+    "layouts": [640351, 640352, 640353, 640354],
+    "windows": 20,
+    "methods": ["top1", "top2", "restricted2", "hybrid", "capa97"],
+    "profiles": {
+      "main": {},
+      "mixed": {"backhaul_lo": 70000000, "backhaul_hi": 130000000},
+      "c100": {"backhaul_lo": 100000000, "backhaul_hi": 100000000},
+      "c400": {"backhaul_lo": 400000000, "backhaul_hi": 400000000},
+      "c1000": {"backhaul_lo": 1000000000, "backhaul_hi": 1000000000},
+      "delay250": {"fronthaul_latency_ms": 0.25},
+      "quad4": {"jt_burst_samples": 4}
+    }
+  },
+  "speeds": [3, 15, 30],
+  "windows": 100,
+  "steps_per_window": 10,
+  "groups": 6,
+  "group_seed": 0,
+  "methods": [
+    "top1", "top2", "top3", "capa97", "capa80", "hybrid",
+    "hybrid-size", "fairdiff-hybrid", "fairdiff-top2", "restricted2", "restricted4"
+  ]
+}
